@@ -142,20 +142,16 @@ export interface PlanIdea {
   findIds: ID[];
   extraOutputs?: PlanSlot['extraOutputs'];
   ideaId?: ID;
-  /** The pillar's weekday (0 = Sunday); the planner tries it first. */
-  weekday?: number;
 }
 
 // ---- Strategy and ideas (M4b) ----
 
-export interface Pillar { id: ID; name: string; description: string; weekday?: number }
+export interface Pillar { id: ID; name: string; description: string }
 export interface EngagementPattern { id: ID; name: string; why: string; rule: string }
 export interface Strategy {
   pillars: Pillar[];
-  postsPerWeek: number;
   guardrails: string[];
   patterns: EngagementPattern[];
-  habits: string[];
 }
 
 export type BriefKey = 'hook' | 'story' | 'outline' | 'visual' | 'thumbnail' | 'broll' | 'close' | 'caption';
@@ -169,7 +165,6 @@ export interface IdeaBrief {
   needs: { id: ID; text: string; done: boolean }[];
   sequels: string[];
 }
-export type ShelfLife = 'this-week' | 'few-weeks' | 'evergreen';
 export interface Idea {
   id: ID;
   title: string;
@@ -179,9 +174,6 @@ export interface Idea {
   patternId?: ID;
   /** Backed by a find: its reason, source and date. */
   whyNow?: { text: string; source: string; at: ISODateTime; findIds: ID[] };
-  shelfLife: ShelfLife;
-  /** Stored part of the status; "In a plan" and "Posted" are derived (ideaStatus). */
-  status: 'new' | 'developing' | 'skipped';
   listIds: ID[];
   findIds: ID[];
   brief: IdeaBrief;

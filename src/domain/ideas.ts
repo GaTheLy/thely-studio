@@ -1,5 +1,5 @@
-import { addDays, datePart, daysBetween } from './dates';
-import type { BriefKey, Db, Format, ID, Idea, IdeaBrief, ISODate, ISODateTime, PlanIdea, ScriptBlock, ShelfLife } from './types';
+import { addDays } from './dates';
+import type { BriefKey, Db, Format, ID, Idea, IdeaBrief, ISODate, ISODateTime, PlanIdea, ScriptBlock } from './types';
 
 /** Brief fields per format, in reading order. */
 const FIELDS: Record<Format, BriefKey[]> = {
@@ -22,8 +22,6 @@ export const BRIEF_LABELS: Record<BriefKey, string> = {
   caption: 'Caption',
 };
 
-export const SHELF_LABELS: Record<ShelfLife, string> = { 'this-week': 'Post this week', 'few-weeks': 'Next few weeks', evergreen: 'Evergreen' };
-
 export const emptyBrief = (): IdeaBrief => ({ fields: {}, sources: [], learnFrom: [], needs: [], sequels: [] });
 
 /** "4 of 6": brief fields for this format that have text. */
@@ -32,32 +30,13 @@ export function briefProgress(idea: Idea) {
   return { done: keys.filter((k) => idea.brief.fields[k]?.text.trim()).length, total: keys.length };
 }
 
-export type IdeaStatus = 'new' | 'developing' | 'planned' | 'posted' | 'skipped';
-export const IDEA_STATUS_LABELS: Record<IdeaStatus, string> = { new: 'New', developing: 'Developing', planned: 'In a plan', posted: 'Posted', skipped: 'Skipped' };
+/** In a plan (draft or approved), so not a candidate for another one. */
+export const inPlan = (idea: Idea, db: Db) => !!idea.pieceId || Object.values(db.plans).some((p) => p.status === 'draft' && p.slots.some((s) => s.ideaId === idea.id));
 
-/** Stored status, plus what the plan and the piece say: in a draft plan or queued = planned; published = posted. */
-export function ideaStatus(idea: Idea, db: Db): IdeaStatus {
-  const piece = idea.pieceId ? db.pieces[idea.pieceId] : undefined;
-  if (piece?.stage === 'published') return 'posted';
-  if (piece) return 'planned';
-  if (Object.values(db.plans).some((p) => p.status === 'draft' && p.slots.some((s) => s.ideaId === idea.id))) return 'planned';
-  return idea.status;
-}
+/** Order for planning: newest reason first; ideas without a find last. */
+export const planOrder = (ideas: Idea[]) => [...ideas].sort((a, b) => (b.whyNow?.at ?? '').localeCompare(a.whyNow?.at ?? ''));
 
-/** A this-week idea whose reason is more than a week old has gone stale. */
-export const isStale = (idea: Idea, today: ISODate) =>
-  idea.shelfLife === 'this-week' && !!idea.whyNow && daysBetween(datePart(idea.whyNow.at), today) > 7;
-
-/** Order for planning: this week first, then few weeks, then evergreen; newest reason first. */
-export function planOrder(ideas: Idea[]) {
-  const rank: Record<ShelfLife, number> = { 'this-week': 0, 'few-weeks': 1, evergreen: 2 };
-  return [...ideas].sort((a, b) => rank[a.shelfLife] - rank[b.shelfLife] || (b.whyNow?.at ?? '').localeCompare(a.whyNow?.at ?? ''));
-}
-
-export function toPlanIdea(idea: Idea, db: Db): PlanIdea {
-  const pillar = db.settings.strategy.pillars.find((p) => p.id === idea.pillarId);
-  return { title: idea.title, format: idea.format, platforms: idea.platforms, findIds: idea.findIds, ideaId: idea.id, weekday: pillar?.weekday };
-}
+export const toPlanIdea = (idea: Idea): PlanIdea => ({ title: idea.title, format: idea.format, platforms: idea.platforms, findIds: idea.findIds, ideaId: idea.id });
 
 /**
  * A script that starts from the brief, written by the agent (so it can still rewrite

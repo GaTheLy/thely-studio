@@ -105,12 +105,7 @@ export function proposePlan(
 
     const firstPost = items.length > 0 ? cursor : addDays(weekStart, dur.spreadDays);
     const free = (d: ISODate) => open(d) && !postDays.has(d);
-    // The pillar's weekday first (articles: within this week; work formats: within 3 days, so nothing waits a week), else the next free day.
-    let pillarDay: ISODate | undefined;
-    for (let d = firstPost; idea.weekday !== undefined && d <= addDays(firstPost, items.length > 0 ? 3 : 6) && !pillarDay; d = addDays(d, 1)) {
-      if (weekday(d) === idea.weekday && free(d) && (items.length > 0 || d <= weekEnd)) pillarDay = d;
-    }
-    const publishDate = pillarDay ?? next(firstPost, free);
+    const publishDate = next(firstPost, free);
     if (items.length === 0 && inRange(publishDate, weekStart, weekEnd)) thisWeek = dur.hours;
 
     // An idea that doesn't fit is left out, with a note, and the next one is tried.

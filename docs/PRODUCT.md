@@ -45,9 +45,9 @@ Shown when the db is empty.
 Ideas is a structured workspace, not one long chat. The agent panel sits on the right, as on the board. The idea bank and plans share one conversation; each idea has its own (the "zoom in").
 
 **Idea bank (`/ideas`)**, with tabs Ideas · Inbox · Plans
-- [ ] A strategy strip on top: each pillar with its weekday ("Tue · Remote work habits"), posts per week, and the number of guardrails, linking to Workspace > Strategy.
-- [ ] Lists the agent made ("This week's bangers") as filter chips, plus All. Filters for pillar, shelf life and status.
-- [ ] A table, one row per idea: working title, pillar, engagement pattern, why now (the find's source and date, never invented), shelf life (Post this week, Next few weeks, Evergreen; "going stale" once a this-week idea is a week old), status (New, Developing, In a plan, Posted, Skipped), and how complete the brief is ("4 of 6"). A row opens the idea.
+- [ ] A strategy strip on top: each pillar and the number of guardrails, linking to Workspace > Strategy.
+- [ ] Lists the agent made ("This week's bangers") as filter chips, plus All. A filter for pillar.
+- [ ] A table, one row per idea: working title, pillar, engagement pattern, why now (the find's source and date, never invented), and how complete the brief is ("4 of 6"). A row opens the idea.
 - [ ] "New idea" (the user's own). Asking the agent ("Give me ideas from this morning's finds") creates a list with a receipt and Undo.
 - [ ] When a draft plan exists, a line above the table: week, ideas, hours, and Open plan.
 - [ ] Inbox tab: every find and brief, with "Make it an idea" and "Talk about this".
@@ -55,7 +55,7 @@ Ideas is a structured workspace, not one long chat. The agent panel sits on the 
 - [ ] Engagement patterns are general advice from the agent, labelled "General pattern" until Results back them.
 
 **Idea page (`/ideas/:ideaId`)**
-- [ ] Header: breadcrumb, editable title, pillar, pattern, format, shelf life and status; why now with its source; "Add to plan" (primary) and "Skip".
+- [ ] Header: breadcrumb, editable title, pillar, pattern and format; why now with its source; "Add to plan" (primary), or "Open its plan" once it is in one.
 - [ ] The brief, fields by format. Every format: Hook (with alternative hooks to pick from), Main content, Close question, Caption. Long video adds Thumbnail and B-roll ideas; short adds B-roll ideas; article adds Outline; carousel adds Slides; photo has Hook, Visual and Caption only.
 - [ ] Every field is editable. Fields the agent wrote carry the caret. On a field the user has edited, the agent can only attach a suggestion (Accept / Dismiss).
 - [ ] Sources (from research), Learn from (an ordered reading list, each with why, ticked off), Needs (things to get or make first, ticked off), and sequel angles.
@@ -67,7 +67,6 @@ Ideas is a structured workspace, not one long chat. The agent panel sits on the 
 - [ ] Edit plan: rows with drag handle, date, format, title, hours, remove; "Add an idea", "Add an empty slot".
 - [ ] Briefs: each post's hook and close, linking to its idea.
 - [ ] Prep checklist: each idea's open Needs and reading, due a few days before its post. A preview before approval; real tasks (on the calendar, ticked off here) after.
-- [ ] Habits, from Strategy.
 - [ ] A request that overloads the week isn't applied: the agent previews it in the panel with choices (a short instead, swap, add anyway). The meter turns accent only in that preview.
 - [ ] Approving runs `queue_plan`: pieces in Queued, posts dated, shoot and edit blocks avoiding days off, prep tasks created, and each script started from its brief (hook, main content, close; caption onto the main posts). Then "N pieces queued, M posts" with Undo and "See them on the board".
 
@@ -140,7 +139,7 @@ Tabs depend on the piece: Script, Shot list (only if on), Edit (video only), Pub
 
 ### 6. Workspace (`/workspace/:tab`)
 Tabs: Agent, Strategy, Research topics, Brand voice, Planning, Templates, Phone and footage.
-- [ ] **Strategy:** pillars (name, description, weekday), posts per week, guardrails the agent checks every brief against, engagement patterns (name, why it works, rule), and habits. The planner puts each pillar on its weekday.
+- [ ] **Strategy:** pillars (name, description), guardrails the agent checks every brief against, and engagement patterns (name, why it works, rule).
 - [ ] **Agent:** "Your Claude plan" / "API key". Signed-in state: "You signed in through Claude Code itself. CDE never sees your login." Sign out. Advanced (collapsed): show terminal tab, show tool count in status bar, the cde-mcp row, reset demo data, start empty.
 - [ ] **Research topics:** a table (topic, where it looks, new this morning, Edit), add a topic in plain words with Suggest sources, suggested sources with Add/Skip, and how often to check sources.
 - [ ] **Brand voice:** who it's for, how you sound (numbered rules), words you never use (removable tags). Drafted by the agent from 3 posts (caret).

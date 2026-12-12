@@ -32,8 +32,8 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - Done when: the six-step flow works with the scripted agent, and approving creates the 4 pieces, 7 posts and the shoot and edit blocks on the calendar, with nothing on 25 or 31 Dec.
 
 ### M4b. Ideas workspace
-- Strategy (pillars with weekdays, guardrails, patterns, habits) in Workspace > Strategy, and the planner honouring pillar weekdays.
-- Idea bank with lists, filters and the Inbox and Plans tabs; idea pages with a brief by format and their own agent thread (research, hooks, main content, caption); the plan page with calendar table, briefs, prep checklist and habits.
+- Strategy (pillars, guardrails, patterns) in Workspace > Strategy.
+- Idea bank with lists, filters and the Inbox and Plans tabs; idea pages with a brief by format and their own agent thread (research, hooks, main content, caption); the plan page with calendar table, briefs and prep checklist.
 - Done when: asking for ideas creates a list; one idea goes from New to a full brief through its thread; a plan built from ideas approves into pieces whose scripts start from their briefs, with prep tasks on the calendar, and Undo removes it all.
 
 ### M5. Piece: script and shot list

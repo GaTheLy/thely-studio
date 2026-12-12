@@ -129,11 +129,14 @@ test('card meta lines', async () => {
     if (!p) throw new Error(id);
     return cardMeta(p, db);
   };
-  expect(m('piece-morning-routine')).toBe('Out Fri 18 · export due Thu 17');
-  expect(m('piece-note-takers')).toBe('Script v3 · 6 edits to review · out Tue 22');
-  expect(m('piece-shortcut')).toBe('2 of 9 shot · shoot Mon 14');
+  expect(m('piece-morning-routine')).toBe('2 shots missing · export Thu 17');
+  expect(m('piece-note-takers')).toBe('Scripting · v3 · 6 edits to review');
+  expect(m('piece-year-daily')).toMatch(/^Drafting · \d+ words$/);
+  expect(m('piece-notion-obsidian')).toBe('Outline · 4 sections');
+  expect(m('piece-shortcut')).toBe('Shoot Mon 14 · 2 of 9 shot');
+  expect(m('piece-desk-setup')).toBe('Shot list · 12 frames');
   expect(m('piece-subscriptions')).toBe('Tue 15 · 08:30 · reminder set');
-  expect(m('piece-batch-filming')).toBe('Out Wed 16');
+  expect(m('piece-batch-filming')).toBe('Target Wed 16');
 });
 
 test('carets mark what the agent changed today, until undone', async () => {

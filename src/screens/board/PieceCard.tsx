@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cardMeta, defaultTab } from '../../domain/board';
-import { familyOf, FORMAT_NAMES } from '../../domain/format';
+import { FORMAT_NAMES } from '../../domain/format';
 import type { Db, ISODate, Piece } from '../../domain/types';
 import { useToggleTask } from '../../hooks/useDb';
 import { AgentCaret, Card, Checkbox, Chip, FormatIcon, startDrag, Text } from '../../ui';
@@ -48,7 +48,7 @@ export function PieceCard({ piece, db, today, changeId, onSelectChange, onStep }
         </Link>
         {labels.length > 0 && (
           <div className="flex flex-wrap gap-1">
-            {labels.map((l) => <Chip key={l} family={l === labels[0] ? familyOf(piece.format) : undefined}>{l}</Chip>)}
+            {labels.map((l) => <Chip key={l}>{l}</Chip>)}
           </div>
         )}
         <Text variant="caption" tone="muted" mono>{cardMeta(piece, db)}</Text>

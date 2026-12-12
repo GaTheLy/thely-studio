@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { changesToday } from '../domain/changes';
 import { timePart } from '../domain/dates';
 import { useDb, useToday, useUndoChange } from '../hooks/useDb';
-import { Banner, EmptyState, Receipt, ReceiptList, Sheet } from '../ui';
+import { AgentCaret, Banner, EmptyState, Receipt, ReceiptList, Sheet } from '../ui';
 import { useChangeLink } from './useChangeLink';
 
 export function StatusBar() {
@@ -19,13 +19,14 @@ export function StatusBar() {
 
   return (
     <footer className="flex h-statusbar shrink-0 items-center gap-4 border-t border-line bg-raised px-3 font-mono text-caption text-ink-3">
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-1.5 text-ink">
         <span className="size-1.5 rounded-full bg-ok" aria-hidden />
         Claude Code · your plan
       </span>
       {lastResearch && <span>Research checked {timePart(lastResearch)}</span>}
       <span className="flex-1" />
-      <button type="button" onClick={() => setOpen(true)} className="rounded-tag px-1 hover:bg-hover hover:text-ink">
+      <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-1 rounded-tag px-1 text-ink hover:bg-hover">
+        {changes.some((c) => !c.undone) && <AgentCaret />}
         {changes.length} agent {changes.length === 1 ? 'change' : 'changes'} today
       </button>
       <span>Saved on this Mac{sync ? ` · phone synced ${timePart(sync)}` : ''}</span>

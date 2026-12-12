@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 
@@ -10,7 +10,7 @@ const CARET_LABEL: Record<CaretKind, string> = {
 
 /** The accent mark. The only thing the accent colour is for (with tracked changes). */
 export function AgentCaret({ kind = 'changed', onClick }: { kind?: CaretKind; onClick?: () => void }) {
-  const mark = <ChevronRight size={10} strokeWidth={3} className="text-accent" aria-hidden />;
+  const mark = <ChevronUp size={12} strokeWidth={2.5} className="text-accent" aria-hidden />;
   if (onClick) {
     return (
       <button type="button" onClick={onClick} aria-label={CARET_LABEL[kind]} className="inline-flex size-4 items-center justify-center rounded-tag hover:bg-hover">
@@ -50,11 +50,11 @@ export function Receipt({ title, tool, detail, undone, onUndo, onOpen, selected,
     if (selected) ref.current?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
   return (
-    <div ref={ref} id={id} tabIndex={-1} className={`flex items-start gap-2 rounded-control bg-bg px-2 py-2 ${selected ? 'shadow-selected' : ''}`}>
+    <div ref={ref} id={id} tabIndex={-1} className={`flex items-start gap-2 rounded-card p-3 ${selected ? 'shadow-selected' : ''}`}>
       {undone ? <span className="size-4 shrink-0" /> : <AgentCaret />}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className={`text-small ${undone ? 'text-ink-3' : 'text-ink'}`}>{title}</span>
-        <span className="truncate font-mono text-micro text-ink-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={`text-body font-medium ${undone ? 'text-ink-3' : 'text-ink'}`}>{title}</span>
+        <span className="font-mono text-caption text-ink-3">
           {tool} · {detail}
         </span>
       </div>
@@ -64,7 +64,7 @@ export function Receipt({ title, tool, detail, undone, onUndo, onOpen, selected,
         <div className="flex gap-1">
           {onOpen && <Button size="sm" variant="ghost" onClick={onOpen}>Open</Button>}
           {onUndo && (
-            <Button size="sm" variant="ghost" onClick={() => {
+            <Button size="sm" onClick={() => {
               undoing.current = true;
               onUndo();
             }}>
@@ -77,8 +77,9 @@ export function Receipt({ title, tool, detail, undone, onUndo, onOpen, selected,
   );
 }
 
+/** Receipts grouped in one card, separated by hairlines. */
 export function ReceiptList({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-1">{children}</div>;
+  return <div className="flex flex-col divide-y divide-line rounded-card bg-surface shadow-ring">{children}</div>;
 }
 
 /** Proposed text the user accepts or dismisses. Nothing else moves. */

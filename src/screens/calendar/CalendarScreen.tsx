@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { changedToday } from '../../domain/changes';
 import { addDays } from '../../domain/dates';
 import { useDb, useToday } from '../../hooks/useDb';
-import { Button, EmptyState, PageHeader, Segmented, Skeleton, Text } from '../../ui';
+import { Button, EmptyState, FormatLegend, PageHeader, Segmented, Skeleton, Text } from '../../ui';
 import { useMoveToDay } from '../shared/useMoves';
 import { MonthGrid } from './MonthGrid';
 import { UnscheduledTray } from './UnscheduledTray';
@@ -23,20 +23,18 @@ export function CalendarScreen() {
     p.set('month', m);
     return p;
   });
-  const label = `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
 
   if (!db.data) return <Skeleton rows={10} label="Loading the calendar" />;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Calendar"
-        subtitle={label}
+        title={<>{MONTHS[Number(month.slice(5)) - 1]} <Text as="span" variant="page" tone="muted">{month.slice(0, 4)}</Text></>}
         actions={
           <>
-            <Button variant="ghost" icon={ChevronLeft} aria-label="Previous month" onClick={() => goTo(shiftMonth(month, -1))} />
+            <Button icon={ChevronLeft} aria-label="Previous month" onClick={() => goTo(shiftMonth(month, -1))} />
             <Button onClick={() => goTo(today.slice(0, 7))}>Today</Button>
-            <Button variant="ghost" icon={ChevronRight} aria-label="Next month" onClick={() => goTo(shiftMonth(month, 1))} />
+            <Button icon={ChevronRight} aria-label="Next month" onClick={() => goTo(shiftMonth(month, 1))} />
             <Segmented label="View" value={view} onChange={setView} options={[{ value: 'month', label: 'Month' }, { value: 'week', label: 'Week' }]} />
           </>
         }
@@ -49,7 +47,10 @@ export function CalendarScreen() {
           <MonthGrid db={db.data} month={month} today={today} marks={changedToday(db.data, today)} onMove={move} />
         </>
       )}
-      <Text variant="caption" tone="muted">Times are reminders. CDE does not post for you yet.</Text>
+      <div className="flex flex-col gap-4">
+        <FormatLegend note="Filled: a post, one per platform. Outline: shoot, edit or target" />
+        <Text variant="small" tone="muted">Times are reminders. CDE does not post for you yet.</Text>
+      </div>
     </div>
   );
 }

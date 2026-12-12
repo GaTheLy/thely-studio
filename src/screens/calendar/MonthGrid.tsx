@@ -16,11 +16,13 @@ export function MonthGrid({ db, month, today, marks, onMove }: { db: Db; month: 
   const items = calendarItems({ from: days[0] ?? start, to: days[41] ?? start }, db);
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-7 gap-2" aria-hidden>
-        {WEEKDAYS.map((d) => <div key={d} className="px-1.5"><Text variant="caption" tone="muted">{d}</Text></div>)}
+    <div className="overflow-x-auto rounded-card bg-surface shadow-card">
+      <div className="min-w-150">
+      <div className="grid grid-cols-7 border-b border-line" aria-hidden>
+        {WEEKDAYS.map((d) => <div key={d} className="px-2.5 py-2.5"><Text variant="small" tone="muted">{d}</Text></div>)}
       </div>
-      <div className="grid grid-cols-7 gap-2">
+      {/* gap-px over a line-coloured track draws the hairlines between days */}
+      <div className="grid grid-cols-7 gap-px bg-line">
         {days.map((d) => (
           <DayCell
             key={d}
@@ -47,6 +49,7 @@ export function MonthGrid({ db, month, today, marks, onMove }: { db: Db; month: 
             )}
           </DayCell>
         ))}
+      </div>
       </div>
     </div>
   );

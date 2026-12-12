@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from './shell/AppShell';
 import { PhoneShell } from './mobile/PhoneShell';
 import { EmptyState } from './ui/EmptyState';
+import { KitScreen } from './screens/kit/KitScreen';
 
 // ponytail: each screen is an EmptyState until its milestone gives it a folder in src/screens.
 const soon = (text: string) => <EmptyState>{text}</EmptyState>;
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
       { path: 'pieces/:id/:tab?', handle: agentPanel, element: soon('Pieces, with script, shot list, edit and publish kit, are coming in M5 and M6.') },
       { path: 'workspace', element: <Navigate to="/workspace/agent" replace /> },
       { path: 'workspace/:tab', element: soon('Workspace settings are coming in M7.') },
+      { path: 'kit', element: <KitScreen /> },
       { path: '*', element: soon("This page doesn't exist. Use the sidebar to go back.") },
     ],
   },

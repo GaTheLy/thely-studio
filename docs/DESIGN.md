@@ -14,6 +14,7 @@ Calm, dense and quiet. It should feel like a well-made tool: neutral greys, one 
 | `line` | `rgba(23,23,23,.08)` | hairlines and card rings (drawn as inset box-shadow, not borders) |
 | `line-strong` | `rgba(23,23,23,.12)` | inputs |
 | `line-focus` | `rgba(23,23,23,.14)` | `EditableText` focus ring |
+| `scrim` | `rgba(23,23,23,.16)` | the backdrop behind a `Sheet` |
 | `ink` | `#171717` | text, primary buttons, focus ring |
 | `ink-2` | `#525252` | secondary text |
 | `ink-3` | `#737373` | captions, meta |
@@ -55,13 +56,18 @@ Text on tints uses the `-text` variant, for contrast. Never invent a new colour;
 
 ## Components (`src/ui`)
 
-Build these first. Screens use nothing else.
+Build these first. Screens use nothing else. Import them from `src/ui` (one barrel). Every component, in every state, is on the `/kit` page; add new ones there too.
+
+**What screens may write themselves:** layout only (`flex`, `grid`, `gap-*`, `p-*`, `w-*`, `max-w-*`, `items-*`). Colour, type, radius and shadow always come from a component.
+
+- `Text` (`variant`: page, section, card, body, reading, reading-lg, small, caption, micro; `tone`: default, secondary, muted, faint; `mono`; `as`). All screen text goes through it.
+- `PageHeader` (title, optional subtitle and actions) and `Section` (section title plus content).
 
 - `Button` (default, primary, ghost; sizes md and sm; icon-only needs `aria-label`). `LinkButton` uses the same styles on `<a>`.
 - `Segmented` (pressed state: a white segment with a ring, on a `sunken` track).
-- `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label).
+- `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End.
 - `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`).
-- `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, icon or tinted container).
+- `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, icon or tinted container). `FormatTint outlined` is a work block; `family="neutral"` is work with no format.
 - `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines).
 - `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Toggle` (all labelled).
 - `Table` (hairline rows, 12 px `ink-3` headers, editable cells via `EditableText`).
@@ -74,9 +80,9 @@ Build these first. Screens use nothing else.
 - `CapacityMeter` (an 80 × 4 px bar plus a mono label "11 h planned · 12 h available"; the bar is `ink`, or `accent` when over).
 - `Progress` (a 4 px bar).
 - `Banner` (`raised` background, an icon and a sentence; for system notes like "CDE doesn't post for you yet").
-- `DecisionCard` (a radio card: title plus consequence text; used for slips, overload choices, editor export, script style on first run).
+- `DecisionCard` (a radio card: title plus consequence text; used for slips, overload choices, editor export, script style on first run), inside a `DecisionGroup` (a fieldset with the question as its legend).
 - `EmptyState` (one plain sentence about what will appear and when; no illustration).
-- `Sheet` (a right-side drawer for Inbox, Past sessions, change log).
+- `Sheet` (a right-side drawer for Inbox, Past sessions, change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener.
 - `Kbd`.
 
 Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.75 on desktop, 20 px on phone, always next to a text label or with `aria-label`.

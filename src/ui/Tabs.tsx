@@ -1,0 +1,92 @@
+import { useRef, type KeyboardEvent } from 'react';
+import { NavLink } from 'react-router';
+
+export interface TabItem {
+  id: string;
+  label: string;
+  count?: number;
+  /** Set for tabs that are pages (piece tabs, workspace tabs). */
+  to?: string;
+}
+
+const tabClass = (current: boolean) =>
+  `-mb-px flex h-10 items-center gap-1.5 border-b-2 text-body ${
+    current ? 'border-ink text-ink' : 'border-transparent text-ink-2 hover:text-ink'
+  }`;
+
+function Label({ item }: { item: TabItem }) {
+  return (
+    <>
+      {item.label}
+      {item.count !== undefined && <span className="font-mono text-caption text-ink-3">{item.count}</span>}
+    </>
+  );
+}
+
+/**
+ * Underline tabs. With `to` on every item they are links (nav, one Tab stop each).
+ * Otherwise they are an ARIA tablist: one Tab stop, arrows move between tabs.
+ */
+export function Tabs({
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  items: TabItem[];
+  value?: string;
+  onChange?: (id: string) => void;
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  if (items.every((i) => i.to)) {
+    return (
+      <nav aria-label={label} className="flex gap-6 border-b border-line">
+        {items.map((item) => (
+          <NavLink key={item.id} to={item.to ?? ''} className={({ isActive }) => tabClass(isActive)}>
+            <Label item={item} />
+          </NavLink>
+        ))}
+      </nav>
+    );
+  }
+
+  const onKeyDown = (e: KeyboardEvent, index: number) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    let next: number | undefined;
+    if (step) next = (index + step + items.length) % items.length;
+    if (e.key === 'Home') next = 0;
+    if (e.key === 'End') next = items.length - 1;
+    const item = next === undefined ? undefined : items[next];
+    if (next === undefined || !item) return;
+    e.preventDefault();
+    refs.current[next]?.focus();
+    onChange?.(item.id);
+  };
+
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-6 border-b border-line">
+      {items.map((item, i) => {
+        const current = item.id === value;
+        return (
+          <button
+            key={item.id}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={current}
+            tabIndex={current ? 0 : -1}
+            onClick={() => onChange?.(item.id)}
+            onKeyDown={(e) => onKeyDown(e, i)}
+            className={tabClass(current)}
+          >
+            <Label item={item} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}

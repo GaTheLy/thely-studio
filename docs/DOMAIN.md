@@ -286,7 +286,17 @@ Each morning (on app load, when the mock date's morning hasn't been processed ye
 
 ## Seed data: "Mira's studio", today is Sat 12 Dec 2026
 
-Settings: 17 h a week; days off 25 Dec, 31 Dec, 1 Jan; durations: short 3 h over 2 days (based on 8), long video 12 h over 5 to 7 days (based on 4), article 2 h (based on 11), carousel 2 h (based on 3).
+Settings: 17 h a week; days off 25 Dec, 31 Dec, 1 Jan; durations: short 3 h over 2 days (based on 8), long video 12 h over 5 to 7 days (based on 4), article 2 h (based on 11), carousel 2 h (based on 3), photo 1 h over 1 day (based on 1).
+
+Templates (each piece can still switch):
+
+| Format | Script style | Shot list | Times | Platforms |
+|---|---|---|---|---|
+| long-video | timed | on | estimated | youtube |
+| short | doc | on | estimated | tiktok, reels, shorts |
+| article | doc | off | off | linkedin |
+| carousel | doc | off | off | instagram |
+| photo | none | on (frames) | off | instagram |
 
 Topics: Remote work habits; Desks on a budget; Focus and attention; Calendar and note tools.
 

@@ -16,7 +16,7 @@ Solo creators and small teams who make short and long video, articles (LinkedIn,
 
 ## Layout
 
-- Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with count), Board (with count), Calendar. Workspace is pinned to the bottom.
+- Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with the count of new finds this morning), Board (with count), Calendar. Workspace is pinned to the bottom.
 - Right agent panel (360 px) on Board, Calendar and piece screens. It's hidden on Ideas, because Ideas is itself a chat, and on Workspace.
 - Status bar (28 px, light, monospaced) across the bottom. Left: agent connection ("Claude Code · your plan", green dot), "Research checked 07:00". Right: "N agent changes today" (opens the change log), "Saved on this Mac · phone synced HH:MM".
 

@@ -1,11 +1,11 @@
 import { Children, type HTMLAttributes, type ReactNode } from 'react';
 
 /** `onClick` makes the whole card a click target (pair it with a real link inside for keyboard users). */
-export function Card({ children, selected, onClick, ...rest }: { children: ReactNode; selected?: boolean } & Omit<HTMLAttributes<HTMLDivElement>, 'className'>) {
+export function Card({ children, selected, compact, onClick, ...rest }: { children: ReactNode; selected?: boolean; compact?: boolean } & Omit<HTMLAttributes<HTMLDivElement>, 'className'>) {
   return (
     <div
       onClick={onClick}
-      className={`rounded-card bg-surface p-4 ${selected ? 'shadow-selected' : 'shadow-card'} ${onClick ? 'cursor-pointer hover:bg-bg' : ''}`}
+      className={`min-w-0 rounded-card bg-surface ${compact ? 'p-3' : 'p-4'} ${selected ? 'shadow-selected' : 'shadow-card'} ${onClick ? 'cursor-pointer hover:bg-bg' : ''}`}
       {...rest}
     >
       {children}

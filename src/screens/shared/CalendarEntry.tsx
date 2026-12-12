@@ -13,7 +13,8 @@ type Entry = Exclude<CalendarItem, { kind: 'day-off' }>;
  * A post (filled) or a work block (outlined) on a day. Drag it to another day, or
  * focus it and press Alt with an arrow: left and right move a day, up and down a week.
  */
-export function CalendarEntry({ item, changed, clamp = true, onMove, onOpen }: { item: Entry; changed?: boolean; clamp?: boolean; onMove: (date: ISODate) => void; onOpen: () => void }) {
+/** `compact` is two short lines (marker with time or work, then the title on one line) for the Next 7 days strip. */
+export function CalendarEntry({ item, changed, compact = false, onMove, onOpen }: { item: Entry; changed?: boolean; compact?: boolean; onMove: (date: ISODate) => void; onOpen: () => void }) {
   const isPost = item.kind === 'post';
   const what = isPost ? PLATFORM_NAMES[item.platform] : WORK_NAMES[item.work];
   const head = item.time ? `${item.time} · ${what}` : what;
@@ -33,6 +34,7 @@ export function CalendarEntry({ item, changed, clamp = true, onMove, onOpen }: {
     <FormatTint
       family={family}
       outlined={!isPost}
+      dense={compact}
       id={`entry-${item.id}`}
       role="button"
       tabIndex={0}
@@ -41,7 +43,19 @@ export function CalendarEntry({ item, changed, clamp = true, onMove, onOpen }: {
       onDragStart={(e) => startDrag(e, { kind: isPost ? 'output' : 'block', id: item.id })}
       onClick={onOpen}
       onKeyDown={onKeyDown}
+      title={compact ? `${head} · ${item.title}` : undefined}
     >
+      {compact ? (
+        <>
+          <span className="flex min-w-0 items-center gap-1.5 font-mono">
+            <FormatMarker family={family} hollow={!isPost} />
+            <span className="min-w-0 flex-1 truncate">{item.time ?? what}</span>
+            {changed && <AgentCaret />}
+          </span>
+          <span className="block truncate text-ink">{item.title}</span>
+        </>
+      ) : (
+      <>
       <span className="flex items-start gap-1.5 font-mono">
         <span className="mt-1.5"><FormatMarker family={family} hollow={!isPost} /></span>
         {/* Time and name wrap as whole words: "12:00 ·" then "Instagram" under it. */}
@@ -51,7 +65,9 @@ export function CalendarEntry({ item, changed, clamp = true, onMove, onOpen }: {
         </span>
         {changed && <AgentCaret />}
       </span>
-      <span className={`mt-0.5 block text-small break-words hyphens-auto text-ink ${clamp ? 'line-clamp-2' : ''}`} title={item.title}>{item.title}</span>
+      <span className="mt-0.5 line-clamp-2 block text-small break-words hyphens-auto text-ink" title={item.title}>{item.title}</span>
+      </>
+      )}
     </FormatTint>
   );
 }

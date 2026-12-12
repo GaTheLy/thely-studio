@@ -24,7 +24,7 @@ export function BoardColumn(props: {
 }) {
   const { stage, pieces } = props;
   return (
-    <section aria-label={STAGE_NAMES[stage]} className="flex w-52 shrink-0 flex-col gap-2">
+    <section aria-label={STAGE_NAMES[stage]} className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-col gap-0.5 px-1">
         <div className="flex items-baseline justify-between gap-2">
           <Text as="h2" variant="card">{STAGE_NAMES[stage]}</Text>

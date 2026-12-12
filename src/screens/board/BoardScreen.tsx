@@ -75,7 +75,8 @@ export function BoardScreen() {
         <>
           <NextSevenDays db={data} today={today} family={filter} marks={marks} />
           <div className="flex flex-col gap-3">
-            <div className="flex gap-3 overflow-x-auto pb-4">
+            {/* All six stages share the width; no sideways scrolling. */}
+            <div className="grid grid-cols-6 gap-3 pb-4">
               {STAGES.map((s) => (
                 <BoardColumn
                   key={s}

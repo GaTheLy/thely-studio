@@ -5,9 +5,9 @@ import { FormatDot } from './Format';
 /** Platform or output label. */
 export function Chip({ children, family }: { children: ReactNode; family?: FormatFamily }) {
   return (
-    <span className="inline-flex h-5 items-center gap-1.5 rounded-chip bg-raised px-2 text-caption text-ink-2">
+    <span className="inline-flex h-5 max-w-full items-center gap-1.5 rounded-chip bg-raised px-2 text-caption text-ink-2">
       {family && <FormatDot family={family} />}
-      {children}
+      <span className="truncate">{children}</span>
     </span>
   );
 }

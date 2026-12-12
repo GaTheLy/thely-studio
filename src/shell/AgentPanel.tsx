@@ -1,8 +1,9 @@
+import { PanelRightClose } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useMatches, useSearchParams } from 'react-router';
 import { fmtDay, timePart } from '../domain/dates';
 import { useAgentState, useDb, useSendMessage, useThread, useToday, useUndoChange } from '../hooks/useDb';
-import { Banner, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text } from '../ui';
+import { Button, Banner, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text } from '../ui';
 import { useChangeLink } from './useChangeLink';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -27,7 +28,7 @@ function dayLabel(at: string, today: string) {
   return `${at.startsWith(today) ? 'Today' : fmtDay(at.slice(0, 10))}, ${timePart(at)}`;
 }
 
-export function AgentPanel() {
+export function AgentPanel({ onClose }: { onClose: () => void }) {
   const { thread, pieceId, place } = useThreadContext();
   const today = useToday();
   const messages = useThread(thread);
@@ -49,9 +50,12 @@ export function AgentPanel() {
 
   return (
     <aside aria-label="Agent" className="flex w-agent shrink-0 flex-col border-l border-line bg-surface">
-      <header className="flex items-baseline gap-2 border-b border-line px-4 py-4">
+      <header className="flex items-baseline gap-2 border-b border-line py-3 pr-2 pl-4">
         <h2 className="text-section text-ink">Agent</h2>
         <span className="font-mono text-caption text-ink-3" aria-live="polite">Claude Code · {working ? 'working…' : 'idle'}</span>
+        <span className="ml-auto self-center">
+          <Button variant="ghost" size="sm" icon={PanelRightClose} aria-label="Hide agent panel" onClick={onClose} />
+        </span>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4">

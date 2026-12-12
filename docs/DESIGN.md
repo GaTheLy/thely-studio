@@ -50,6 +50,7 @@ Text on tints uses the `-text` variant, for contrast. Never invent a new colour;
 ## Layout
 
 - Sidebar 248 px (`w-sidebar`), `raised`: a logo mark (the up chevron, white on `ink`), CDE and the studio name on one row, search with ⌘ K, then nav rows; the current row is `surface` with a `line` ring. Agent panel 360 px (`w-agent`), `surface`, with a left hairline. Status bar 28 px (`h-statusbar`), `raised`, mono 12, pinned to the bottom of the window. Phone routes 390 px (`w-phone`).
+- Both side panels can be hidden: a close button in the sidebar's logo row and in the agent panel's header, and a small "Show" button in that top corner of the page to bring it back. The choice is remembered per viewer (localStorage), and it changes nothing else: receipts stay in the change log and carets stay on the things they mark.
 - Main content padding 32. Reading columns: Ideas max 720 (`max-w-ideas`), doc page max 680 (`max-w-doc`).
 - Spacing is Tailwind's 4 px multiplier: `p-1` is 4 px, `p-8` is 32 px.
 - Nav rows 32 px high. Buttons 36 px (small 28 px). Phone hit targets at least 44 px.
@@ -67,10 +68,10 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Button` (default, primary, ghost; sizes md and sm; icon-only needs `aria-label`). `LinkButton` uses the same styles on `<a>`.
 - `Segmented` (pressed state: a white segment with a ring, on a `sunken` track).
 - `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End.
-- `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`) and `TrayChip` (an outlined white pill with a format dot; an unscheduled post you can drag).
-- `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, a format icon, or a tinted container). `FormatIcon` is `ink-3` next to its format name; `coloured` tints it. `FormatTint outlined` is a work block (white with a family ring); `family="neutral"` is B-roll and export deadlines.
+- `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`; long labels end in … and show in full on hover) and `TrayChip` (an outlined white pill with a format dot; an unscheduled post you can drag).
+- `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, a format icon, or a tinted container). `FormatIcon` is `ink-3` next to its format name; `coloured` tints it. `FormatTint outlined` is a work block (white with a family ring); `FormatTint dense` is the short version for the Next 7 days strip; `family="neutral"` is B-roll and export deadlines.
 - `FormatMarker` (the mark that starts a calendar item: a filled dot for a post, a hollow one for work) and `FormatLegend` (Video, Article, Photo dots, plus an optional note on filled vs outline).
-- `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines).
+- `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines). `Card compact` (12 px padding) is the board card.
 - `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Toggle` (all labelled).
 - `Table` (hairline rows, 12 px `ink-3` headers, editable cells via `EditableText`).
 - `EditableText` (contentEditable, plain text only; hover shows a `bg` fill; focus shows a 2 px `rgba(23,23,23,.14)` ring; calls `onCommit` on blur or Enter).

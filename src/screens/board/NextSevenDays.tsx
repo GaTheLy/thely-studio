@@ -48,7 +48,7 @@ export function NextSevenDays({ db, today, family, marks }: { db: Db; today: ISO
                       <CalendarEntry
                         key={i.id}
                         item={i}
-                        compact
+                        variant="stack"
                         changed={marks.has(i.id)}
                         onMove={(to) => move({ kind: i.kind === 'post' ? 'output' : 'block', id: i.id }, to)}
                         onOpen={() => {

@@ -50,13 +50,16 @@ export function FormatTint({
   family,
   outlined,
   dense,
+  fill,
   children,
   ...rest
 }: {
   family: FormatFamily | 'neutral';
   outlined?: boolean;
-  /** One-line items in the Next 7 days strip. */
+  /** Short items: calendar lines, the Next 7 days strip, week grid cards. */
   dense?: boolean;
+  /** Fill the parent's height (week grid cards). */
+  fill?: boolean;
   children: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'className'>) {
   const colour =
@@ -67,7 +70,7 @@ export function FormatTint({
         : TINT[family];
   const interactive = rest.onClick || rest.draggable ? 'cursor-pointer hover:brightness-95' : '';
   return (
-    <div className={`min-w-0 rounded-control px-2 text-caption ${dense ? 'py-1' : 'py-2'} ${colour} ${interactive}`} {...rest}>
+    <div className={`min-w-0 overflow-hidden rounded-control px-2 text-caption ${dense ? 'py-0.5' : 'py-2'} ${fill ? 'h-full' : ''} ${colour} ${interactive}`} {...rest}>
       {children}
     </div>
   );

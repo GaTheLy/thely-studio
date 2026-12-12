@@ -1,7 +1,7 @@
 import { PanelRightClose } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useMatches, useSearchParams } from 'react-router';
-import { fmtDay, timePart } from '../domain/dates';
+import { fmtDay, timePart, weekStartOf } from '../domain/dates';
 import { useAgentState, useDb, useSendMessage, useThread, useToday, useUndoChange } from '../hooks/useDb';
 import { Button, Banner, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text } from '../ui';
 import { useChangeLink } from './useChangeLink';
@@ -15,11 +15,12 @@ function useThreadContext() {
   const today = useToday();
   const pieceId = matches.find((m) => m.pathname.startsWith('/pieces/'))?.params.id;
   const onCalendar = matches.some((m) => m.pathname === '/calendar');
-  const month = params.get('month') ?? today.slice(0, 7);
+  const date = params.get('date') ?? `${params.get('month') ?? today.slice(0, 7)}-01`;
+  const calendarPlace = params.get('view') === 'week' ? `week of ${fmtDay(weekStartOf(date), true)}` : (MONTHS[Number(date.slice(5, 7)) - 1] ?? 'calendar');
   return {
     thread: pieceId ? `piece:${pieceId}` : 'board',
     pieceId,
-    place: onCalendar ? (MONTHS[Number(month.slice(5)) - 1] ?? 'calendar') : 'board',
+    place: onCalendar ? calendarPlace : 'board',
   };
 }
 

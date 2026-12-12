@@ -29,7 +29,8 @@ export interface CdeApi {
   createPiece(input: { title: string; format: Format }): Promise<ID>;
   /** Drag on the calendar or board strip. `null` puts it back in the unscheduled tray. */
   moveOutput(id: ID, to: ISODateTime | null): Promise<void>;
-  moveBlock(id: ID, date: ISODate): Promise<void>;
+  /** `time` places it at an hour (week view); omitted keeps its time; `null` makes it untimed again. */
+  moveBlock(id: ID, date: ISODate, time?: string | null): Promise<void>;
   updateScriptBlock(pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>): Promise<void>;
   insertScriptBlock(pieceId: ID, afterId: ID | null, block?: Partial<ScriptBlock>): Promise<ID>;
   deleteScriptBlock(pieceId: ID, blockId: ID): Promise<void>;

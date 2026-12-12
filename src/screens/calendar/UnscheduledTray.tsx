@@ -5,36 +5,50 @@ import { familyOf } from '../../domain/format';
 import type { Db, ISODate } from '../../domain/types';
 import { startDrag, Text, TrayChip } from '../../ui';
 
-/** Outputs with no date yet, in one row. Drag one onto a day, or focus it and press Alt with ↓ to put it on tomorrow. */
+/**
+ * Posts with no date yet, in one row of fixed height that scrolls sideways, so the
+ * calendar never moves however many there are. Drag one onto a day or a time, or focus
+ * it and press Alt with ↓ to put it on tomorrow.
+ */
 export function UnscheduledTray({ db, today, onSchedule }: { db: Db; today: ISODate; onSchedule: (outputId: string, date: ISODate) => void }) {
   const items = unscheduledOutputs(db).filter((o) => db.pieces[o.pieceId]?.stage !== 'published');
   return (
-    <section aria-label="Unscheduled" className="flex flex-wrap items-center gap-2">
-      <Text as="h2" tone="secondary">Unscheduled <Text as="span" tone="muted" mono>{items.length}</Text></Text>
-      {items.length === 0 && <Text variant="small" tone="muted">Every post has a date.</Text>}
-      {items.map((o) => {
-        const piece = db.pieces[o.pieceId];
-        if (!piece) return null;
-        const repeated = items.filter((x) => x.pieceId === o.pieceId).length > 1;
-        return (
-          <TrayChip
-            key={o.id}
-            family={familyOf(piece.format)}
-            title={`${o.label} · ${PLATFORM_NAMES[o.platform]}`}
-            aria-label={`${piece.title}, ${o.label}, not scheduled. Drag onto a day, or press Alt and Down arrow for tomorrow.`}
-            onDragStart={(e) => startDrag(e, { kind: 'output', id: o.id })}
-            onKeyDown={(e) => {
-              if (e.altKey && e.key === 'ArrowDown') {
-                e.preventDefault();
-                onSchedule(o.id, addDays(today, 1));
-              }
-            }}
-          >
-            {repeated ? `${piece.title} · ${o.label}` : piece.title}
-          </TrayChip>
-        );
-      })}
-      {items.length > 0 && <Text as="span" variant="small" tone="muted">Drag onto a day</Text>}
+    <section aria-label="Unscheduled" className="flex h-11 shrink-0 items-center gap-3">
+      <Text as="h2" tone="secondary">
+        <span className="whitespace-nowrap">Unscheduled <Text as="span" tone="muted" mono>{items.length}</Text></span>
+      </Text>
+      {items.length === 0 ? (
+        <Text as="span" variant="small" tone="muted">Every post has a date.</Text>
+      ) : (
+        <>
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
+            {items.map((o) => {
+              const piece = db.pieces[o.pieceId];
+              if (!piece) return null;
+              const repeated = items.filter((x) => x.pieceId === o.pieceId).length > 1;
+              return (
+                <div key={o.id} className="max-w-64 shrink-0">
+                  <TrayChip
+                    family={familyOf(piece.format)}
+                    title={`${piece.title} · ${o.label} · ${PLATFORM_NAMES[o.platform]}`}
+                    aria-label={`${piece.title}, ${o.label}, not scheduled. Drag onto a day, or press Alt and Down arrow for tomorrow.`}
+                    onDragStart={(e) => startDrag(e, { kind: 'output', id: o.id })}
+                    onKeyDown={(e) => {
+                      if (e.altKey && e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        onSchedule(o.id, addDays(today, 1));
+                      }
+                    }}
+                  >
+                    {repeated ? `${piece.title} · ${o.label}` : piece.title}
+                  </TrayChip>
+                </div>
+              );
+            })}
+          </div>
+          <Text as="span" variant="small" tone="muted"><span className="whitespace-nowrap">Drag onto a day</span></Text>
+        </>
+      )}
     </section>
   );
 }

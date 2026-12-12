@@ -152,3 +152,21 @@ test('moving the main post moves the target date too', async () => {
   expect(outputMoveEffects(db, 'out-mr-youtube', '2026-12-19T19:00').piecePatch).toEqual({ targetDate: '2026-12-19' });
   expect(outputMoveEffects(db, 'out-mr-teaser', '2026-12-16T08:30').piecePatch).toBeUndefined();
 });
+
+test('overlapping items sit side by side; separate ones keep the full width', async () => {
+  const { overlapColumns } = await import('./calendar');
+  const { toMinutes, fromMinutes } = await import('./dates');
+  const cols = overlapColumns([
+    { id: 'tiktok', start: 720, end: 750 },
+    { id: 'reels', start: 720, end: 750 },
+    { id: 'shorts', start: 1080, end: 1110 },
+    { id: 'shoot', start: 700, end: 790 },
+  ]);
+  expect(cols.get('shoot')).toEqual({ col: 0, cols: 3 });
+  expect(cols.get('tiktok')).toEqual({ col: 1, cols: 3 });
+  expect(cols.get('reels')).toEqual({ col: 2, cols: 3 });
+  expect(cols.get('shorts')).toEqual({ col: 0, cols: 1 });
+  expect(toMinutes('07:30')).toBe(450);
+  expect(fromMinutes(-10)).toBe('00:00');
+  expect(fromMinutes(1110)).toBe('18:30');
+});

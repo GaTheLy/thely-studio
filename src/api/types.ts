@@ -1,0 +1,55 @@
+import type {
+  AgentChange, ChatMessage, Db, ID, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage,
+} from '../domain/types';
+
+export type DbEvent =
+  | { type: 'changed' }
+  | { type: 'agent'; thread: string; state: 'idle' | 'working' };
+
+/** Where the agent can move something to. A date for work blocks, a date and time for posts. */
+export type RescheduleTarget = { kind: 'output'; id: ID; to: ISODateTime } | { kind: 'block'; id: ID; to: string };
+
+/**
+ * The only way the UI reads or changes data. Phase 1 is the in-memory mock;
+ * the real backend implements the same interface later.
+ * User writes create no receipts. Agent writes return or post an AgentChange.
+ */
+export interface CdeApi {
+  // reads
+  /** The date the app treats as today. Fixed in the mock; the system date later. */
+  today(): ISODate;
+  getSnapshot(): Promise<Db>;
+  getThread(thread: string): Promise<ChatMessage[]>;
+
+  // user writes (no receipts)
+  updatePiece(id: ID, patch: Partial<Piece>): Promise<void>;
+  moveStage(id: ID, stage: Stage): Promise<void>;
+  updateOutput(id: ID, patch: Partial<Output>): Promise<void>;
+  updateScriptBlock(pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>): Promise<void>;
+  insertScriptBlock(pieceId: ID, afterId: ID | null, block?: Partial<ScriptBlock>): Promise<ID>;
+  deleteScriptBlock(pieceId: ID, blockId: ID): Promise<void>;
+  setScriptStyle(pieceId: ID, style: Piece['scriptStyle']): Promise<void>;
+  resolveSuggestion(kind: 'script' | 'shot', id: ID, accept: boolean): Promise<void>;
+  reviewChanges(pieceId: ID, accept: boolean): Promise<void>;
+  upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
+  reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
+  keepTake(shotId: ID, takeId: ID): Promise<void>;
+  updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;
+  setReminders(pieceId: ID): Promise<void>;
+  markPosted(outputId: ID): Promise<void>;
+  enterResult(r: Result): Promise<void>;
+  toggleTask(id: ID): Promise<void>;
+  updateSettings(patch: Partial<Settings>): Promise<void>;
+
+  // the user decides, the agent's tool does the work (these return the receipt)
+  approvePlan(planId: ID): Promise<AgentChange>; // runs queue_plan
+  resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;
+
+  // agent
+  sendMessage(thread: string, text: string): Promise<void>; // the reply arrives via subscribe
+  undoChange(id: ID): Promise<void>;
+  subscribe(listener: (event: DbEvent) => void): () => void;
+
+  // dev
+  resetDemo(mode: 'seed' | 'empty'): Promise<void>;
+}

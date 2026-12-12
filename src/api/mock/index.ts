@@ -1,0 +1,66 @@
+import type { ISODate } from '../../domain/types';
+import type { CdeApi } from '../types';
+import { createAgent } from './agent';
+import { MOCK_TODAY, mockNow } from './clock';
+import { createStore, newId } from './store';
+import { queuePlan, resolveSlip } from './tools';
+import { userWrites } from './writes';
+
+export interface MockOptions {
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  /** ms range for every call, so loading states are real. [0, 0] in tests. */
+  latency?: [number, number];
+  /** ms range before the agent replies. */
+  agentDelay?: [number, number];
+  today?: ISODate;
+}
+
+const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
+const between = ([lo, hi]: [number, number]) => () => sleep(lo + Math.random() * (hi - lo));
+
+export function createMockApi(opts: MockOptions = {}): CdeApi {
+  const today = opts.today ?? MOCK_TODAY;
+  const store = createStore(opts.storage);
+  const wait = between(opts.latency ?? [150, 400]);
+  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), today });
+  const writes = userWrites(store);
+  const delayed =
+    <A extends unknown[], R>(fn: (...a: A) => R) =>
+    async (...a: A): Promise<R> => {
+      await wait();
+      return fn(...a);
+    };
+
+  agent.morning();
+
+  return {
+    today: () => today,
+    getSnapshot: delayed(() => store.snapshot()),
+    getThread: delayed((thread: string) =>
+      Object.values(store.snapshot().messages)
+        .filter((m) => m.thread === thread)
+        .sort((a, b) => a.at.localeCompare(b.at)),
+    ),
+
+    ...Object.fromEntries(Object.entries(writes).map(([k, fn]) => [k, delayed(fn as (...a: unknown[]) => unknown)])) as {
+      [K in keyof typeof writes]: (...a: Parameters<(typeof writes)[K]>) => Promise<ReturnType<(typeof writes)[K]>>;
+    },
+
+    approvePlan: delayed((planId: string) => queuePlan(store, planId)),
+    resolveSlip: delayed((slipId: string, optionId: string) => resolveSlip(store, slipId, optionId, today)),
+
+    sendMessage: delayed((thread: string, text: string) => {
+      store.write((tx) => {
+        const id = newId('msg');
+        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: mockNow() });
+      });
+      void agent.reply(thread);
+    }),
+    undoChange: delayed((id: string) => store.undo(id)),
+    subscribe: (listener) => store.subscribe(listener),
+    resetDemo: delayed((mode: 'seed' | 'empty') => {
+      store.reset(mode);
+      agent.morning();
+    }),
+  };
+}

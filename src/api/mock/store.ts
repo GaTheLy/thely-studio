@@ -1,0 +1,136 @@
+import type { AgentChange, Db, ID, Patch, TableName, Tables } from '../../domain/types';
+import type { DbEvent } from '../types';
+import { mockNow } from './clock';
+import { emptyDb, seedDb } from './seed';
+
+const KEY = 'cde.db.v1';
+
+export const newId = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+
+/** Collects writes. The first touch of each row snapshots its before-state, which is the undo patch. */
+export class Tx {
+  readonly patches: Patch[] = [];
+  private seen = new Set<string>();
+  constructor(readonly db: Db) {}
+
+  get<T extends TableName>(table: T, id: ID): Tables[T] | undefined {
+    return this.db[table][id] as Tables[T] | undefined;
+  }
+  must<T extends TableName>(table: T, id: ID): Tables[T] {
+    const row = this.get(table, id);
+    if (!row) throw new Error(`Couldn't find that ${table.replace(/s$/, '')}. It may have been deleted.`);
+    return row;
+  }
+  put<T extends TableName>(table: T, id: ID, row: Tables[T]) {
+    this.track(table, id);
+    (this.db[table] as Record<ID, Tables[T]>)[id] = row;
+  }
+  update<T extends TableName>(table: T, id: ID, patch: Partial<Tables[T]>) {
+    this.put(table, id, { ...this.must(table, id), ...patch });
+  }
+  remove(table: TableName, id: ID) {
+    this.track(table, id);
+    Reflect.deleteProperty(this.db[table], id);
+  }
+  private track(table: TableName, id: ID) {
+    const key = `${table}:${id}`;
+    if (this.seen.has(key)) return;
+    this.seen.add(key);
+    this.patches.push({ table, id, before: structuredClone(this.db[table][id] ?? null) });
+  }
+}
+
+function applyPatches(db: Db, patches: Patch[]) {
+  for (const p of [...patches].reverse()) {
+    const table = db[p.table] as Record<ID, unknown>;
+    if (p.before === null) Reflect.deleteProperty(table, p.id);
+    else table[p.id] = p.before;
+  }
+}
+
+export type ChangeMeta = Pick<AgentChange, 'tool' | 'summary' | 'detail' | 'target'>;
+type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
+
+export function createStore(storage?: Storage) {
+  const load = (): Db | undefined => {
+    try {
+      const raw = storage?.getItem(KEY);
+      const db = raw ? (JSON.parse(raw) as Db) : undefined;
+      return db?.meta?.version === 1 ? db : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  let db: Db = load() ?? seedDb();
+  const listeners = new Set<(e: DbEvent) => void>();
+
+  const save = () => {
+    try {
+      storage?.setItem(KEY, JSON.stringify(db));
+    } catch {
+      // ponytail: a full or blocked localStorage only loses persistence, the session keeps working
+    }
+  };
+  const emit = (e: DbEvent) => listeners.forEach((l) => l(e));
+
+  /**
+   * Runs `fn` as one write. With `change`, the agent made it: an AgentChange with the
+   * undo patches is recorded. If `fn` throws, every row it touched is put back.
+   */
+  function write<R>(fn: (tx: Tx) => R, change?: ChangeMeta): { result: R; change?: AgentChange } {
+    const tx = new Tx(db);
+    let result: R;
+    try {
+      result = fn(tx);
+    } catch (err) {
+      applyPatches(db, tx.patches);
+      throw err;
+    }
+    let record: AgentChange | undefined;
+    if (change) {
+      record = { ...change, id: newId('ch'), at: mockNow(), undo: tx.patches, undone: false };
+      db.changes[record.id] = record;
+    }
+    save();
+    emit({ type: 'changed' });
+    return { result, change: record };
+  }
+
+  /** Restores the state before an agent change. Refuses if a later change touched the same rows. */
+  function undo(id: ID) {
+    const all = Object.values(db.changes);
+    const index = all.findIndex((c) => c.id === id);
+    const change = all[index];
+    if (!change) throw new Error("Couldn't find that change.");
+    if (change.undone) return;
+    const keys = new Set(change.undo.map((p) => `${p.table}:${p.id}`));
+    const later = all.slice(index + 1).find((c) => !c.undone && c.undo.some((p) => keys.has(`${p.table}:${p.id}`)));
+    if (later) throw new Error(`A later change touched the same thing. Undo that one first: ${later.summary}.`);
+    applyPatches(db, change.undo);
+    db.changes[id] = { ...change, undone: true };
+    save();
+    emit({ type: 'changed' });
+  }
+
+  function reset(mode: 'seed' | 'empty') {
+    db = mode === 'seed' ? seedDb() : emptyDb();
+    save();
+    emit({ type: 'changed' });
+  }
+
+  return {
+    read: () => db,
+    snapshot: () => structuredClone(db),
+    write,
+    undo,
+    reset,
+    emit,
+    subscribe(l: (e: DbEvent) => void) {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+}
+
+export type Store = ReturnType<typeof createStore>;

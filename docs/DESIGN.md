@@ -81,7 +81,8 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Progress` (a 4 px bar).
 - `Banner` (`raised` background, an icon and a sentence; for system notes like "CDE doesn't post for you yet").
 - `DecisionCard` (a radio card: title plus consequence text; used for slips, overload choices, editor export, script style on first run), inside a `DecisionGroup` (a fieldset with the question as its legend).
-- `EmptyState` (one plain sentence about what will appear and when; no illustration).
+- `EmptyState` (one plain sentence about what will appear and when; no illustration; an optional action).
+- `Skeleton` (grey rows in `raised` while data loads; announced as a status).
 - `Sheet` (a right-side drawer for Inbox, Past sessions, change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener.
 - `Kbd`.
 

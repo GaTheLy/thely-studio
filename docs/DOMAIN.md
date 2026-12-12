@@ -1,5 +1,7 @@
 # CDE domain model and mock backend
 
+`src/domain/types.ts` is the source of truth for types; this section is the readable summary. Collections are maps keyed by id (scripts by `pieceId`, results by `outputId`), so an undo patch can restore any row.
+
 This is the shape of the data, the rules computed from it, and how the mock backend and mock agent behave. Types go in `src/domain/types.ts`. Rules go in `src/domain/*.ts` as pure functions with tests.
 
 ## Types
@@ -26,6 +28,7 @@ interface Piece {
   planId?: ID;               // set when it came from an approved plan
   findIds: ID[];             // research attached
   createdBy: Author;
+  topicId?: ID;              // the research topic it belongs to; insights group by it
   footageFolder?: string;
 }
 
@@ -45,6 +48,8 @@ interface Output {           // one post on one platform
   hashtags?: string[];
   description?: string;
   tags?: string[];
+  postedAt?: ISODateTime;    // set by "I posted it"
+  cut?: { from: string; to: string };  // vertical cut range, e.g. 03:02 to 03:47
 }
 
 interface WorkBlock {        // shown outlined on the calendar
@@ -95,7 +100,7 @@ interface Shot {
 
 interface Take { id: ID; clip: string; durationSec: number; kept: boolean; note?: string }
 
-interface Topic { id: ID; name: string; sources: string[]; newToday: number }
+interface Topic { id: ID; name: string; shortName: string; sources: string[]; newToday: number }  // shortName: "Desk", for "Desk posts get 3x the saves"
 
 interface Find {
   id: ID;
@@ -126,8 +131,7 @@ interface PlanSlot {
   title: string;
   platforms: Platform[];
   hoursThisWeek: number;
-  shootDate?: ISODate;
-  editDates?: ISODate[];
+  work: { kind: 'shoot' | 'edit' | 'export-due'; date: ISODate; hours: number }[];  // becomes WorkBlocks on approval
   findIds: ID[];
   extraOutputs?: { platform: Platform; kind: Output['kind']; label: string }[];
 }
@@ -198,16 +202,16 @@ interface ChatMessage {
 
 - `familyOf(format)`: long-video and short are video, article is article, carousel and photo are photo.
 - `calendarItems(range, db)`: every Output with `scheduledAt` in range (filled), plus every WorkBlock in range (outlined), plus days off. One item per output, never one per piece.
-- `committedHours(weekStart, db)`: hours of WorkBlocks in that week, plus remaining hours of pieces already targeted in that week.
+- `committedHours(weekStart, db)`: hours of WorkBlocks in that week, plus remaining hours of pieces already targeted in that week (a piece with no blocks at all counts its format's full duration).
 - `availableHours(weekStart, db)` = `settings.weeklyHours - committedHours`.
 - `capacityLabel(planned, available)` returns "11 h planned · 12 h available". Over capacity is flagged so the meter can show the accent.
-- `proposePlan(request, finds, db, today)`: chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It returns the plan plus human notes explaining each move. Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
+- `proposePlan({ weekStart, ideas }, db, today)` (ideas carry their `findIds`): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move. Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
 - `checkOverload(plan, change, db)`: returns `{ ok, plannedAfter, available, options }` for a requested change.
-- `linkOrderProblems(outputs)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time.
+- `linkOrderProblems(outputs, tasks)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time. A problem with that task already open counts as handled.
 - `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
 - `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
-- `insights(results, outputs, pieces)`: needs at least 5 outputs with results, otherwise returns an empty state. Each insight carries its basis.
-- `boardColumns(pieces)`, `pieceTabs(piece)` (which tabs to show), `outputsLabel(outputs)` ("YouTube, plus a vertical cut and a LinkedIn teaser").
+- `insights(db, today)` (last 30 days): needs at least 5 outputs with results, otherwise returns an empty state. Each insight carries its basis.
+- `boardColumns(pieces, outputs, today)` (Published shows the last 7 days; older pieces stay in Results), `pieceTabs(piece)` (which tabs to show), `defaultTab(piece)` (the tab a card opens on), `outputsLabel(outputs)` ("YouTube, plus a vertical cut and a LinkedIn teaser").
 
 ## CdeApi (`src/api/types.ts`)
 
@@ -313,3 +317,13 @@ Pieces (11 before any plan is approved):
 Past results: enough published outputs across November and early December (at least 14) for the three insights: desk posts get 3x the saves (5 desk, 9 others); Reels gets the saves, TikTok gets the views (4 vertical videos); LinkedIn before 9:00 gets twice the comments (6 vs 5).
 
 Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 18, an add_output for the LinkedIn teaser, a save_draft of the teaser).
+
+## Phase 1 implementation notes
+
+- `CdeApi.today()` gives screens the date to treat as today (fixed at Sat 12 Dec in the mock). Screens never read the system clock.
+- Undo restores each touched row exactly. It refuses while a later, not-undone change touched the same rows, and names that change.
+- Chat messages are conversation, not data, so they carry no AgentChange of their own; the changes they mention do.
+- A failed write rolls back every row it touched.
+- Long video `spreadDays` is 5 (the "5 to 7 days" in the seed is a range; the planner needs one number).
+- The seed's history (12 pieces from 13 Nov to 4 Dec, plus this week's two) is what backs the three insights.
+- The 1,240-word draft of "What a year of posting daily taught me" is written in M5, with the Draft tab. M2 seeds its first sections.

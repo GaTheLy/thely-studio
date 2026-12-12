@@ -3,6 +3,7 @@
 import { PLATFORM_NAMES } from '../../domain/board';
 import { addDays, datePart, fmtDay, timePart } from '../../domain/dates';
 import { DEFAULT_POST_TIMES, proposePlan, type PlanIdea } from '../../domain/planner';
+import { prepTasks, scriptFromBrief } from '../../domain/ideas';
 import { outputMoveEffects } from '../../domain/moves';
 import { slips } from '../../domain/slips';
 import type { AgentChange, ID, ISODate, Output } from '../../domain/types';
@@ -54,15 +55,25 @@ export function queuePlan(store: Store, planId: ID): AgentChange {
         const pieceId = newId('piece');
         const t = templates[slot.format];
         const topicId = slot.findIds.map((f) => tx.db.finds[f]?.topicId).find(Boolean);
+        const idea = slot.ideaId ? tx.db.ideas[slot.ideaId] : undefined;
         tx.put('pieces', pieceId, {
           id: pieceId, title: slot.title, format: slot.format, stage: 'queued', targetDate: slot.publishDate,
-          scriptStyle: t.scriptStyle, hasShotList: t.shotList, planId, findIds: slot.findIds, topicId, createdBy: 'agent',
+          scriptStyle: t.scriptStyle, hasShotList: t.shotList, planId, findIds: slot.findIds, topicId, createdBy: 'agent', ideaId: idea?.id,
         });
-        tx.put('scripts', pieceId, { pieceId, version: 1, blocks: [] });
+        // The script starts from the brief; the caption goes onto the main posts; Needs and reading become prep tasks.
+        tx.put('scripts', pieceId, { pieceId, version: 1, blocks: idea ? scriptFromBrief(idea, newId) : [] });
+        const caption = idea?.brief.fields.caption?.text.trim() || undefined;
         const add = (platform: Output['platform'], kind: Output['kind'], label: string) => {
           const id = newId('out');
-          tx.put('outputs', id, { id, pieceId, platform, kind, label, status: 'draft', scheduledAt: `${slot.publishDate}T${DEFAULT_POST_TIMES[platform]}` });
+          tx.put('outputs', id, { id, pieceId, platform, kind, label, status: 'draft', scheduledAt: `${slot.publishDate}T${DEFAULT_POST_TIMES[platform]}`, ...(kind === 'main' && caption ? { caption } : {}) });
         };
+        if (idea) {
+          for (const p of prepTasks(idea, slot.publishDate)) {
+            const id = newId('task');
+            tx.put('tasks', id, { id, pieceId, title: p.title, due: p.due, done: false, source: { kind: 'agent' } });
+          }
+          tx.put('ideas', idea.id, { ...idea, pieceId });
+        }
         slot.platforms.forEach((p) => add(p, 'main', PLATFORM_NAMES[p]));
         slot.extraOutputs?.forEach((x) => add(x.platform, x.kind, x.label));
         for (const w of slot.work) {

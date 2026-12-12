@@ -31,6 +31,11 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - Finds with reasons, chat, Research progress, then a brief, then the plan tray, capacity, edit rows, the overload choice, approve, then queued, with Undo.
 - Done when: the six-step flow works with the scripted agent, and approving creates the 4 pieces, 7 posts and the shoot and edit blocks on the calendar, with nothing on 25 or 31 Dec.
 
+### M4b. Ideas workspace
+- Strategy (pillars with weekdays, guardrails, patterns, habits) in Workspace > Strategy, and the planner honouring pillar weekdays.
+- Idea bank with lists, filters and the Inbox and Plans tabs; idea pages with a brief by format and their own agent thread (research, hooks, main content, caption); the plan page with calendar table, briefs, prep checklist and habits.
+- Done when: asking for ideas creates a list; one idea goes from New to a full brief through its thread; a plan built from ideas approves into pieces whose scripts start from their briefs, with prep tasks on the calendar, and Undo removes it all.
+
 ### M5. Piece: script and shot list
 - Piece header and tabs (by format). Script in Doc, Two columns and Timed styles; editable blocks, sections, estimated and pinned times, tracked changes and review, suggestions on user-edited blocks, comments sent to the agent, hook options, versions.
 - Shot list: editable table, framing select, groups, reorder, takes, suggestions from script changes, "Make a shot list" from doc notes, the pin-comment task created from a script line.

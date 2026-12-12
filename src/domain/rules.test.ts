@@ -199,3 +199,32 @@ describe('planning helpers', () => {
     expect(reworkSlot({ format: 'article', publishDate: '2026-12-23' }, '2026-12-21', db, TODAY)).toEqual({ work: [], hoursThisWeek: 2 });
   });
 });
+
+describe('ideas', () => {
+  test('the planner puts a pillar on its weekday when that day is free', () => {
+    const art = { title: 'Desk lamps', format: 'article' as const, platforms: ['linkedin' as const], findIds: [] };
+    expect(proposePlan({ weekStart: '2026-12-21', ideas: [{ ...art, weekday: 4 }] }, db, TODAY).slots[0]?.publishDate).toBe('2026-12-24');
+    // Tue 22 already has a post, so a Tuesday pillar falls back to the next free day.
+    expect(proposePlan({ weekStart: '2026-12-21', ideas: [{ ...art, weekday: 2 }] }, db, TODAY).slots[0]?.publishDate).toBe('2026-12-23');
+  });
+
+  test('brief fields depend on the format, and progress counts them', async () => {
+    const { briefFields, briefProgress, emptyBrief, scriptFromBrief, prepTasks } = await import('./ideas');
+    expect(briefFields('long-video')).toEqual(['hook', 'story', 'thumbnail', 'broll', 'close', 'caption']);
+    expect(briefFields('article')).toContain('outline');
+    expect(briefFields('photo')).toEqual(['hook', 'visual', 'caption']);
+    const brief = emptyBrief();
+    brief.fields.hook = { text: 'A desk under $300.', author: 'agent', userEdited: false };
+    brief.fields.story = { text: 'First part.\n\nSecond part.', author: 'user', userEdited: true };
+    brief.fields.close = { text: 'What would you change?', author: 'agent', userEdited: false };
+    brief.needs = [{ id: 'n1', text: 'Shoot the desk at golden hour', done: false }];
+    brief.learnFrom = [{ id: 'l1', title: 'Wirecutter guide', why: 'prices', done: true }];
+    const idea = { id: 'i1', title: 'Desk', format: 'short' as const, platforms: [], shelfLife: 'this-week' as const, status: 'new' as const, listIds: [], findIds: [], brief, createdBy: 'agent' as const, createdAt: '2026-12-12T07:00' };
+    expect(briefProgress(idea)).toEqual({ done: 3, total: 5 });
+    let n = 0;
+    const blocks = scriptFromBrief(idea, (p) => `${p}-${n++}`);
+    expect(blocks.map((b) => b.section ?? b.audio)).toEqual(['Hook', 'A desk under $300.', 'Main content', 'First part.', 'Second part.', 'Close', 'What would you change?']);
+    expect(blocks.every((b) => b.author === 'agent' && !b.userEdited)).toBe(true);
+    expect(prepTasks(idea, '2026-12-24')).toEqual([{ title: 'Shoot the desk at golden hour', due: '2026-12-22T09:00' }]);
+  });
+});

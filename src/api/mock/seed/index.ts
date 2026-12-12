@@ -1,6 +1,7 @@
 import type { Db, ID } from '../../../domain/types';
 import { changes, messages, plans } from './changes';
 import { finds, topics } from './finds';
+import { ideaLists, ideas } from './ideas';
 import { historyOutputs, historyPieces, results } from './history';
 import { blocks, outputs, pieces, tasks } from './pieces';
 import { scripts } from './scripts';
@@ -26,7 +27,9 @@ export function seedDb(): Db {
     results: by(results, (r) => r.outputId),
     messages: byId(messages),
     changes: byId(changes),
-    meta: { version: 1 },
+    ideas: byId(ideas),
+    ideaLists: byId(ideaLists),
+    meta: { version: 2 },
   });
 }
 
@@ -35,7 +38,7 @@ export function emptyDb(): Db {
   return structuredClone({
     settings: emptySettings,
     pieces: {}, outputs: {}, blocks: {}, scripts: {}, shots: {}, topics: {}, finds: {},
-    plans: {}, tasks: {}, results: {}, messages: {}, changes: {},
-    meta: { version: 1 },
+    plans: {}, tasks: {}, results: {}, messages: {}, changes: {}, ideas: {}, ideaLists: {},
+    meta: { version: 2 },
   });
 }

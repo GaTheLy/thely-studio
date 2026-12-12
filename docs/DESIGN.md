@@ -74,7 +74,7 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines). `Card compact` (12 px padding) is the board card.
 - `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Toggle` (all labelled).
 - `Table` (hairline rows, 12 px `ink-3` headers, editable cells via `EditableText`).
-- `EditableText` (contentEditable, plain text only; hover shows a `bg` fill; focus shows a 2 px `rgba(23,23,23,.14)` ring; calls `onCommit` on blur or Enter).
+- `EditableText` (contentEditable, plain text only; sizes from body up to `page` for editable titles; hover shows a `bg` fill; focus shows a 2 px `rgba(23,23,23,.14)` ring; calls `onCommit` on blur or Enter).
 - `TimeField` (mono, 52 px; estimated values in `ink-4`, pinned values in `ink`, weight 500).
 - `AgentCaret` (the 12 px accent up chevron, with `aria-label` "Changed by the agent" or "Suggested by the agent"). It also sits before "N agent changes today" in the status bar.
 - `Receipt` and `ReceiptList` (the caret, a 14 px medium title, mono tool + detail, Open and Undo on the right; receipts sit together in one white card divided by hairlines).

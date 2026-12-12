@@ -21,7 +21,11 @@ export function Th({ children, ...rest }: Omit<ThHTMLAttributes<HTMLTableCellEle
 }
 
 export function Tr({ children, ...rest }: { children: ReactNode } & Omit<HTMLAttributes<HTMLTableRowElement>, 'className'>) {
-  return <tr className="border-b border-line align-top last:border-b-0" {...rest}>{children}</tr>;
+  return (
+    <tr className={`border-b border-line align-top last:border-b-0 ${rest.onClick ? 'cursor-pointer hover:bg-bg' : ''}`} {...rest}>
+      {children}
+    </tr>
+  );
 }
 
 export function Td({ children, mono, ...rest }: Omit<TdHTMLAttributes<HTMLTableCellElement>, 'className'> & { mono?: boolean }) {

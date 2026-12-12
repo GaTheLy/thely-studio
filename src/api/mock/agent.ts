@@ -4,7 +4,8 @@ import { fmtDay, datePart, timePart } from '../../domain/dates';
 import { linkOrderProblems } from '../../domain/links';
 import { slips } from '../../domain/slips';
 import type { ChatMessage, ID, ISODate, ISODateTime } from '../../domain/types';
-import { add, choose, plan, research, talk, type IdeasCtx } from './agentIdeas';
+import { add, choose, ideas as suggest, plan, research, talk, type IdeasCtx } from './agentIdeas';
+import { replyIdea } from './agentIdea';
 import { mockNow } from './clock';
 import { isNo, isYes, parseMove } from './intents';
 import { newId, type Store } from './store';
@@ -52,6 +53,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
     if (await talk(ideas, thread, text)) return;
     if (await add(ideas, thread, text)) return;
     if (/\bplan\b|post next week|what should i post/i.test(text)) return plan(ideas, thread);
+    if (/\bideas?\b|banger|suggest/i.test(text)) return suggest(ideas, thread);
     await say(thread, FALLBACK_REPLY);
   }
 
@@ -90,6 +92,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         pending.delete(thread);
         stopRequests.delete(thread);
         if (thread === 'ideas') return await replyIdeas(thread, text);
+        if (thread.startsWith('idea:')) return await replyIdea(ideas, thread, text);
         const intent = thread === 'board' ? parseMove(text, store.read(), opts.today) : null;
         if (!intent) return await say(thread, FALLBACK_REPLY);
         if (!intent.ok) return await say(thread, MOVE_HELP[intent.reason]);
@@ -108,6 +111,8 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
       try {
         await opts.think();
         await choose(ideas, messageId, optionId);
+      } catch (err) {
+        await say(thread, `That didn't work: ${err instanceof Error ? err.message : 'something went wrong'}. Nothing changed.`);
       } finally {
         store.emit({ type: 'agent', thread, state: 'idle' });
       }

@@ -18,7 +18,7 @@ Solo creators and small teams who make short and long video, articles (LinkedIn,
 
 - Both side panels can be hidden and brought back; the choice is remembered.
 - Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with the inbox count), Board (with count), Calendar. Workspace is pinned to the bottom.
-- Right agent panel (360 px) on Board, Calendar and piece screens. It's hidden on Ideas, because Ideas is itself a chat, and on Workspace.
+- Right agent panel (360 px) on Ideas, Board, Calendar and piece screens. It's hidden on Workspace.
 - Status bar (28 px, light, monospaced) across the bottom. Left: agent connection ("Claude Code · your plan", green dot), "Research checked 07:00". Right: "N agent changes today" (opens the change log), "Saved on this Mac · phone synced HH:MM".
 
 ## Agent panel (shared)
@@ -41,19 +41,35 @@ Shown when the db is empty.
 - [ ] One research topic field with "Suggest sources".
 - [ ] "Start with Ideas" and "Skip for now".
 
-### 2. Ideas (`/ideas`)
-A single column (max 720 px), chat-first, with a sticky plan tray above the composer.
-- [ ] "New this morning": finds from research topics as cards showing source, title, a one-line reason it fits, and "Talk about this". Reasons only use data CDE has (topic match, public counts on the source, the creator's own entered numbers).
-- [ ] "What's working lately" link, when there are enough results.
-- [ ] Starter prompts: "What should I post next week?", "Research: a question", "Plan a week from my inbox".
-- [ ] Typing "Research: …" shows a progress state: pages read so far, a list of sources with ticks, and Stop. Then a brief: findings, each with a source count, plus "Plan around this", "Open sources", "Keep in inbox only". The line "We keep a short summary and the link, never the full page" is shown.
-- [ ] Asking for a plan creates a draft in the tray: slots with date, format, title, platforms and hours. A capacity meter reads "11 h planned · 12 h available". A line names any days skipped and existing commitments ("Fri 25 kept free, it's a day off. Tue 22 already has the note-takers video, 5 h left").
-- [ ] The planner moves things for real reasons and says so in the chat: off days off, and a long video pushed out when there isn't time to make it.
-- [ ] Edit plan: rows with drag handle, date select, format select, title, hours, remove. "Add an idea from your inbox", "Add an empty slot".
-- [ ] A request that overloads the week isn't applied. The agent shows how far over it goes and offers choices (smaller version, swap, add anyway). The meter turns accent only in this over-capacity preview.
-- [ ] "Approve and queue N" runs `queue_plan`: pieces are created in Queued, outputs get dates, and shoot and edit blocks are added, avoiding days off. The tray then shows "N pieces queued, M posts", with Undo and "See them on the board".
-- [ ] Inbox (58) and Past sessions buttons open side sheets (they can be simple lists in phase 1).
-- [ ] The tray starts as one line (title, capacity, Approve) on short windows so the conversation stays visible; it remembers being opened or closed. In view mode rows are in date order; editing shows priority order, which drag or Alt + up/down changes.
+### 2. Ideas (`/ideas`, `/ideas/:ideaId`, `/ideas/plans/:planId`)
+Ideas is a structured workspace, not one long chat. The agent panel sits on the right, as on the board. The idea bank and plans share one conversation; each idea has its own (the "zoom in").
+
+**Idea bank (`/ideas`)**, with tabs Ideas · Inbox · Plans
+- [ ] A strategy strip on top: each pillar with its weekday ("Tue · Remote work habits"), posts per week, and the number of guardrails, linking to Workspace > Strategy.
+- [ ] Lists the agent made ("This week's bangers") as filter chips, plus All. Filters for pillar, shelf life and status.
+- [ ] A table, one row per idea: working title, pillar, engagement pattern, why now (the find's source and date, never invented), shelf life (Post this week, Next few weeks, Evergreen; "going stale" once a this-week idea is a week old), status (New, Developing, In a plan, Posted, Skipped), and how complete the brief is ("4 of 6"). A row opens the idea.
+- [ ] "New idea" (the user's own). Asking the agent ("Give me ideas from this morning's finds") creates a list with a receipt and Undo.
+- [ ] When a draft plan exists, a line above the table: week, ideas, hours, and Open plan.
+- [ ] Inbox tab: every find and brief, with "Make it an idea" and "Talk about this".
+- [ ] Plans tab: drafts and approved plans.
+- [ ] Engagement patterns are general advice from the agent, labelled "General pattern" until Results back them.
+
+**Idea page (`/ideas/:ideaId`)**
+- [ ] Header: breadcrumb, editable title, pillar, pattern, format, shelf life and status; why now with its source; "Add to plan" (primary) and "Skip".
+- [ ] The brief, fields by format. Every format: Hook (with alternative hooks to pick from), Main content, Close question, Caption. Long video adds Thumbnail and B-roll ideas; short adds B-roll ideas; article adds Outline; carousel adds Slides; photo has Hook, Visual and Caption only.
+- [ ] Every field is editable. Fields the agent wrote carry the caret. On a field the user has edited, the agent can only attach a suggestion (Accept / Dismiss).
+- [ ] Sources (from research), Learn from (an ordered reading list, each with why, ticked off), Needs (things to get or make first, ticked off), and sequel angles.
+- [ ] The idea's own thread: "Research this" (progress, then sources and a reading list added to the brief), "Give me three hooks", "Write the main content", "Draft the caption". Each change is a receipt with Undo.
+
+**Plan page (`/ideas/plans/:planId`)**, the content plan as a live page
+- [ ] Header: week, version, capacity meter, and "Approve and queue N" (primary). A line names days off and existing commitments.
+- [ ] Calendar table: date, pillar, post (links to its idea), format, hours, status. Before approval the status is Planned; after, it follows the piece and its posts.
+- [ ] Edit plan: rows with drag handle, date, format, title, hours, remove; "Add an idea", "Add an empty slot".
+- [ ] Briefs: each post's hook and close, linking to its idea.
+- [ ] Prep checklist: each idea's open Needs and reading, due a few days before its post. A preview before approval; real tasks (on the calendar, ticked off here) after.
+- [ ] Habits, from Strategy.
+- [ ] A request that overloads the week isn't applied: the agent previews it in the panel with choices (a short instead, swap, add anyway). The meter turns accent only in that preview.
+- [ ] Approving runs `queue_plan`: pieces in Queued, posts dated, shoot and edit blocks avoiding days off, prep tasks created, and each script started from its brief (hook, main content, close; caption onto the main posts). Then "N pieces queued, M posts" with Undo and "See them on the board".
 
 ### 3. Board (`/board`)
 - [ ] Header: "N pieces · M posts", format filter (All, Video, Article, Photo, with counts), "New piece".
@@ -123,7 +139,8 @@ Tabs depend on the piece: Script, Shot list (only if on), Edit (video only), Pub
 - [ ] "What's working": insights over the last 30 days, each naming the post count it's based on, with a small bar comparison and an action ("Plan more desk posts", "Schedule LinkedIn at 08:30").
 
 ### 6. Workspace (`/workspace/:tab`)
-Tabs: Agent, Research topics, Brand voice, Planning, Templates, Phone and footage.
+Tabs: Agent, Strategy, Research topics, Brand voice, Planning, Templates, Phone and footage.
+- [ ] **Strategy:** pillars (name, description, weekday), posts per week, guardrails the agent checks every brief against, engagement patterns (name, why it works, rule), and habits. The planner puts each pillar on its weekday.
 - [ ] **Agent:** "Your Claude plan" / "API key". Signed-in state: "You signed in through Claude Code itself. CDE never sees your login." Sign out. Advanced (collapsed): show terminal tab, show tool count in status bar, the cde-mcp row, reset demo data, start empty.
 - [ ] **Research topics:** a table (topic, where it looks, new this morning, Edit), add a topic in plain words with Suggest sources, suggested sources with Add/Skip, and how often to check sources.
 - [ ] **Brand voice:** who it's for, how you sound (numbered rules), words you never use (removable tags). Drafted by the agent from 3 posts (caret).

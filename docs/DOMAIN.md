@@ -200,6 +200,29 @@ interface ChatMessage {
 }
 ```
 
+### Strategy and ideas (M4b; full types in `src/domain/types.ts`)
+
+```ts
+interface Strategy { pillars: Pillar[]; postsPerWeek: number; guardrails: string[]; patterns: EngagementPattern[]; habits: string[] } // Settings.strategy
+interface Pillar { id; name; description; weekday?: number }        // 0 = Sunday; the planner tries it first
+interface EngagementPattern { id; name; why; rule }                 // general advice, labelled so until Results back it
+interface Idea {
+  id; title; format; platforms; pillarId?; patternId?;
+  whyNow?: { text; source; at; findIds };                           // always from a find
+  shelfLife: 'this-week' | 'few-weeks' | 'evergreen';
+  status: 'new' | 'developing' | 'skipped';                         // "In a plan" and "Posted" are derived (ideaStatus)
+  listIds; findIds; brief: IdeaBrief; pieceId?; createdBy; createdAt;
+}
+interface IdeaBrief {
+  fields: Partial<Record<BriefKey, { text; author; userEdited; suggestion? }>>; // like script blocks: edited = suggest only
+  hookOptions?; sources; learnFrom: { title; why; done }[]; needs: { text; done }[]; sequels;
+}
+interface IdeaList { id; name; description?; createdBy; createdAt }
+// Piece.ideaId, PlanSlot.ideaId, PlanIdea.ideaId and PlanIdea.weekday link them.
+```
+
+Brief fields by format: long video = hook, main content, thumbnail, B-roll ideas, close, caption; short = hook, main content, B-roll ideas, close, caption; article = hook, outline, main content, close, caption; carousel = hook, main content, slides, close, caption; photo = hook, visual, caption.
+
 ## Derived rules (pure functions in `src/domain`)
 
 - `familyOf(format)`: long-video and short are video, article is article, carousel and photo are photo.
@@ -208,8 +231,9 @@ interface ChatMessage {
 - `availableHours(weekStart, db)` = `settings.weeklyHours - committedHours`.
 - `capacityLabel(planned, available)` returns "11 h planned · 12 h available". Over capacity is flagged so the meter can show the accent.
 - `planWeek(db, today)`: next Monday, or the one after when next week already has less than half the weekly hours free (and says why).
-- `proposePlan({ weekStart, ideas, taken?, ignoreCapacity? }, db, today)` (ideas carry their `findIds`; `taken` = slots already in the plan; `ignoreCapacity` = "Add it anyway"): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move (`notes`, for the reply) and the week's facts alone (`weekNotes`: days off and existing commitments, for the tray). Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
+- `proposePlan({ weekStart, ideas, taken?, ignoreCapacity? }, db, today)` (ideas carry their `findIds`; `taken` = slots already in the plan; `ignoreCapacity` = "Add it anyway"): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day, tries each pillar's weekday first (articles within the week, other formats within 3 days), and leaves out an idea that won't fit (a note says why) before trying the next; only long pieces may go out after the week. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move (`notes`, for the reply) and the week's facts alone (`weekNotes`: days off and existing commitments, for the tray). Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
 - `checkOverload(plan, change, db, today)`: returns `{ ok, added, plannedAfter, available, options }`. `added` is what the idea adds this week as the planner would place it (a long video mostly lands next week). Options are the ones that fit (a short instead, swapping out the last idea) plus always "Add it anyway".
+- Ideas (`src/domain/ideas.ts`): `briefFields(format)`, `briefProgress`, `ideaStatus` (in a draft plan or queued = planned, published = posted), `isStale` (a this-week idea whose reason is over a week old), `planOrder` (this week, few weeks, evergreen), `toPlanIdea` (carries the pillar's weekday), `scriptFromBrief` (hook, outline as headings, main content in paragraphs, close; written by the agent, so it can still rewrite until the user types) and `prepTasks` (open reading 3 days before, open Needs 2 days before).
 - `reworkSlot(slot, weekStart, db, today)`: after a hand edit to a slot's date or format, its work goes on the open days before the publish date.
 - `linkOrderProblems(outputs, tasks)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time. A problem with that task already open counts as handled.
 - `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
@@ -273,7 +297,9 @@ Each one mutates the db, records an `AgentChange` with undo patches, and returns
 | `research_topic` | Creates a brief (Find kind brief) with findings and source counts |
 | `save_find` | Adds a find to the inbox |
 | `propose_plan` | Creates or updates a draft Plan (version + 1) |
-| `queue_plan` | Only after the user approves: creates Pieces (Queued), Outputs with dates, WorkBlocks, and attaches finds |
+| `queue_plan` | Only after the user approves: creates Pieces (Queued), Outputs with dates, WorkBlocks, and attaches finds; for slots from ideas, links the idea, starts the script from its brief, puts its caption on the main posts and creates its prep tasks |
+| `suggest_ideas` | Turns this morning's finds into an idea list, each with why now, a pillar where one fits, a general pattern and a shelf life |
+| `write_brief` | Fills brief fields the user hasn't touched; on edited ones, attaches a suggestion; adds sources, reading and needs |
 | `create_content` | Creates a Piece (the agent can create pieces only from an approved plan or an explicit user request) |
 | `add_output` | Adds an Output to a piece (a teaser, a vertical cut, a cross-post) |
 | `reschedule` | Moves an Output or WorkBlock; refuses days off unless the user said so |
@@ -342,3 +368,6 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 - The 1,240-word draft of "What a year of posting daily taught me" is written in M5, with the Draft tab. M2 seeds its first sections.
 - User moves (calendar, board strip, board columns) are user writes: no receipt, but a toast with Undo that writes the old value back. `outputMoveEffects` in `src/domain/moves.ts` decides what else moves with an output (its piece's target date when it's the main post), for both the user and the agent's `reschedule`.
 - The mock agent understands "move <piece or post> to <day> [at <time>]" on the board and calendar thread. It asks before using a day off, and after a move it points out any teaser that now goes out first, offering to reword or move it without changing anything.
+- Ideas, thread `idea:<id>`: "research" runs research and adds its sources and a reading list of three to the brief; "hook" proposes three hooks (one per pattern, the idea's own first); "main content" fills the format's fields; "caption" drafts one from the hook and close, flagging the free-product guardrail. Scripted text leaves [brackets] where only the creator knows the answer.
+- Ideas bank thread: "Give me ideas" runs `suggest_ideas`; "Plan next week" plans from the bank (not skipped, not already queued) in shelf-life order.
+- The db's stored shape is version 2 (`cde.db.v2`); older saved data is replaced by the seed.

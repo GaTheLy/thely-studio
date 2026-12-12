@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 
 const SIZE = {
+  page: 'text-page',
   body: 'text-body',
   reading: 'text-reading',
   'reading-lg': 'text-reading-lg',

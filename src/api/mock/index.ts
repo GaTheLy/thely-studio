@@ -22,7 +22,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   const today = opts.today ?? MOCK_TODAY;
   const store = createStore(opts.storage);
   const wait = between(opts.latency ?? [150, 400]);
-  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(opts.agentDelay ? [0, 0] : [250, 250]), today });
+  const fastAgent = opts.agentDelay?.[1] === 0;
+  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });
   const writes = userWrites(store);
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
@@ -53,6 +54,10 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       });
       void agent.reply(thread, text);
     }),
+    chooseOption: delayed((messageId: string, optionId: string) => {
+      void agent.choose(messageId, optionId);
+    }),
+    stopAgent: delayed((thread: string) => agent.stop(thread)),
     undoChange: delayed((id: string) => store.undo(id)),
     subscribe: (listener) => store.subscribe(listener),
     resetDemo: delayed((mode: 'seed' | 'empty') => {

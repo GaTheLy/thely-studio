@@ -15,7 +15,7 @@ export function useChangeLink() {
       }),
     open: (change: AgentChange, db: Db) => {
       const t = change.target;
-      if (t?.kind === 'plan') return navigate('/ideas');
+      if (t?.kind === 'plan' || t?.kind === 'find') return navigate('/ideas');
       const pieceId = t?.kind === 'piece' ? t.id : t?.kind === 'output' ? db.outputs[t.id]?.pieceId : t?.kind === 'task' ? db.tasks[t.id]?.pieceId : undefined;
       const piece = pieceId ? db.pieces[pieceId] : undefined;
       if (piece) navigate(`/pieces/${piece.id}/${defaultTab(piece)}`);

@@ -1,19 +1,16 @@
 import { availableHours, pieceHoursInWeek } from './capacity';
-import { addDays, datePart, fmtDay, fmtRange, inRange } from './dates';
+import { addDays, datePart, fmtDay, fmtRange, inRange, weekday } from './dates';
 import { familyOf } from './format';
-import type { Db, Format, ID, ISODate, Platform, PlanSlot, PlannedWork, Plan } from './types';
+import type { Db, Format, ISODate, OverloadOption, Plan, PlanIdea, PlanSlot, PlannedWork, Platform } from './types';
 
-export interface PlanIdea {
-  title: string;
-  format: Format;
-  platforms: Platform[];
-  findIds: ID[];
-  extraOutputs?: PlanSlot['extraOutputs'];
-}
+export type { PlanIdea } from './types';
 
 export interface PlanProposal {
   slots: Omit<PlanSlot, 'id'>[];
+  /** Every note, for the agent's reply. */
   notes: string[];
+  /** Just the week's facts (days off, existing commitments), for the plan tray. */
+  weekNotes: string[];
   planned: number;
   available: number;
 }
@@ -53,25 +50,32 @@ export function workItems(format: Format, hours: number, spreadDays: number): { 
  * Fills a week with ideas, in order. Skips days off, keeps one piece's work per day,
  * one main post per day, pushes long pieces past the week when there isn't time,
  * and stops when the next idea won't fit. Every move gets a plain note.
+ * `taken`: slots already in the plan (when adding to it); their days and hours count.
+ * `ignoreCapacity`: the user chose "Add it anyway".
  */
-export function proposePlan(req: { weekStart: ISODate; ideas: PlanIdea[] }, db: Db, today: ISODate): PlanProposal {
-  const { weekStart } = req;
+export function proposePlan(
+  req: { weekStart: ISODate; ideas: PlanIdea[]; taken?: Omit<PlanSlot, 'id'>[]; ignoreCapacity?: boolean },
+  db: Db,
+  today: ISODate,
+): PlanProposal {
+  const { weekStart, taken = [], ignoreCapacity = false } = req;
   const weekEnd = addDays(weekStart, 6);
   const off = new Set(db.settings.daysOff);
   const available = availableHours(weekStart, db);
   const notes: string[] = [];
 
-  for (let d = weekStart; d <= weekEnd; d = addDays(d, 1)) {
+  for (let d = weekStart; d <= weekEnd && taken.length === 0; d = addDays(d, 1)) {
     if (off.has(d)) notes.push(`${fmtDay(d)} kept free, it's a day off.`);
   }
-  for (const p of Object.values(db.pieces)) {
+  for (const p of taken.length === 0 ? Object.values(db.pieces) : []) {
     if (p.targetDate && inRange(p.targetDate, weekStart, weekEnd) && p.stage !== 'published') {
       notes.push(`${fmtDay(p.targetDate)} already has "${p.title}", ${pieceHoursInWeek(p, weekStart, db)} h left.`);
     }
   }
+  const weekNotes = [...notes];
 
-  const workDays = new Set(Object.values(db.blocks).filter((b) => b.hours > 0).map((b) => b.date));
-  const postDays = new Set(Object.values(db.outputs).flatMap((o) => (o.scheduledAt ? [datePart(o.scheduledAt)] : [])));
+  const workDays = new Set([...Object.values(db.blocks).filter((b) => b.hours > 0).map((b) => b.date), ...taken.flatMap((s) => s.work.filter((w) => w.hours > 0).map((w) => w.date))]);
+  const postDays = new Set([...Object.values(db.outputs).flatMap((o) => (o.scheduledAt ? [datePart(o.scheduledAt)] : [])), ...taken.map((s) => s.publishDate)]);
   const open = (d: ISODate) => d > today && !off.has(d);
   const next = (from: ISODate, ok: (d: ISODate) => boolean) => {
     let d = from;
@@ -80,7 +84,7 @@ export function proposePlan(req: { weekStart: ISODate; ideas: PlanIdea[] }, db: 
   };
 
   const slots: PlanProposal['slots'] = [];
-  let planned = 0;
+  let planned = taken.reduce((s, x) => s + x.hoursThisWeek, 0);
 
   for (const idea of req.ideas) {
     const dur = db.settings.durations[idea.format];
@@ -92,7 +96,7 @@ export function proposePlan(req: { weekStart: ISODate; ideas: PlanIdea[] }, db: 
     for (const item of items) {
       const date = next(cursor, (d) => {
         if (!open(d) || (item.hours > 0 && workDays.has(d))) return false;
-        return !inRange(d, weekStart, weekEnd) || planned + thisWeek + item.hours <= available;
+        return ignoreCapacity || !inRange(d, weekStart, weekEnd) || planned + thisWeek + item.hours <= available;
       });
       work.push({ kind: item.kind, date, hours: item.hours });
       if (inRange(date, weekStart, weekEnd)) thisWeek += item.hours;
@@ -103,7 +107,7 @@ export function proposePlan(req: { weekStart: ISODate; ideas: PlanIdea[] }, db: 
     const publishDate = next(firstPost, (d) => open(d) && !postDays.has(d));
     if (items.length === 0 && inRange(publishDate, weekStart, weekEnd)) thisWeek = dur.hours;
 
-    if (planned + thisWeek > available) {
+    if (!ignoreCapacity && planned + thisWeek > available) {
       notes.push(`Stopped at ${slots.length} pieces. "${idea.title}" would take the week past ${available} h.`);
       break;
     }
@@ -137,30 +141,80 @@ export function proposePlan(req: { weekStart: ISODate; ideas: PlanIdea[] }, db: 
     });
   }
 
-  return { slots, notes, planned, available };
+  return { slots, notes, weekNotes, planned, available };
 }
 
 export const planHours = (plan: Pick<Plan, 'slots'>) => plan.slots.reduce((s, x) => s + x.hoursThisWeek, 0);
 
-export interface OverloadOption { id: 'smaller' | 'swap' | 'anyway'; title: string; consequence: string }
+export type { OverloadOption } from './types';
 
-/** Would adding this idea overload the week? If so, offer choices; never apply anything. */
-export function checkOverload(plan: Pick<Plan, 'slots' | 'weekStart'>, change: { add: PlanIdea }, db: Db) {
+/**
+ * Would adding this idea overload the week? Uses the planner's own placement, so a long
+ * video that mostly lands next week only counts the hours it adds this week. If it's
+ * over, offer the choices that fit (a short instead, swapping out the last idea) and
+ * always "Add it anyway". Never applies anything.
+ */
+export function checkOverload(plan: Pick<Plan, 'slots' | 'weekStart'>, change: { add: PlanIdea }, db: Db, today: ISODate) {
   const planned = planHours(plan);
   const available = availableHours(plan.weekStart, db);
-  const hours = db.settings.durations[change.add.format].hours;
-  const plannedAfter = planned + hours;
+  const weekEnd = addDays(plan.weekStart, 6);
+  // As asked: placed into the week regardless of capacity.
+  const crammed = (idea: PlanIdea, taken: Omit<PlanSlot, 'id'>[]) =>
+    proposePlan({ weekStart: plan.weekStart, ideas: [idea], taken, ignoreCapacity: true }, db, today).slots[0]?.hoursThisWeek ?? db.settings.durations[idea.format].hours;
+  // A choice that works: the planner places it within capacity, and it goes out this week (long pieces may go out later).
+  const fitting = (idea: PlanIdea, taken: Omit<PlanSlot, 'id'>[]) => {
+    const slot = proposePlan({ weekStart: plan.weekStart, ideas: [idea], taken }, db, today).slots[0];
+    const longPiece = db.settings.durations[idea.format].spreadDays >= 3;
+    return slot && (slot.publishDate <= weekEnd || longPiece) ? slot.hoursThisWeek : undefined;
+  };
+  const added = crammed(change.add, plan.slots);
+  const plannedAfter = planned + added;
   const options: OverloadOption[] = [];
   if (plannedAfter > available) {
-    const short = db.settings.durations.short.hours;
-    if (change.add.format !== 'short' && planned + short <= available) {
-      options.push({ id: 'smaller', title: 'Make it a short instead', consequence: `${planned + short} h planned of ${available} h.` });
+    if (change.add.format !== 'short') {
+      const short = fitting({ ...change.add, format: 'short', platforms: db.settings.templates.short.platforms }, plan.slots);
+      if (short !== undefined) options.push({ id: 'smaller', title: 'Make it a short instead', consequence: `${planned + short} h planned of ${available} h.` });
     }
     const last = plan.slots[plan.slots.length - 1];
-    if (last && plannedAfter - last.hoursThisWeek <= available) {
-      options.push({ id: 'swap', title: `Swap it for "${last.title}"`, consequence: `${plannedAfter - last.hoursThisWeek} h planned. "${last.title}" goes back to your inbox.` });
+    if (last) {
+      const hours = fitting(change.add, plan.slots.slice(0, -1));
+      const swapped = planned - last.hoursThisWeek + (hours ?? 0);
+      if (hours !== undefined) options.push({ id: 'swap', title: `Swap it for "${last.title}"`, consequence: `${swapped} h planned of ${available} h. "${last.title}" stays in your inbox.` });
     }
-    options.push({ id: 'anyway', title: 'Add it anyway', consequence: `${plannedAfter} h planned of ${available} h. The week runs over.` });
+    options.push({ id: 'anyway', title: 'Add it anyway', consequence: `${plannedAfter} h planned of ${available} h. The week runs ${plannedAfter - available} h over.` });
   }
-  return { ok: plannedAfter <= available, plannedAfter, available, options };
+  return { ok: plannedAfter <= available, added, plannedAfter, available, options };
+}
+
+/**
+ * The week to plan: next Monday, unless it already has less than half the weekly hours
+ * free, then the Monday after. `skipped` says why, for the agent's reply.
+ */
+export function planWeek(db: Db, today: ISODate): { weekStart: ISODate; skipped?: { weekStart: ISODate; committed: number } } {
+  const next = addDays(today, 7 - ((weekday(today) + 6) % 7));
+  if (availableHours(next, db) >= db.settings.weeklyHours / 2) return { weekStart: next };
+  return { weekStart: addDays(next, 7), skipped: { weekStart: next, committed: db.settings.weeklyHours - availableHours(next, db) } };
+}
+
+/**
+ * Redo a slot's work days after the user changes its date or format: work goes on the
+ * open days before the publish date (latest first), skipping days off and the past.
+ */
+export function reworkSlot(slot: Pick<PlanSlot, 'format' | 'publishDate'>, weekStart: ISODate, db: Db, today: ISODate) {
+  const off = new Set(db.settings.daysOff);
+  const dur = db.settings.durations[slot.format];
+  const items = workItems(slot.format, dur.hours, dur.spreadDays);
+  const work: PlannedWork[] = [];
+  let d = addDays(slot.publishDate, -1);
+  for (const item of [...items].reverse()) {
+    while (off.has(d)) d = addDays(d, -1);
+    if (d <= today) break;
+    work.unshift({ kind: item.kind, date: d, hours: item.hours });
+    d = addDays(d, -1);
+  }
+  const weekEnd = addDays(weekStart, 6);
+  const hoursThisWeek = items.length
+    ? work.filter((w) => inRange(w.date, weekStart, weekEnd)).reduce((s, w) => s + w.hours, 0)
+    : inRange(slot.publishDate, weekStart, weekEnd) ? dur.hours : 0;
+  return { work, hoursThisWeek };
 }

@@ -48,7 +48,7 @@ describe('planner', () => {
   });
 
   test('checkOverload refuses to apply and offers choices', () => {
-    const r = checkOverload({ weekStart: '2026-12-21', slots: plan.slots.map((s, i) => ({ ...s, id: `s${i}` })) }, { add: { title: 'Desk tour 2', format: 'article', platforms: ['linkedin'], findIds: [] } }, db);
+    const r = checkOverload({ weekStart: '2026-12-21', slots: plan.slots.map((s, i) => ({ ...s, id: `s${i}` })) }, { add: { title: 'Desk tour 2', format: 'article', platforms: ['linkedin'], findIds: [] } }, db, TODAY);
     expect(r.ok).toBe(false);
     expect(r.plannedAfter).toBe(13);
     expect(r.options.map((o) => o.id)).toContain('anyway');
@@ -169,4 +169,33 @@ test('overlapping items sit side by side; separate ones keep the full width', as
   expect(toMinutes('07:30')).toBe(450);
   expect(fromMinutes(-10)).toBe('00:00');
   expect(fromMinutes(1110)).toBe('18:30');
+});
+
+describe('planning helpers', () => {
+  test('planWeek skips a week that is already full', async () => {
+    const { planWeek } = await import('./planner');
+    expect(planWeek(db, TODAY)).toEqual({ weekStart: '2026-12-21', skipped: { weekStart: '2026-12-14', committed: 24 } });
+  });
+
+  test('adding to a plan counts what is already there, and "add it anyway" ignores capacity', () => {
+    const plan = proposePlan({ weekStart: '2026-12-21', ideas: WEEK_IDEAS }, db, TODAY);
+    const extra = { title: 'Desk tour 2', format: 'article' as const, platforms: ['linkedin' as const], findIds: [] };
+    const refused = proposePlan({ weekStart: '2026-12-21', ideas: [extra], taken: plan.slots }, db, TODAY);
+    expect(refused.slots).toHaveLength(0);
+    expect(refused.notes[0]).toContain('would take the week past 12 h');
+    const forced = proposePlan({ weekStart: '2026-12-21', ideas: [extra], taken: plan.slots, ignoreCapacity: true }, db, TODAY);
+    expect(forced.planned).toBe(13);
+    const used = new Set(plan.slots.map((s) => s.publishDate));
+    expect(used.has(forced.slots[0]?.publishDate ?? '')).toBe(false);
+  });
+
+  test('reworkSlot puts work before the new date and skips days off', async () => {
+    const { reworkSlot } = await import('./planner');
+    const r = reworkSlot({ format: 'long-video', publishDate: '2027-01-03' }, '2026-12-21', db, TODAY);
+    expect(r.work.map((w) => [w.kind, w.date])).toEqual([
+      ['shoot', '2026-12-27'], ['edit', '2026-12-28'], ['edit', '2026-12-29'], ['edit', '2026-12-30'], ['export-due', '2027-01-02'],
+    ]);
+    expect(r.hoursThisWeek).toBe(4);
+    expect(reworkSlot({ format: 'article', publishDate: '2026-12-23' }, '2026-12-21', db, TODAY)).toEqual({ work: [], hoursThisWeek: 2 });
+  });
 });

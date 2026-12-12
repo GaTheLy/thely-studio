@@ -52,7 +52,8 @@ export function KitAgent() {
 
       <Section title="Meters">
         <Demo label="CapacityMeter"><CapacityMeter planned={11} available={12} /><CapacityMeter planned={12} available={12} /></Demo>
-        <Demo label="CapacityMeter, over (overload preview only)"><CapacityMeter planned={15.5} available={12} /></Demo>
+        <Demo label="CapacityMeter, over"><CapacityMeter planned={13} available={12} /></Demo>
+        <Demo label="CapacityMeter, over, in the agent's overload preview"><CapacityMeter planned={15.5} available={12} preview /></Demo>
         <Demo label="Progress">
           <div className="flex w-60 flex-col gap-3">
             <Progress label="Pages read" value={0} />

@@ -1,9 +1,19 @@
 // User writes. They go through the same store but record no AgentChange.
 import { outputMoveEffects } from '../../domain/moves';
-import type { Format, ID, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage } from '../../domain/types';
+import type { Format, ID, ISODate, ISODateTime, Output, Piece, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage } from '../../domain/types';
 import { PLATFORM_NAMES } from '../../domain/board';
-import { mockNow } from './clock';
+import { addDays } from '../../domain/dates';
+import { reworkSlot } from '../../domain/planner';
+import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
+
+/** A hand edit to a plan slot. A new date or format redoes its work days, unless hours were typed too. */
+function editSlot(tx: Tx, plan: Plan, slot: PlanSlot, patch: Partial<PlanSlot>): PlanSlot {
+  const next = { ...slot, ...patch };
+  if (patch.format && !patch.platforms) next.platforms = tx.db.settings.templates[patch.format].platforms;
+  if ((patch.format || patch.publishDate) && patch.hoursThisWeek === undefined) Object.assign(next, reworkSlot(next, plan.weekStart, tx.db, MOCK_TODAY));
+  return next;
+}
 
 const script = (tx: Tx, pieceId: ID): Script => tx.get('scripts', pieceId) ?? { pieceId, version: 1, blocks: [] };
 const setBlocks = (tx: Tx, pieceId: ID, fn: (blocks: ScriptBlock[]) => ScriptBlock[]) => {
@@ -108,7 +118,32 @@ export function userWrites(store: Store) {
     updatePlanSlot: (planId: ID, slotId: ID, patch: Partial<PlanSlot>) =>
       w((tx) => {
         const plan = tx.must('plans', planId);
-        tx.put('plans', planId, { ...plan, slots: plan.slots.map((s) => (s.id === slotId ? { ...s, ...patch } : s)) });
+        tx.put('plans', planId, { ...plan, slots: plan.slots.map((s) => (s.id === slotId ? editSlot(tx, plan, s, patch) : s)) });
+      }),
+    addPlanSlot(planId: ID, slot: Partial<Omit<PlanSlot, 'id'>> = {}): ID {
+      const id = newId('slot');
+      w((tx) => {
+        const plan = tx.must('plans', planId);
+        const format = slot.format ?? 'short';
+        const used = new Set(plan.slots.map((s) => s.publishDate));
+        const off = new Set(tx.db.settings.daysOff);
+        let publishDate = slot.publishDate ?? plan.weekStart;
+        for (let i = 0; i < 6 && !slot.publishDate && (used.has(publishDate) || off.has(publishDate) || publishDate <= MOCK_TODAY); i++) publishDate = addDays(publishDate, 1);
+        const base: PlanSlot = { id, title: '', format, platforms: tx.db.settings.templates[format].platforms, findIds: [], publishDate, hoursThisWeek: 0, work: [], ...slot };
+        tx.put('plans', planId, { ...plan, slots: [...plan.slots, { ...base, ...reworkSlot(base, plan.weekStart, tx.db, MOCK_TODAY) }] });
+      });
+      return id;
+    },
+    removePlanSlot: (planId: ID, slotId: ID) =>
+      w((tx) => {
+        const plan = tx.must('plans', planId);
+        tx.put('plans', planId, { ...plan, slots: plan.slots.filter((s) => s.id !== slotId) });
+      }),
+    reorderPlanSlots: (planId: ID, ids: ID[]) =>
+      w((tx) => {
+        const plan = tx.must('plans', planId);
+        const byId = new Map(plan.slots.map((s) => [s.id, s]));
+        tx.put('plans', planId, { ...plan, slots: ids.flatMap((i) => byId.get(i) ?? []) });
       }),
 
     /** "Set N reminders": each scheduled output goes to the phone's Today list. */

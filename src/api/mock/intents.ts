@@ -1,7 +1,7 @@
 // Reading what the user typed, for the scripted agent. Deterministic and forgiving.
 import { mainPost } from '../../domain/board';
 import { addDays, timePart, weekday } from '../../domain/dates';
-import type { Db, ID, ISODate, ISODateTime } from '../../domain/types';
+import type { Db, ID, ISODate, ISODateTime, PlanIdea } from '../../domain/types';
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -84,3 +84,29 @@ export function parseMove(text: string, db: Db, today: ISODate): MoveIntent | nu
 
 export const isYes = (t: string) => /^\s*(yes|yep|yeah|ok|okay|sure|do it|move it anyway|go ahead)\b/i.test(t);
 export const isNo = (t: string) => /^\s*(no|nope|cancel|leave it|don'?t)\b/i.test(t);
+
+const FORMAT_WORDS: [RegExp, PlanIdea['format']][] = [
+  [/\b(long video|youtube video|video)\b/i, 'long-video'],
+  [/\b(short|reel|tiktok)\b/i, 'short'],
+  [/\b(carousel)\b/i, 'carousel'],
+  [/\b(photo|picture)\b/i, 'photo'],
+  [/\b(article|linkedin post|post)\b/i, 'article'],
+];
+
+/** "Add a desk tour video too" → { title: "Desk tour", format: "long-video" }. `null` if it isn't an add. */
+export function parseAdd(text: string): { title: string; format: PlanIdea['format'] } | null {
+  const m = /^\s*(?:please\s+)?(?:can you\s+)?(?:also\s+)?add\b\s*(.*?)\s*[.!?]?\s*$/i.exec(text);
+  if (!m) return null;
+  const rest = m[1] ?? '';
+  const format = FORMAT_WORDS.find(([re]) => re.test(rest))?.[1] ?? 'article';
+  const title = rest
+    .replace(/\b(an?|another|one more|the)\b/gi, ' ')
+    .replace(/\b(long video|youtube video|video|short|reel|tiktok|carousel|photo|picture|article|linkedin post|post)\b/gi, ' ')
+    .replace(/\b(too|as well|to (the|my|this) plan|this week|next week)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { title: title ? title.charAt(0).toUpperCase() + title.slice(1) : '', format };
+}
+
+/** A find named in quotes: 'Tell me about "A desk under $300…"'. */
+export const quotedTitle = (text: string) => /["“](.+?)["”]/.exec(text)?.[1];

@@ -2,8 +2,11 @@ import { capacityLabel } from '../domain/capacity';
 
 const pct = (value: number, max: number) => `${Math.min(100, max > 0 ? (value / max) * 100 : 100)}%`;
 
-/** "11 h planned · 12 h available". The bar turns accent only when over. */
-export function CapacityMeter({ planned, available }: { planned: number; available: number }) {
+/**
+ * "11 h planned · 12 h available". Over capacity, the bar fills and the label says so;
+ * it turns accent only in the agent's overload preview (`preview`), never otherwise.
+ */
+export function CapacityMeter({ planned, available, preview = false }: { planned: number; available: number; preview?: boolean }) {
   const { label, over } = capacityLabel(planned, available);
   return (
     <div className="flex items-center gap-2">
@@ -16,9 +19,12 @@ export function CapacityMeter({ planned, available }: { planned: number; availab
         aria-valuetext={label}
         className="h-1 w-20 overflow-hidden rounded-full bg-hover"
       >
-        <div className={`h-full rounded-full ${over ? 'bg-accent' : 'bg-ink'}`} style={{ width: pct(planned, available) }} />
+        <div className={`h-full rounded-full ${over && preview ? 'bg-accent' : 'bg-ink'}`} style={{ width: pct(planned, available) }} />
       </div>
-      <span className="font-mono text-caption text-ink-2">{label}</span>
+      <span className="font-mono text-caption text-ink-2">
+        {label}
+        {over && ` · ${planned - available} h over`}
+      </span>
     </div>
   );
 }

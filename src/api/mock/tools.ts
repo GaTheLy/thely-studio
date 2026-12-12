@@ -29,7 +29,7 @@ export function proposePlanTool(store: Store, req: { weekStart: ISODate; ideas: 
         weekStart: req.weekStart,
         version: (draft?.version ?? 0) + 1,
         slots: proposal.slots.map((s) => ({ ...s, id: newId('slot') })),
-        notes: proposal.notes,
+        notes: proposal.weekNotes,
       }),
     {
       tool: 'propose_plan',

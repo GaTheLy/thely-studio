@@ -2,9 +2,13 @@ import type {
   AgentChange, ChatMessage, Db, Format, ID, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage,
 } from '../domain/types';
 
+/** Live research, shown while it runs and never stored. */
+export interface ResearchProgress { question: string; pagesRead: number; sources: { name: string; done: boolean }[] }
+
 export type DbEvent =
   | { type: 'changed' }
-  | { type: 'agent'; thread: string; state: 'idle' | 'working' };
+  | { type: 'agent'; thread: string; state: 'idle' | 'working' }
+  | { type: 'progress'; thread: string; progress: ResearchProgress | null };
 
 /** Where the agent can move something to. A date for work blocks, a date and time for posts. */
 export type RescheduleTarget = { kind: 'output'; id: ID; to: ISODateTime } | { kind: 'block'; id: ID; to: string };
@@ -40,7 +44,11 @@ export interface CdeApi {
   upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
   reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
+  /** Editing the draft plan by hand. A new date or format redoes that slot's work days. */
   updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;
+  addPlanSlot(planId: ID, slot?: Partial<Omit<PlanSlot, 'id'>>): Promise<ID>;
+  removePlanSlot(planId: ID, slotId: ID): Promise<void>;
+  reorderPlanSlots(planId: ID, ids: ID[]): Promise<void>;
   setReminders(pieceId: ID): Promise<void>;
   markPosted(outputId: ID): Promise<void>;
   enterResult(r: Result): Promise<void>;
@@ -53,6 +61,10 @@ export interface CdeApi {
 
   // agent
   sendMessage(thread: string, text: string): Promise<void>; // the reply arrives via subscribe
+  /** Answer a choice the agent offered in a message ("dismissed" for Not now). The agent acts on it. */
+  chooseOption(messageId: ID, optionId: string): Promise<void>;
+  /** Stop what the agent is doing in a thread (research). Nothing half-done is saved. */
+  stopAgent(thread: string): Promise<void>;
   undoChange(id: ID): Promise<void>;
   subscribe(listener: (event: DbEvent) => void): () => void;
 

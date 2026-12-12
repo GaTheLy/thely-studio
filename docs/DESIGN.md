@@ -1,0 +1,103 @@
+# CDE design system
+
+Calm, dense and quiet. It should feel like a well-made tool: neutral greys, one accent that only ever means "the agent did this", and colour for format identity only. Each token below is defined once, in the Tailwind v4 `@theme` block in `src/styles/tokens.css` (there is no `tailwind.config`). Each becomes a CSS variable and a utility: colour `ink-3` is `text-ink-3` / `bg-ink-3` / `ring-ink-3`. Screens only use the token names.
+
+## Colour tokens
+
+| Token | Value | Use |
+|---|---|---|
+| `bg` | `#fafafa` | app background, sidebar-adjacent surfaces |
+| `surface` | `#ffffff` | cards, panels, main canvas |
+| `raised` | `#f4f4f5` | sidebar, status bar, chips, user chat bubbles, subtle fills |
+| `sunken` | `#f0f0f1` | segmented control track |
+| `hover` | `#ebebed` | nav hover |
+| `line` | `rgba(23,23,23,.08)` | hairlines and card rings (drawn as inset box-shadow, not borders) |
+| `line-strong` | `rgba(23,23,23,.12)` | inputs |
+| `line-focus` | `rgba(23,23,23,.14)` | `EditableText` focus ring |
+| `ink` | `#171717` | text, primary buttons, focus ring |
+| `ink-2` | `#525252` | secondary text |
+| `ink-3` | `#737373` | captions, meta |
+| `ink-4` | `#a1a1aa` | placeholders, estimated times, disabled |
+| `ok` | `#16a34a` | connected dot, "Done" |
+| `accent` | `#C93A1A` | agent changes and suggestions only: caret mark, tracked-change underline and strike, over-capacity meter |
+| `video` / `video-tint` | `#2D4FB8` / `rgba(45,79,184,.08)` | long video and shorts |
+| `article` / `article-text` / `article-tint` | `#2E7D62` / `#2A7259` / `rgba(46,125,98,.09)` | articles |
+| `photo` / `photo-text` / `photo-tint` | `#B0711C` / `#8A5715` / `rgba(176,113,28,.1)` | photos and carousels |
+
+Text on tints uses the `-text` variant, for contrast. Never invent a new colour; if something seems to need one, it probably needs hierarchy instead.
+
+## Type
+
+- Geist for everything. Geist Mono for times, dates, counts, file names, tool names, keyboard hints. Mono always uses tabular numbers.
+- Scale (size / line height / weight), as utilities `text-page`, `text-section`, `text-card`, `text-body`, `text-reading`, `text-reading-lg`, `text-small`, `text-caption`, `text-micro` (mono meta is `font-mono text-caption`):
+  - Page title 28/32/500, letter-spacing −0.01em
+  - Section title 18/24/500
+  - Card title 15/20/500
+  - Body 14/20/400
+  - Reading text (script, article) 15/24 in tables, 17/28 on doc pages
+  - Small 13/20; caption 12/16; mono meta 12/16; micro mono 11/16
+- Sentence case for every label, button and heading. No all-caps, no tracking tricks.
+
+## Space, shape, depth
+
+- 4 px grid. Common steps: 4, 8, 12, 16, 20, 24, 32.
+- Radii: `rounded-tag` 4 (doc page, tags in mono), `rounded-chip` 6 (small buttons, chips), `rounded-control` 8 (buttons, inputs), `rounded-card` 12 (cards, list groups), `rounded-panel` 16 (panels, trays), `rounded-full`.
+- Cards: `shadow-card`, which is a `line` ring plus `0 1px 2px rgba(0,0,0,.04)`. Plain hairline ring: `shadow-ring` (`shadow-ring-strong` for inputs). No other shadows exist.
+- Layout separators (sidebar edge, agent panel edge, status bar top) are a 1 px `border-line`. Rings around cards and controls stay inset shadows.
+- Selection: `shadow-selected`, a 1.5 px `ink` ring. Focus: a 2 px `ink` outline, offset 2 (set globally on `:focus-visible`).
+
+## Layout
+
+- Sidebar 248 px (`w-sidebar`), `raised`. Agent panel 360 px (`w-agent`), `surface`, with a left hairline. Status bar 28 px (`h-statusbar`), `raised`, mono 12, pinned to the bottom of the window. Phone routes 390 px (`w-phone`).
+- Main content padding 32. Reading columns: Ideas max 720 (`max-w-ideas`), doc page max 680 (`max-w-doc`).
+- Spacing is Tailwind's 4 px multiplier: `p-1` is 4 px, `p-8` is 32 px.
+- Nav rows 32 px high. Buttons 36 px (small 28 px). Phone hit targets at least 44 px.
+
+## Components (`src/ui`)
+
+Build these first. Screens use nothing else.
+
+- `Button` (default, primary, ghost; sizes md and sm; icon-only needs `aria-label`). `LinkButton` uses the same styles on `<a>`.
+- `Segmented` (pressed state: a white segment with a ring, on a `sunken` track).
+- `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label).
+- `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`).
+- `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, icon or tinted container).
+- `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines).
+- `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Toggle` (all labelled).
+- `Table` (hairline rows, 12 px `ink-3` headers, editable cells via `EditableText`).
+- `EditableText` (contentEditable, plain text only; hover shows a `bg` fill; focus shows a 2 px `rgba(23,23,23,.14)` ring; calls `onCommit` on blur or Enter).
+- `TimeField` (mono, 52 px; estimated values in `ink-4`, pinned values in `ink`, weight 500).
+- `AgentCaret` (the 10 px accent chevron, with `aria-label` "Changed by the agent" or "Suggested by the agent").
+- `Receipt` and `ReceiptList` (the caret, a title, mono tool + detail, and an optional Undo or Open).
+- `Suggestion` (accent-underlined proposed text with Accept and Dismiss).
+- `TrackedChange` (deleted text struck in accent; inserted text underlined in accent, offset 4–5 px).
+- `CapacityMeter` (an 80 × 4 px bar plus a mono label "11 h planned · 12 h available"; the bar is `ink`, or `accent` when over).
+- `Progress` (a 4 px bar).
+- `Banner` (`raised` background, an icon and a sentence; for system notes like "CDE doesn't post for you yet").
+- `DecisionCard` (a radio card: title plus consequence text; used for slips, overload choices, editor export, script style on first run).
+- `EmptyState` (one plain sentence about what will appear and when; no illustration).
+- `Sheet` (a right-side drawer for Inbox, Past sessions, change log).
+- `Kbd`.
+
+Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.75 on desktop, 20 px on phone, always next to a text label or with `aria-label`.
+
+## Patterns
+
+- **Agent changed something:** an `AgentCaret` next to the thing, and a `Receipt` in the agent panel. Both link to each other. Undo restores the previous state exactly.
+- **Agent wants to change user content:** a `Suggestion` under the block. Nothing else moves.
+- **Pending agent rewrite:** a review bar above the script ("The agent rewrote 4 lines and cut 2 in v3 · 16:51") with Compare with v2, Reject and Accept all; the changed lines are shown as `TrackedChange`.
+- **The agent asks the user to decide:** `DecisionCard`s with consequences, a primary "Do this", and a secondary "Ask me tonight" or "Add it anyway".
+- **Format identity:** a tinted item or a dot. Outlined items (inset ring in the family colour, or `line-strong` for neutral work) mean work blocks or targets, not posts.
+- **Days off:** a diagonal hatch (`bg` and `raised` stripes, 6 px) with the label "Day off".
+- **Loading:** skeleton rows in `raised`. No spinners on whole pages.
+
+## Copy
+
+- Plain English for creators. Short sentences. No hype, no exclamation marks, no "Oops".
+- Say what happened, then what they can do: "Queued, and the text post is a LinkedIn output under the carousel."
+- Be honest about limits: "I can only see the numbers you typed in, so this is a pattern, not a reason."
+- Developer words (MCP, tool, terminal, JSON) appear only in Advanced and in mono receipt details.
+
+## Don't
+
+Emoji, gradients, coloured left borders, glass blur, drop shadows bigger than 2 px, accent on anything the agent didn't touch, more than one primary button per area, centred body text, Title Case, icons without labels, placeholder lorem ipsum.

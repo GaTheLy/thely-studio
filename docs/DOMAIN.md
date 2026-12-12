@@ -1,0 +1,305 @@
+# CDE domain model and mock backend
+
+This is the shape of the data, the rules computed from it, and how the mock backend and mock agent behave. Types go in `src/domain/types.ts`. Rules go in `src/domain/*.ts` as pure functions with tests.
+
+## Types
+
+```ts
+type ID = string;
+type ISODate = string;      // "2026-12-18"
+type ISODateTime = string;  // "2026-12-18T19:00"
+
+type Format = 'long-video' | 'short' | 'article' | 'carousel' | 'photo';
+type FormatFamily = 'video' | 'article' | 'photo';   // drives the colour
+type Platform = 'youtube' | 'tiktok' | 'reels' | 'shorts' | 'instagram' | 'linkedin' | 'medium';
+type Stage = 'queued' | 'writing' | 'production' | 'editing' | 'scheduled' | 'published';
+type Author = 'user' | 'agent';
+
+interface Piece {
+  id: ID;
+  title: string;
+  format: Format;
+  stage: Stage;
+  targetDate?: ISODate;
+  scriptStyle: 'doc' | 'two-column' | 'timed' | 'none';
+  hasShotList: boolean;
+  planId?: ID;               // set when it came from an approved plan
+  findIds: ID[];             // research attached
+  createdBy: Author;
+  footageFolder?: string;
+}
+
+interface Output {           // one post on one platform
+  id: ID;
+  pieceId: ID;
+  platform: Platform;
+  kind: 'main' | 'vertical-cut' | 'teaser' | 'text-post' | 'crosspost';
+  label: string;             // "LinkedIn teaser", "Vertical cut"
+  scheduledAt?: ISODateTime;
+  status: 'draft' | 'ready' | 'reminder-set' | 'posted';
+  linksTo?: ID;              // another Output; must not go out before it
+  title?: string;
+  titleOptions?: string[];
+  caption?: string;
+  coverText?: string;
+  hashtags?: string[];
+  description?: string;
+  tags?: string[];
+}
+
+interface WorkBlock {        // shown outlined on the calendar
+  id: ID;
+  pieceId: ID;
+  kind: 'shoot' | 'edit' | 'broll' | 'export-due' | 'target';
+  date: ISODate;
+  time?: string;             // "07:00"
+  hours: number;             // counts toward capacity (0 for deadlines)
+  label?: string;
+}
+
+interface Script {
+  pieceId: ID;
+  version: number;
+  blocks: ScriptBlock[];
+  hookOptions?: { id: ID; text: string; selected: boolean }[];
+}
+
+interface ScriptBlock {
+  id: ID;
+  section?: string;          // "Hook", "Intro"; a block with only a section is a heading
+  audio: string;             // the spoken / written text
+  visual?: string;           // two-column and timed styles; filming note in doc style
+  time?: { value: string; pinned: boolean };   // "00:28"; unpinned = estimated
+  author: Author;            // who wrote the current text
+  userEdited: boolean;       // true once the user has typed in it, ever
+  change?: { kind: 'insert' | 'delete'; by: 'agent'; version: number };  // tracked change, pending review
+  suggestion?: { id: ID; text: string; by: 'agent' };                    // only way the agent touches userEdited blocks
+  comments?: { id: ID; author: Author; text: string; sentToAgent: boolean }[];
+}
+
+interface Shot {
+  id: ID;
+  pieceId: ID;
+  order: number;
+  group?: string;            // "Camera", "Screen recordings"
+  framing: 'close-up' | 'medium' | 'wide' | 'insert' | 'screen';
+  line: string;              // script line it covers
+  scriptBlockId?: ID;
+  description: string;
+  location: string;
+  done: boolean;
+  takes: Take[];
+  userEdited: boolean;
+  suggestion?: { id: ID; field: 'line' | 'description' | 'framing'; text: string };
+}
+
+interface Take { id: ID; clip: string; durationSec: number; kept: boolean; note?: string }
+
+interface Topic { id: ID; name: string; sources: string[]; newToday: number }
+
+interface Find {
+  id: ID;
+  topicId?: ID;
+  kind: 'find' | 'brief';
+  source: string;            // "r/WorkFromHome"
+  title: string;
+  url?: string;
+  why: string;               // must be backed by data CDE has
+  findings?: { text: string; sourceCount: number }[];   // briefs only
+  sourceCount?: number;
+  savedAt: ISODateTime;
+}
+
+interface Plan {
+  id: ID;
+  status: 'draft' | 'approved' | 'discarded';
+  weekStart: ISODate;        // Monday
+  version: number;
+  slots: PlanSlot[];
+  notes: string[];           // "Fri 25 kept free, it's a day off"
+}
+
+interface PlanSlot {
+  id: ID;
+  publishDate: ISODate;      // may fall after the week for long pieces
+  format: Format;
+  title: string;
+  platforms: Platform[];
+  hoursThisWeek: number;
+  shootDate?: ISODate;
+  editDates?: ISODate[];
+  findIds: ID[];
+  extraOutputs?: { platform: Platform; kind: Output['kind']; label: string }[];
+}
+
+interface Task {
+  id: ID;
+  pieceId: ID;
+  outputId?: ID;
+  title: string;
+  due?: ISODateTime;
+  done: boolean;
+  blocks?: ID;               // a WorkBlock this task must finish before (slip detection)
+  source?: { kind: 'script-line'; blockId: ID } | { kind: 'agent' } | { kind: 'user' };
+}
+
+interface Result {
+  outputId: ID;
+  enteredAt: ISODateTime;
+  views?: number; likes?: number; saves?: number; comments?: number; follows?: number;
+}
+
+interface Insight {          // computed, not stored
+  id: ID;
+  title: string;             // "Desk posts get 3x the saves"
+  basis: string;             // "5 desk posts, 9 others"
+  bars: { label: string; value: number; strong: boolean }[];
+  action?: { label: string; to: string };
+}
+
+interface Settings {
+  studioName: string;
+  weeklyHours: number;
+  daysOff: ISODate[];
+  readingWordsPerSecond: number;     // for estimated script times, default 2.6
+  durations: Record<Format, { hours: number; spreadDays: number; basedOn: number | null }>; // null = starting guess
+  templates: Record<Format, { scriptStyle: Piece['scriptStyle']; shotList: boolean; times: 'estimated' | 'off'; platforms: Platform[] }>;
+  editorExport: 'capcut' | 'premiere' | 'fcp' | 'resolve' | 'list';
+  advanced: { showTerminal: boolean; showToolCount: boolean };
+  phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
+  footageFolder: string;
+}
+
+interface AgentChange {      // the receipt
+  id: ID;
+  at: ISODateTime;
+  tool: string;              // "reschedule", "queue_plan"
+  summary: string;           // "The morning routine that finally stuck"
+  detail: string;            // "Thu 17 → Fri 18 Dec, 19:00"
+  target?: { kind: 'piece' | 'output' | 'plan' | 'script' | 'shot' | 'task'; id: ID };
+  undo: Patch[];             // restores the state before this change
+  undone: boolean;
+}
+
+interface Patch { table: TableName; id: ID; before: unknown | null }  // null = didn't exist, so undo deletes it
+
+interface ChatMessage {
+  id: ID;
+  thread: string;            // "ideas", "board", "piece:<id>"
+  role: 'user' | 'agent';
+  text: string;
+  changeIds: ID[];
+  attachments?: { kind: 'brief' | 'progress'; id: ID }[];
+  at: ISODateTime;
+}
+```
+
+## Derived rules (pure functions in `src/domain`)
+
+- `familyOf(format)`: long-video and short are video, article is article, carousel and photo are photo.
+- `calendarItems(range, db)`: every Output with `scheduledAt` in range (filled), plus every WorkBlock in range (outlined), plus days off. One item per output, never one per piece.
+- `committedHours(weekStart, db)`: hours of WorkBlocks in that week, plus remaining hours of pieces already targeted in that week.
+- `availableHours(weekStart, db)` = `settings.weeklyHours - committedHours`.
+- `capacityLabel(planned, available)` returns "11 h planned · 12 h available". Over capacity is flagged so the meter can show the accent.
+- `proposePlan(request, finds, db, today)`: chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It returns the plan plus human notes explaining each move. Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
+- `checkOverload(plan, change, db)`: returns `{ ok, plannedAfter, available, options }` for a requested change.
+- `linkOrderProblems(outputs)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time.
+- `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
+- `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
+- `insights(results, outputs, pieces)`: needs at least 5 outputs with results, otherwise returns an empty state. Each insight carries its basis.
+- `boardColumns(pieces)`, `pieceTabs(piece)` (which tabs to show), `outputsLabel(outputs)` ("YouTube, plus a vertical cut and a LinkedIn teaser").
+
+## CdeApi (`src/api/types.ts`)
+
+Group the methods by area. Everything is async. Suggested surface:
+
+```ts
+interface CdeApi {
+  // reads
+  getSnapshot(): Promise<Db>;                       // simplest for phase 1; hooks select from it
+  getThread(thread: string): Promise<ChatMessage[]>;
+  // user writes (no receipts)
+  updatePiece(id: ID, patch: Partial<Piece>): Promise<void>;
+  moveStage(id: ID, stage: Stage): Promise<void>;
+  updateOutput(id: ID, patch: Partial<Output>): Promise<void>;
+  updateScriptBlock(pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>): Promise<void>;  // sets userEdited
+  insertScriptBlock(pieceId: ID, afterId: ID | null, block?: Partial<ScriptBlock>): Promise<ID>;
+  deleteScriptBlock(pieceId: ID, blockId: ID): Promise<void>;
+  setScriptStyle(pieceId: ID, style: Piece['scriptStyle']): Promise<void>;
+  resolveSuggestion(kind: 'script' | 'shot', id: ID, accept: boolean): Promise<void>;
+  reviewChanges(pieceId: ID, accept: boolean): Promise<void>;
+  upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
+  reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
+  keepTake(shotId: ID, takeId: ID): Promise<void>;
+  updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;
+  approvePlan(planId: ID): Promise<AgentChange>;    // runs the queue_plan tool
+  setReminders(pieceId: ID): Promise<void>;
+  markPosted(outputId: ID): Promise<void>;
+  enterResult(r: Result): Promise<void>;
+  toggleTask(id: ID): Promise<void>;
+  resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;
+  updateSettings(patch: Partial<Settings>): Promise<void>;
+  // agent
+  sendMessage(thread: string, text: string): Promise<void>;   // the reply arrives via subscribe
+  undoChange(id: ID): Promise<void>;
+  subscribe(listener: (event: DbEvent) => void): () => void;  // hooks invalidate queries on events
+  // dev
+  resetDemo(mode: 'seed' | 'empty'): Promise<void>;
+}
+```
+
+## Agent tools (the mock implements these; the real cde-mcp will later expose the same names)
+
+Each one mutates the db, records an `AgentChange` with undo patches, and returns a summary.
+
+| Tool | Effect |
+|---|---|
+| `research_topic` | Creates a brief (Find kind brief) with findings and source counts |
+| `save_find` | Adds a find to the inbox |
+| `propose_plan` | Creates or updates a draft Plan (version + 1) |
+| `queue_plan` | Only after the user approves: creates Pieces (Queued), Outputs with dates, WorkBlocks, and attaches finds |
+| `create_content` | Creates a Piece (the agent can create pieces only from an approved plan or an explicit user request) |
+| `add_output` | Adds an Output to a piece (a teaser, a vertical cut, a cross-post) |
+| `reschedule` | Moves an Output or WorkBlock; refuses days off unless the user said so |
+| `save_draft` | Writes script blocks as tracked changes on blocks the user hasn't edited |
+| `suggest_edit` | Attaches a suggestion to a block or shot (always used for user-edited content) |
+| `propose_variations` | Hook options, titles, thumbnails, headlines |
+| `set_shot_list` | Creates shots from a script or from doc filming notes |
+| `set_cut_list` | Marks a vertical cut range |
+| `add_task` | After-posting and production tasks |
+| `get_analytics` | Read-only; produces insights from entered results (no undo) |
+
+## Mock agent behaviour (`src/api/mock/agent.ts`)
+
+Scripted and deterministic. It replies after 600 to 1200 ms and streams text in a few chunks. Recognised intents (case-insensitive, by context):
+
+- Ideas, "research:" prefix: emits progress events (pages read, sources ticking), then `research_topic` and a short answer.
+- Ideas, contains "plan": `proposePlan` from top finds, then `propose_plan`, with a reply that explains each move (days off, long video pushed, hours).
+- Ideas, a request to add to the plan: `checkOverload`. If over, reply with the options and change nothing.
+- Piece, "tighten" / "rewrite" / "hook": `save_draft` on non-user-edited blocks, `suggest_edit` on user-edited ones, plus `propose_variations` for hooks.
+- Piece, "don't rewrite" / "just read": `suggest_edit` only, at most one suggestion, with a reply saying nothing else changed.
+- Piece, "thumbnail" / "caption": `propose_variations` / `save_draft` on outputs.
+- Board or Calendar, "move … to …": `reschedule`. If the target day is off, ask first.
+- Anything else: a short honest reply: "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Plan next week'."
+
+Each morning (on app load, when the mock date's morning hasn't been processed yet) the agent runs `slips()` and posts any slip to the relevant piece thread and to the board thread.
+
+## Seed data: "Mira's studio", today is Sat 12 Dec 2026
+
+Settings: 17 h a week; days off 25 Dec, 31 Dec, 1 Jan; durations: short 3 h over 2 days (based on 8), long video 12 h over 5 to 7 days (based on 4), article 2 h (based on 11), carousel 2 h (based on 3).
+
+Topics: Remote work habits; Desks on a budget; Focus and attention; Calendar and note tools.
+
+Finds this morning (21 total; show 3): "People who tried a four-day week, and what changed" (r/WorkFromHome, "In Remote work habits, one of your topics · 400 upvotes in a day"); "A desk under $300 that doesn't look cheap" (r/battlestations, "Your desk posts got 3x the saves of everything else this month"); "Calendar apps add automatic scheduling" (The Verge, "New in Calendar and note tools, one of your topics").
+
+Pieces (11 before any plan is approved):
+- Queued: "Why I stopped batch-filming on Sundays" (article, LinkedIn, target Wed 16); "My three-tab browser rule" (short, TikTok/Reels/Shorts, target Thu 17, Doc-style script).
+- Writing: "I tested 4 AI note-takers for a month" (long video, YouTube plus a vertical cut, Timed script v3 with pending agent changes and a comment, target Tue 22); "What a year of posting daily taught me" (article, LinkedIn then Medium, 1,240 words); "Notion vs Obsidian, after three years" (article, Medium, outline).
+- Production: "One shortcut that saves me an hour a week" (short, TikTok/Reels/Shorts, 9 shots, shoot Mon 14, 2 shot, shot 01 has 4 takes with take 3 kept, shot 08's line creates a pin-comment task); "Desk setup, before and after" (photo, Instagram, 12 frames, target Mon 28).
+- Editing: "The morning routine that finally stuck" (long video: YouTube Fri 18 19:00; vertical cut 3:02 to 3:47 to TikTok Sat 19 12:00, Reels Sat 19 12:00, Shorts Sat 19 18:00; LinkedIn teaser Thu 17 08:30, worded "out Friday", with a task to add the link Fri 18 19:00; 2 B-roll shots not filmed, a B-roll task Sun 13 07:00 that blocks export-due Thu 17).
+- Scheduled: "3 subscriptions I cancelled this year" (article, LinkedIn Tue 15 08:30).
+- Published: "My 2026 desk tour" (photo, Instagram, Wed 9 Dec, results entered); "Why my phone is grey all day" (short, TikTok/Reels/Shorts Thu 10, results entered for TikTok and Reels, Shorts empty, the pin-comment task still open).
+
+Past results: enough published outputs across November and early December (at least 14) for the three insights: desk posts get 3x the saves (5 desk, 9 others); Reels gets the saves, TikTok gets the views (4 vertical videos); LinkedIn before 9:00 gets twice the comments (6 vs 5).
+
+Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 18, an add_output for the LinkedIn teaser, a save_draft of the teaser).

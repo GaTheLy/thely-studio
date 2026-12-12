@@ -1,0 +1,45 @@
+import { createBrowserRouter, Navigate } from 'react-router';
+import { AppShell } from './shell/AppShell';
+import { PhoneShell } from './mobile/PhoneShell';
+import { EmptyState } from './ui/EmptyState';
+
+// ponytail: each screen is an EmptyState until its milestone gives it a folder in src/screens.
+const soon = (text: string) => <EmptyState>{text}</EmptyState>;
+const agentPanel = { agentPanel: true };
+
+export const router = createBrowserRouter([
+  {
+    path: '/welcome',
+    element: (
+      <main className="mx-auto max-w-ideas p-8">
+        {soon('First run, where you set how you write, plan and research, is coming in M7.')}
+      </main>
+    ),
+  },
+  {
+    path: '/m',
+    element: <PhoneShell />,
+    children: [
+      { index: true, element: <Navigate to="capture" replace /> },
+      { path: 'capture', element: soon('Capture, for voice and typed ideas, is coming in M8.') },
+      { path: 'share', element: soon('Saving links from the share sheet is coming in M8.') },
+      { path: 'shoot', element: soon("Today's shoot list is coming in M8.") },
+      { path: 'shoot/:pieceId', element: soon('The shoot list with takes is coming in M8.') },
+      { path: 'today', element: soon('Post reminders with captions ready to copy are coming in M8.') },
+    ],
+  },
+  {
+    path: '/',
+    element: <AppShell />,
+    children: [
+      { index: true, element: <Navigate to="/ideas" replace /> },
+      { path: 'ideas', element: soon('Ideas, with new finds, chat and the plan tray, is coming in M4.') },
+      { path: 'board', handle: agentPanel, element: soon('The board, with Next 7 days and six stage columns, is coming in M3.') },
+      { path: 'calendar', handle: agentPanel, element: soon('The calendar, with every post, shoot and edit day, is coming in M3.') },
+      { path: 'pieces/:id/:tab?', handle: agentPanel, element: soon('Pieces, with script, shot list, edit and publish kit, are coming in M5 and M6.') },
+      { path: 'workspace', element: <Navigate to="/workspace/agent" replace /> },
+      { path: 'workspace/:tab', element: soon('Workspace settings are coming in M7.') },
+      { path: '*', element: soon("This page doesn't exist. Use the sidebar to go back.") },
+    ],
+  },
+]);

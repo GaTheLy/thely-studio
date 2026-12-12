@@ -1,0 +1,141 @@
+# CDE product spec, phase 1
+
+This is what to build and how to know each screen is right. The rules in `CLAUDE.md` apply everywhere and aren't repeated here.
+
+## Who it's for
+
+Solo creators and small teams who make short and long video, articles (LinkedIn, Medium) and photo posts, in any niche. They are not developers. Many already pay for Claude, so CDE uses their own plan instead of adding another subscription.
+
+## The core loop
+
+1. **Ideas decides what.** Overnight, CDE checks the creator's research topics and shows what's new, each with a reason it fits. The creator chats with the agent, asks it to research a question, and asks for a plan. The plan sits in a tray. Approving it is the only way work reaches the board.
+2. **Board shows how far along.** Every approved piece moves through Queued, Writing, Production, Editing, Scheduled, Published.
+3. **Calendar shows when.** Every post, shoot day, edit day and deadline, derived from the same data.
+4. **A piece is where the work happens:** script, shot list, edit prep, publish kit, research, results.
+5. **Results feed back into Ideas.** The creator types in numbers 48 hours after posting. "What's working" ranks future finds.
+
+## Layout
+
+- Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with count), Board (with count), Calendar. Workspace is pinned to the bottom.
+- Right agent panel (360 px) on Board, Calendar and piece screens. It's hidden on Ideas, because Ideas is itself a chat, and on Workspace.
+- Status bar (28 px, light, monospaced) across the bottom. Left: agent connection ("Claude Code · your plan", green dot), "Research checked 07:00". Right: "N agent changes today" (opens the change log), "Saved on this Mac · phone synced HH:MM".
+
+## Agent panel (shared)
+
+- Header: "Agent", state ("Claude Code · idle" / "working…").
+- Thread for the current context (each piece has its own thread; the board and calendar share one).
+- Agent messages can carry receipts: tool name in mono, a one-line summary, and Undo or Open.
+- Composer, with the context shown underneath ("Context: script v3, 1 comment").
+- With Workspace > Advanced > "Show terminal" on, a Terminal tab appears. In phase 1 it shows the mock tool calls as log lines.
+
+## Screens and their checklists
+
+### 1. First run (`/welcome`)
+Shown when the db is empty.
+- [ ] Explains in one sentence that no history is needed and guesses will adjust.
+- [ ] "How do you write scripts?": Like a doc / Two columns / Timed, with a shot list / I don't script. This sets the template defaults.
+- [ ] Brand voice from three questions (who it's for, three words, optional pasted text) when the creator has no posts.
+- [ ] Weekly hours, days off, and a time-per-format table where every row is tagged "Starting guess". The guesses run slow on purpose.
+- [ ] "What's working" empty state: patterns appear after about 5 posts with numbers.
+- [ ] One research topic field with "Suggest sources".
+- [ ] "Start with Ideas" and "Skip for now".
+
+### 2. Ideas (`/ideas`)
+A single column (max 720 px), chat-first, with a sticky plan tray above the composer.
+- [ ] "New this morning": finds from research topics as cards showing source, title, a one-line reason it fits, and "Talk about this". Reasons only use data CDE has (topic match, public counts on the source, the creator's own entered numbers).
+- [ ] "What's working lately" link, when there are enough results.
+- [ ] Starter prompts: "What should I post next week?", "Research: a question", "Plan a week from my inbox".
+- [ ] Typing "Research: …" shows a progress state: pages read so far, a list of sources with ticks, and Stop. Then a brief: findings, each with a source count, plus "Plan around this", "Open sources", "Keep in inbox only". The line "We keep a short summary and the link, never the full page" is shown.
+- [ ] Asking for a plan creates a draft in the tray: slots with date, format, title, platforms and hours. A capacity meter reads "11 h planned · 12 h available". A line names any days skipped and existing commitments ("Fri 25 kept free, it's a day off. Tue 22 already has the note-takers video, 5 h left").
+- [ ] The planner moves things for real reasons and says so in the chat: off days off, and a long video pushed out when there isn't time to make it.
+- [ ] Edit plan: rows with drag handle, date select, format select, title, hours, remove. "Add an idea from your inbox", "Add an empty slot".
+- [ ] A request that overloads the week isn't applied. The agent shows how far over it goes and offers choices (smaller version, swap, add anyway). The meter turns accent only in this over-capacity preview.
+- [ ] "Approve and queue N" runs `queue_plan`: pieces are created in Queued, outputs get dates, and shoot and edit blocks are added, avoiding days off. The tray then shows "N pieces queued, M posts", with Undo and "See them on the board".
+- [ ] Inbox (58) and Past sessions buttons open side sheets (they can be simple lists in phase 1).
+
+### 3. Board (`/board`)
+- [ ] Header: "N pieces · M posts", format filter (All, Video, Article, Photo, with counts), "New piece".
+- [ ] "Next 7 days" strip: one column per day, today marked, with items for posts, shoots, B-roll and export deadlines (filled for posts, outlined for work).
+- [ ] Six columns: Queued ("Approved plans. Open one to start writing"), Writing, Production, Editing, Scheduled ("Ready. Reminders set on your phone"), Published. Horizontal scroll is fine.
+- [ ] A card shows: format icon and name, title, output chips (YouTube, TikTok, Reels, Shorts, LinkedIn teaser…), a mono meta line (stage detail or date), an accent caret if the agent changed it, and due after-posting tasks on Published cards.
+- [ ] Drag a card between columns, by mouse and keyboard.
+- [ ] Clicking a card opens the piece on the tab that matches its stage.
+
+### 4. Calendar (`/calendar`)
+- [ ] Month view (week view can be a stub). Today marked. Previous and next month.
+- [ ] One item per output: time, platform and title, tinted by format.
+- [ ] Work blocks (shoot, edit, B-roll, export due, target) are outlined, not filled.
+- [ ] Days off are hatched and labelled "Day off". Nothing auto-planned may land on them.
+- [ ] Unscheduled tray above the grid. Drag onto a day to schedule.
+- [ ] Footer note: "Times are reminders. CDE does not post for you yet."
+- [ ] Moving an item here moves it everywhere (publish kit, board meta, Next 7 days).
+
+### 5. Piece (`/pieces/:id/:tab`)
+Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs and key date, and actions on the right.
+
+Tabs depend on the piece: Script, Shot list (only if on), Edit (video only), Publish kit, Research, Results (after publishing). Articles get Draft, Publish kit, Research, Results.
+
+**Script tab**
+- [ ] Style switcher (Doc / Two columns / Timed), formatting buttons (bold, italic, heading, list, comment), word count and read-aloud estimate.
+- [ ] **Doc:** a page. Headings and paragraphs, freely typed. Optional grey filming notes (inline tags). "Make a shot list" turns the notes into shots.
+- [ ] **Two columns:** Audio and Visual per row, both editable.
+- [ ] **Timed:** adds a time per row. Grey times are estimated from reading speed (words per second, set in Planning). Typing a time pins it (shown dark). Toggle: Estimated / Set by hand.
+- [ ] Add row, add section, reorder rows, delete rows. Enter at the end of a line makes a new row.
+- [ ] Switching style keeps every word. Visual text is kept when moving to Doc, as filming notes.
+- [ ] Agent rewrites on blocks the user hasn't touched appear as tracked changes (struck-out old text, accent-underlined new text), with an "Agent rewrote 4 lines and cut 2 in v3" bar offering Compare, Reject and Accept all.
+- [ ] On blocks the user has touched, the agent can only attach a suggestion (Accept / Dismiss).
+- [ ] Hook options: the agent can propose alternatives inline as radios under the hook.
+- [ ] Comments on a line. A comment can be sent to the agent, and its reply is a suggested edit.
+- [ ] Versions: v1, v2, v3… with Compare.
+
+**Shot list tab** (optional; "Delete shot list" is in a menu)
+- [ ] Table: #, framing (a dropdown drawn as a small diagram), line, shot description, where, clip, done. Every text cell is editable.
+- [ ] Add shot, add group, drag to reorder.
+- [ ] Shoot details row: day, location, kit, order.
+- [ ] When the script changes, affected shots get suggestions ("The script rewrite touches shots 3 and 7. Review 2"). Shots the user edited are never changed.
+- [ ] Clip column: file name and "take 3 of 4".
+- [ ] "Open on phone" and "Print".
+- [ ] A script line that promises something later ("the exact setting is in the pinned comment") creates an after-posting task, marked with the caret.
+
+**Edit tab** (video)
+- [ ] B-roll list built from the shot list: #, shot, where it goes (time), clip with kept take, or "Not shot yet".
+- [ ] Edit checklist (editable): rough cut, B-roll, film missing shots, captions, sound, colour, export each output.
+- [ ] "Send to your editor": CapCut (clips renamed in script order, plus the B-roll list), Premiere Pro (XML), Final Cut Pro (FCPXML), DaVinci Resolve, Any editor (B-roll list as PDF/CSV). The last choice is remembered. In phase 1 these produce a downloadable list or a placeholder file.
+- [ ] Exports: latest cut, plus a slot per output format (16:9 master, 9:16 cut). Drop a file or link one.
+- [ ] Footage folder link and clip count.
+- [ ] Slip state: when a task that blocks a deadline goes overdue, a banner offers 2 to 3 options with consequences ("Film Tue 15 at 07:00: export still makes Thu 17", "Use stock footage", "Move the video to Sun 20, its other posts move with it"), plus Do this and Ask me tonight. Nothing changes until the user picks.
+
+**Publish kit tab**
+- [ ] A banner: "CDE doesn't post for you yet. At each time your phone gets a reminder with the video and caption ready to copy."
+- [ ] YouTube: title options with character counts, thumbnail concepts as sketches with a reason each, description with chapters built from script times, tags.
+- [ ] Vertical cut: one card per platform (TikTok, Reels, Shorts), each with time, caption or title, cover text, hashtags and Copy. Captions differ by platform.
+- [ ] LinkedIn: headline options and a "What people see in the feed" preview with the cut line, cover and paste format. Medium: title, subtitle, up to 5 tags, copy as HTML, link back to the original.
+- [ ] Teaser rule: if an output links to one that isn't live yet, show the problem and the fix (reword as "out Friday at 7pm", plus a task to add the link later).
+- [ ] After posting: tasks with due times (pin comment, reply to comments for the first hour, add a link, add 48-hour numbers).
+- [ ] "Set N reminders" (primary). This sets each output's status to reminder-set and puts it on the phone's Today list.
+
+**Results tab**
+- [ ] 48-hour numbers per output: views, likes, saves, comments, follows. Typed in, or pasted as a screenshot (in phase 1 the screenshot is simulated: show an "agent read these numbers" receipt).
+- [ ] "What's working": insights over the last 30 days, each naming the post count it's based on, with a small bar comparison and an action ("Plan more desk posts", "Schedule LinkedIn at 08:30").
+
+### 6. Workspace (`/workspace/:tab`)
+Tabs: Agent, Research topics, Brand voice, Planning, Templates, Phone and footage.
+- [ ] **Agent:** "Your Claude plan" / "API key". Signed-in state: "You signed in through Claude Code itself. CDE never sees your login." Sign out. Advanced (collapsed): show terminal tab, show tool count in status bar, the cde-mcp row, reset demo data, start empty.
+- [ ] **Research topics:** a table (topic, where it looks, new this morning, Edit), add a topic in plain words with Suggest sources, suggested sources with Add/Skip, and how often to check sources.
+- [ ] **Brand voice:** who it's for, how you sound (numbered rules), words you never use (removable tags). Drafted by the agent from 3 posts (caret).
+- [ ] **Planning:** weekly hours, days off (tags plus "Add days off"), how long things take (format, time, spread over, based on N pieces or "Starting guess"), reading speed.
+- [ ] **Templates:** template, platforms, script style (select), shot list on/off, times (estimated/off). "Each piece can still switch style."
+- [ ] **Phone and footage:** paired phone, share sheet and voice notes and shoot lists toggles, footage folder.
+
+### 7. Phone (`/m/*`, phone-width layout)
+In phase 1 these are routes rendered at 390 px wide, sharing the same mock db.
+- [ ] Capture: hold to talk (simulated), type an idea, recent captures with their state ("In your Inbox", "Waiting for your Mac").
+- [ ] Share target (simulated): link preview, note, "Save to Inbox", and an honest note when the Mac is asleep.
+- [ ] Shoot day: current shot card ("Filming now · 03, new clips go to this shot"), takes with Keep, Another take, Next shot. Then the shot list grouped by camera and screen recordings, showing kept takes. Tap any shot to film it next.
+- [ ] Today / post reminder: platform, time, video saved, caption with Copy, cover text, "Open Instagram", "I posted it", "Remind me in 30 minutes".
+- [ ] Shoot tab (`/m/shoot`): today's shoot, or the next one, opening `/m/shoot/:pieceId`; an empty state when nothing is scheduled to film.
+- [ ] Bottom tabs: Capture, Shoot, Today. Hit targets at least 44 px.
+
+## Out of scope in phase 1
+
+Real Claude Code, MCP, web research, OAuth, Electron, SQLite, file system access, transcription, video processing, real exports, posting APIs, account connections, sync, dark mode, multiple users.

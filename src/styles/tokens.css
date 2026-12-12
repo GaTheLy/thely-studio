@@ -1,0 +1,91 @@
+/*
+ * CDE design tokens. The only place raw values live (see docs/DESIGN.md).
+ * Tailwind v4 reads this @theme block: every variable becomes a CSS variable
+ * on :root and a utility (bg-surface, text-ink-3, rounded-card, text-page...).
+ * Tailwind's own palette, radii, shadows and type scale are cleared first,
+ * so only these tokens exist. Dark mode later: override the --color-* vars.
+ */
+@theme {
+  /* Colour */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-bg: #fafafa;
+  --color-surface: #ffffff;
+  --color-raised: #f4f4f5;
+  --color-sunken: #f0f0f1;
+  --color-hover: #ebebed;
+  --color-line: rgba(23, 23, 23, 0.08);
+  --color-line-strong: rgba(23, 23, 23, 0.12);
+  --color-line-focus: rgba(23, 23, 23, 0.14);
+  --color-ink: #171717;
+  --color-ink-2: #525252;
+  --color-ink-3: #737373;
+  --color-ink-4: #a1a1aa;
+  --color-ok: #16a34a;
+  --color-accent: #c93a1a;
+  --color-video: #2d4fb8;
+  --color-video-tint: rgba(45, 79, 184, 0.08);
+  --color-article: #2e7d62;
+  --color-article-text: #2a7259;
+  --color-article-tint: rgba(46, 125, 98, 0.09);
+  --color-photo: #b0711c;
+  --color-photo-text: #8a5715;
+  --color-photo-tint: rgba(176, 113, 28, 0.1);
+
+  /* Type */
+  --font-*: initial;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-mono--font-feature-settings: 'tnum';
+
+  --text-*: initial;
+  --text-page: 28px;
+  --text-page--line-height: 32px;
+  --text-page--font-weight: 500;
+  --text-page--letter-spacing: -0.01em;
+  --text-section: 18px;
+  --text-section--line-height: 24px;
+  --text-section--font-weight: 500;
+  --text-card: 15px;
+  --text-card--line-height: 20px;
+  --text-card--font-weight: 500;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-reading: 15px;
+  --text-reading--line-height: 24px;
+  --text-reading-lg: 17px;
+  --text-reading-lg--line-height: 28px;
+  --text-small: 13px;
+  --text-small--line-height: 20px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-micro: 11px;
+  --text-micro--line-height: 16px;
+
+  /* Shape */
+  --radius-*: initial;
+  --radius-tag: 4px;
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --radius-full: 9999px;
+
+  /* Depth: hairline rings are inset shadows, not borders */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --shadow-ring: inset 0 0 0 1px var(--color-line);
+  --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
+  --shadow-card: inset 0 0 0 1px var(--color-line), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-selected: 0 0 0 1.5px var(--color-ink);
+
+  /* Layout. Spacing stays Tailwind's 4 px multiplier: p-1 = 4 px, p-8 = 32 px. */
+  --spacing-sidebar: 248px;
+  --spacing-agent: 360px;
+  --spacing-statusbar: 28px;
+  --spacing-phone: 390px;
+  --container-*: initial;
+  --container-ideas: 720px;
+  --container-doc: 680px;
+}

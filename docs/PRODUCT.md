@@ -16,7 +16,7 @@ Solo creators and small teams who make short and long video, articles (LinkedIn,
 
 ## Layout
 
-- Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with the count of new finds this morning), Board (with count), Calendar. Workspace is pinned to the bottom.
+- Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with the inbox count), Board (with count), Calendar. Workspace is pinned to the bottom.
 - Right agent panel (360 px) on Board, Calendar and piece screens. It's hidden on Ideas, because Ideas is itself a chat, and on Workspace.
 - Status bar (28 px, light, monospaced) across the bottom. Left: agent connection ("Claude Code · your plan", green dot), "Research checked 07:00". Right: "N agent changes today" (opens the change log), "Saved on this Mac · phone synced HH:MM".
 
@@ -56,7 +56,7 @@ A single column (max 720 px), chat-first, with a sticky plan tray above the comp
 ### 3. Board (`/board`)
 - [ ] Header: "N pieces · M posts", format filter (All, Video, Article, Photo, with counts), "New piece".
 - [ ] "Next 7 days" strip: one column per day, today marked, with items for posts, shoots, B-roll and export deadlines (filled for posts, outlined for work).
-- [ ] Six columns: Queued ("Approved plans. Open one to start writing"), Writing, Production, Editing, Scheduled ("Ready. Reminders set on your phone"), Published. Horizontal scroll is fine.
+- [ ] Six columns, each with a one-line description: Queued ("Approved plans. Open one to start writing"), Writing ("Scripting, outline, drafting"), Production ("Shot list and shooting"), Editing ("Cutting, captions and exports"), Scheduled ("Ready. Reminders set on your phone"), Published ("Out. Add numbers after 48 hours"). Horizontal scroll is fine.
 - [ ] A card shows: format icon and name, title, output chips (YouTube, TikTok, Reels, Shorts, LinkedIn teaser…), a mono meta line (stage detail or date), an accent caret if the agent changed it, and due after-posting tasks on Published cards.
 - [ ] Drag a card between columns, by mouse and keyboard.
 - [ ] Clicking a card opens the piece on the tab that matches its stage.

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { FileText, GalleryHorizontal, Image, Smartphone, Video } from 'lucide-react';
+import { FileText, GalleryHorizontal, Image, Smartphone, SquarePlay } from 'lucide-react';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { familyOf, FORMAT_NAMES, type Format, type FormatFamily } from '../domain/format';
 
@@ -12,12 +12,12 @@ const TINT: Record<FormatFamily, string> = {
   photo: 'bg-photo-tint text-photo-text',
 };
 const OUTLINE: Record<FormatFamily, string> = {
-  video: 'text-video ring-1 ring-video ring-inset',
-  article: 'text-article-text ring-1 ring-article ring-inset',
-  photo: 'text-photo-text ring-1 ring-photo ring-inset',
+  video: 'bg-surface text-video ring-1 ring-video ring-inset',
+  article: 'bg-surface text-article-text ring-1 ring-article ring-inset',
+  photo: 'bg-surface text-photo-text ring-1 ring-photo ring-inset',
 };
 const ICONS: Record<Format, LucideIcon> = {
-  'long-video': Video,
+  'long-video': SquarePlay,
   short: Smartphone,
   article: FileText,
   carousel: GalleryHorizontal,
@@ -28,14 +28,14 @@ export function FormatDot({ family }: { family: FormatFamily }) {
   return <span className={`inline-block size-2 shrink-0 rounded-full ${DOT[family]}`} aria-hidden />;
 }
 
-/** The icon is decorative unless `label` is set; pair it with visible text otherwise. */
-export function FormatIcon({ format, label = false }: { format: Format; label?: boolean }) {
+/** Neutral by default (the format name sits next to it); `coloured` tints it by family. Decorative unless `label` is set. */
+export function FormatIcon({ format, label = false, coloured = false }: { format: Format; label?: boolean; coloured?: boolean }) {
   const Icon = ICONS[format];
   return (
     <Icon
       size={16}
       strokeWidth={1.75}
-      className={ICON_COLOUR[familyOf(format)]}
+      className={coloured ? ICON_COLOUR[familyOf(format)] : 'text-ink-3'}
       aria-hidden={!label}
       aria-label={label ? FORMAT_NAMES[format] : undefined}
     />
@@ -58,14 +58,45 @@ export function FormatTint({
 } & Omit<HTMLAttributes<HTMLDivElement>, 'className'>) {
   const colour =
     family === 'neutral'
-      ? 'text-ink-2 shadow-ring-strong'
+      ? 'bg-surface text-ink-3 shadow-ring-strong'
       : outlined
         ? OUTLINE[family]
         : TINT[family];
   const interactive = rest.onClick || rest.draggable ? 'cursor-pointer hover:brightness-95' : '';
   return (
-    <div className={`min-w-0 rounded-chip px-2 py-1 text-caption ${colour} ${interactive}`} {...rest}>
+    <div className={`min-w-0 rounded-control px-2 py-2 text-caption ${colour} ${interactive}`} {...rest}>
       {children}
+    </div>
+  );
+}
+
+const MARKER_FILL: Record<FormatFamily | 'neutral', string> = { video: 'bg-video', article: 'bg-article', photo: 'bg-photo', neutral: 'bg-ink-3' };
+const MARKER_RING: Record<FormatFamily | 'neutral', string> = { video: 'ring-video', article: 'ring-article', photo: 'ring-photo', neutral: 'ring-ink-3' };
+
+/** The small mark at the start of a calendar item: filled for a post, hollow for work. */
+export function FormatMarker({ family, hollow }: { family: FormatFamily | 'neutral'; hollow?: boolean }) {
+  return <span className={`inline-block size-1.5 shrink-0 rounded-full ${hollow ? `ring-1 ring-inset ${MARKER_RING[family]}` : MARKER_FILL[family]}`} aria-hidden />;
+}
+
+/** What the colours and outlines mean. `note` adds the filled vs outline explanation. */
+export function FormatLegend({ note }: { note?: string }) {
+  const item = (family: FormatFamily, label: string) => (
+    <span className="inline-flex items-center gap-1.5">
+      <FormatDot family={family} />
+      {label}
+    </span>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-2">
+      {item('video', 'Video')}
+      {item('article', 'Article')}
+      {item('photo', 'Photo')}
+      {note && (
+        <span className="inline-flex items-center gap-1.5">
+          <FormatMarker family="neutral" hollow />
+          {note}
+        </span>
+      )}
     </div>
   );
 }

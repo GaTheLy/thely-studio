@@ -88,34 +88,44 @@ export const mainPost = (db: Db, pieceId: string) =>
 /** The mono line on a board card: what stage it's at, in numbers and dates. */
 export function cardMeta(piece: Piece, db: Db): string {
   const main = mainPost(db, piece.id);
-  const out = main?.scheduledAt ? `out ${fmtDay(datePart(main.scheduledAt))}` : 'no date yet';
+  const mainDate = main?.scheduledAt ? datePart(main.scheduledAt) : undefined;
   const blocks = Object.values(db.blocks).filter((b) => b.pieceId === piece.id).sort((a, b) => a.date.localeCompare(b.date));
+  const shoot = blocks.find((b) => b.kind === 'shoot');
   const script = db.scripts[piece.id];
-  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const shots = Object.values(db.shots).filter((s) => s.pieceId === piece.id);
+  const day = (d: string) => fmtDay(d, mainDate !== undefined && d.slice(0, 7) !== (shoot?.date ?? mainDate).slice(0, 7));
+  const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' · ');
+
   switch (piece.stage) {
-    case 'queued':
-      return cap(out);
+    case 'queued': {
+      if (shoot && mainDate && mainDate > addDays(shoot.date, 2)) return join(`Shoot ${fmtDay(shoot.date)}`, `out ${day(mainDate)}`);
+      const target = piece.targetDate ?? mainDate;
+      return target ? join(`Target ${fmtDay(target)}`, shoot && `shoot ${fmtDay(shoot.date).slice(0, 3)}`) : 'No date yet';
+    }
     case 'writing': {
-      const pending = script?.blocks.filter((b) => b.change?.kind === 'delete').length ?? 0;
-      if (script && pending) return `Script v${script.version} · ${pending} edits to review · ${out}`;
-      const words = script?.blocks.reduce((n, b) => n + wordCount(b.audio), 0) ?? 0;
-      return `${words.toLocaleString('en-GB')} words · ${out}`;
+      const blocksIn = script?.blocks ?? [];
+      const pending = blocksIn.filter((b) => b.change?.kind === 'delete').length;
+      const words = blocksIn.reduce((n, b) => n + wordCount(b.audio), 0);
+      if (piece.format === 'article') {
+        const sections = blocksIn.filter((b) => b.section && !b.audio.trim()).length;
+        return words === 0 ? `Outline · ${sections} sections` : `Drafting · ${words.toLocaleString('en-GB')} words`;
+      }
+      return join('Scripting', script && `v${script.version}`, pending > 0 && `${pending} edits to review`);
     }
-    case 'production': {
-      const shots = Object.values(db.shots).filter((s) => s.pieceId === piece.id);
-      const shoot = blocks.find((b) => b.kind === 'shoot');
-      return [shots.length ? `${shots.filter((s) => s.done).length} of ${shots.length} shot` : '', shoot ? `shoot ${fmtDay(shoot.date)}` : out].filter(Boolean).join(' · ');
-    }
+    case 'production':
+      if (piece.format === 'photo' || piece.format === 'carousel') return `Shot list · ${shots.length} frames`;
+      return join(shoot && `Shoot ${fmtDay(shoot.date)}`, shots.length > 0 && `${shots.filter((s) => s.done).length} of ${shots.length} shot`);
     case 'editing': {
       const exp = blocks.find((b) => b.kind === 'export-due');
-      return [cap(out), exp ? `export due ${fmtDay(exp.date)}` : ''].filter(Boolean).join(' · ');
+      const missing = shots.filter((s) => !s.done).length;
+      return join(missing > 0 && `${missing} ${missing === 1 ? 'shot' : 'shots'} missing`, exp ? `export ${fmtDay(exp.date)}` : mainDate && `out ${fmtDay(mainDate)}`);
     }
     case 'scheduled': {
-      if (!main?.scheduledAt) return 'No date yet';
+      if (!main?.scheduledAt || !mainDate) return 'No date yet';
       const reminders = Object.values(db.outputs).some((o) => o.pieceId === piece.id && o.status === 'reminder-set');
-      return `${fmtDay(datePart(main.scheduledAt))} · ${timePart(main.scheduledAt)}${reminders ? ' · reminder set' : ''}`;
+      return join(fmtDay(mainDate), timePart(main.scheduledAt), reminders && 'reminder set');
     }
     case 'published':
-      return main?.scheduledAt ? `Out ${fmtDay(datePart(main.scheduledAt))}` : 'Out';
+      return mainDate ? `Out ${fmtDay(mainDate)}` : 'Out';
   }
 }

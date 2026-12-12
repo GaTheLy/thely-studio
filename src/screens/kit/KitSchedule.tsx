@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Composer, DayCell, FormatTint, Message, Receipt, Section, Text, Toast } from '../../ui';
+import { Button, Composer, DayCell, FormatLegend, FormatMarker, FormatTint, Message, MessageTime, Receipt, ReceiptList, Section, Text, Toast, TrayChip } from '../../ui';
 import { Demo } from './Demo';
 
 export function KitSchedule() {
@@ -21,17 +21,32 @@ export function KitSchedule() {
             <DayCell label="1" fullLabel="Thu 1 Jan" muted onDropItem={() => undefined} />
           </div>
         </Demo>
+        <Demo label="DayCell column: Next 7 days strip">
+          <div className="grid w-full max-w-ideas grid-cols-3 gap-2">
+            <DayCell variant="column" label="Sat 12" fullLabel="Sat 12 Dec" today onDropItem={(i) => setDropped(`${i.kind} ${i.id} on Sat 12`)} />
+            <DayCell variant="column" label="Sun 13" fullLabel="Sun 13 Dec" onDropItem={(i) => setDropped(`${i.kind} ${i.id} on Sun 13`)}>
+              <FormatTint family="video">19:00 · YouTube</FormatTint>
+            </DayCell>
+            <DayCell variant="column" label="Fri 25" fullLabel="Fri 25 Dec" dayOff onDropItem={() => undefined} />
+          </div>
+        </Demo>
+        <Demo label="FormatMarker, FormatLegend, TrayChip">
+          <FormatMarker family="video" /> <FormatMarker family="article" hollow /> <FormatMarker family="neutral" hollow />
+          <FormatLegend note="Filled: a post, one per platform. Outline: shoot, edit or target" />
+          <TrayChip family="article" draggable onDragStart={() => undefined}>Notion vs Obsidian</TrayChip>
+        </Demo>
         {dropped && <Text variant="small" tone="muted">Dropped {dropped}.</Text>}
       </Section>
 
       <Section title="Chat">
         <div className="flex w-agent flex-col gap-4">
+          <MessageTime>Today, 16:42</MessageTime>
           <Message role="user">Move the morning routine to Saturday</Message>
-          <Message role="agent" after={<Receipt title="The morning routine that finally stuck" tool="reschedule" detail="Fri 18 → Sat 19 Dec, 19:00" onOpen={() => undefined} onUndo={() => undefined} />}>
+          <Message role="agent" after={<ReceiptList><Receipt title="The morning routine that finally stuck" tool="reschedule" detail="Fri 18 → Sat 19 Dec, 19:00" onOpen={() => undefined} onUndo={() => undefined} /></ReceiptList>}>
             Moved "The morning routine that finally stuck" to Sat 19 Dec at 19:00.
           </Message>
           {sent.map((t, i) => <Message key={i} role="user">{t}</Message>)}
-          <Composer placeholder="Ask the agent" context="Context: board and calendar" onSend={(t) => setSent((s) => [...s, t])} />
+          <Composer context="Context: board" onSend={(t) => setSent((s) => [...s, t])} />
         </div>
       </Section>
 

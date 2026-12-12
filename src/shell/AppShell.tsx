@@ -16,7 +16,7 @@ export function AppShell() {
     <div className="flex h-full flex-col">
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <main className="min-w-0 flex-1 overflow-auto bg-surface p-8">
+        <main className="min-w-0 flex-1 overflow-auto bg-bg p-8">
           <Outlet />
         </main>
         {showAgent && <AgentPanel />}

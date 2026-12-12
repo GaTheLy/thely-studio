@@ -50,7 +50,7 @@ export function BoardScreen() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Board"
-        subtitle={`${visible.length} pieces · ${posts} posts`}
+        meta={`${visible.length} pieces · ${posts} posts`}
         actions={
           <>
             <Segmented<Filter>
@@ -75,7 +75,7 @@ export function BoardScreen() {
         <>
           <NextSevenDays db={data} today={today} family={filter} marks={marks} />
           <div className="flex flex-col gap-3">
-            <div className="flex gap-4 overflow-x-auto pb-4">
+            <div className="flex gap-3 overflow-x-auto pb-4">
               {STAGES.map((s) => (
                 <BoardColumn
                   key={s}

@@ -1,17 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMatches } from 'react-router';
-import { useAgentState, useDb, useSendMessage, useThread, useUndoChange } from '../hooks/useDb';
-import { Banner, Composer, EmptyState, Message, Receipt, ReceiptList, Skeleton, Text } from '../ui';
+import { useMatches, useSearchParams } from 'react-router';
+import { fmtDay, timePart } from '../domain/dates';
+import { useAgentState, useDb, useSendMessage, useThread, useToday, useUndoChange } from '../hooks/useDb';
+import { Banner, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text } from '../ui';
 import { useChangeLink } from './useChangeLink';
 
-/** Which conversation this page has: each piece its own, the board and calendar share one. */
-function useThreadId() {
-  const pieceId = useMatches().find((m) => m.pathname.startsWith('/pieces/'))?.params.id;
-  return pieceId ? `piece:${pieceId}` : 'board';
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Which conversation this page has (each piece its own; the board and calendar share one), and what it's looking at. */
+function useThreadContext() {
+  const matches = useMatches();
+  const [params] = useSearchParams();
+  const today = useToday();
+  const pieceId = matches.find((m) => m.pathname.startsWith('/pieces/'))?.params.id;
+  const onCalendar = matches.some((m) => m.pathname === '/calendar');
+  const month = params.get('month') ?? today.slice(0, 7);
+  return {
+    thread: pieceId ? `piece:${pieceId}` : 'board',
+    pieceId,
+    place: onCalendar ? (MONTHS[Number(month.slice(5)) - 1] ?? 'calendar') : 'board',
+  };
+}
+
+/** "Today, 16:42" at the top and wherever the day changes. */
+function dayLabel(at: string, today: string) {
+  return `${at.startsWith(today) ? 'Today' : fmtDay(at.slice(0, 10))}, ${timePart(at)}`;
 }
 
 export function AgentPanel() {
-  const thread = useThreadId();
+  const { thread, pieceId, place } = useThreadContext();
+  const today = useToday();
   const messages = useThread(thread);
   const db = useDb();
   const state = useAgentState(thread);
@@ -26,27 +44,29 @@ export function AgentPanel() {
     if (!link.selected) end.current?.scrollIntoView({ block: 'end' });
   }, [last?.id, last?.text, link.selected]);
 
-  const pieceTitle = thread.startsWith('piece:') ? db.data?.pieces[thread.slice(6)]?.title : undefined;
+  const pieceTitle = pieceId ? db.data?.pieces[pieceId]?.title : undefined;
   const working = state.data === 'working';
 
   return (
     <aside aria-label="Agent" className="flex w-agent shrink-0 flex-col border-l border-line bg-surface">
-      <header className="flex items-baseline justify-between px-4 py-3">
-        <h2 className="text-card text-ink">Agent</h2>
+      <header className="flex items-baseline gap-2 border-b border-line px-4 py-4">
+        <h2 className="text-section text-ink">Agent</h2>
         <span className="font-mono text-caption text-ink-3" aria-live="polite">Claude Code · {working ? 'working…' : 'idle'}</span>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-4 pb-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4">
         {!messages.data || !db.data ? (
           <Skeleton rows={4} label="Loading the conversation" />
         ) : messages.data.length === 0 ? (
           <EmptyState>Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".</EmptyState>
         ) : (
-          messages.data.map((m) => {
+          messages.data.map((m, i) => {
             const changes = m.changeIds.flatMap((id) => db.data.changes[id] ?? []);
+            const newDay = i === 0 || messages.data[i - 1]?.at.slice(0, 10) !== m.at.slice(0, 10);
             return (
+              <div key={m.id} className="flex flex-col gap-5">
+              {newDay && <MessageTime>{dayLabel(m.at, today)}</MessageTime>}
               <Message
-                key={m.id}
                 role={m.role}
                 after={
                   changes.length > 0 && (
@@ -73,6 +93,7 @@ export function AgentPanel() {
               >
                 {m.text}
               </Message>
+              </div>
             );
           })
         )}
@@ -81,10 +102,9 @@ export function AgentPanel() {
         <div ref={end} />
       </div>
 
-      <div className="border-t border-line p-3">
+      <div className="p-4">
         <Composer
-          placeholder="Ask the agent"
-          context={pieceTitle ? `Context: ${pieceTitle}` : 'Context: board and calendar'}
+          context={`Context: ${pieceTitle ?? place}`}
           disabled={working}
           onSend={(text) => send.mutate({ thread, text })}
         />

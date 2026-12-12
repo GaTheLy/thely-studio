@@ -6,8 +6,8 @@ Calm, dense and quiet. It should feel like a well-made tool: neutral greys, one 
 
 | Token | Value | Use |
 |---|---|---|
-| `bg` | `#fafafa` | app background, sidebar-adjacent surfaces |
-| `surface` | `#ffffff` | cards, panels, main canvas |
+| `bg` | `#fafafa` | app background and the main canvas behind cards |
+| `surface` | `#ffffff` | cards, panels, the agent panel, the month grid |
 | `raised` | `#f4f4f5` | sidebar, status bar, chips, user chat bubbles, subtle fills |
 | `sunken` | `#f0f0f1` | segmented control track |
 | `hover` | `#ebebed` | nav hover |
@@ -49,7 +49,7 @@ Text on tints uses the `-text` variant, for contrast. Never invent a new colour;
 
 ## Layout
 
-- Sidebar 248 px (`w-sidebar`), `raised`. Agent panel 360 px (`w-agent`), `surface`, with a left hairline. Status bar 28 px (`h-statusbar`), `raised`, mono 12, pinned to the bottom of the window. Phone routes 390 px (`w-phone`).
+- Sidebar 248 px (`w-sidebar`), `raised`: a logo mark (the up chevron, white on `ink`), CDE and the studio name on one row, search with ⌘ K, then nav rows; the current row is `surface` with a `line` ring. Agent panel 360 px (`w-agent`), `surface`, with a left hairline. Status bar 28 px (`h-statusbar`), `raised`, mono 12, pinned to the bottom of the window. Phone routes 390 px (`w-phone`).
 - Main content padding 32. Reading columns: Ideas max 720 (`max-w-ideas`), doc page max 680 (`max-w-doc`).
 - Spacing is Tailwind's 4 px multiplier: `p-1` is 4 px, `p-8` is 32 px.
 - Nav rows 32 px high. Buttons 36 px (small 28 px). Phone hit targets at least 44 px.
@@ -60,21 +60,23 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 
 **What screens may write themselves:** layout only (`flex`, `grid`, `gap-*`, `p-*`, `w-*`, `max-w-*`, `items-*`). Colour, type, radius and shadow always come from a component.
 
+- `PageHeader` takes a `meta` count shown in mono beside the title ("11 pieces · 23 posts"), and a title that can mix tones ("December" plus a muted "2026").
 - `Text` (`variant`: page, section, card, body, reading, reading-lg, small, caption, micro; `tone`: default, secondary, muted, faint; `mono`; `as`). All screen text goes through it.
 - `PageHeader` (title, optional subtitle and actions) and `Section` (section title plus content).
 
 - `Button` (default, primary, ghost; sizes md and sm; icon-only needs `aria-label`). `LinkButton` uses the same styles on `<a>`.
 - `Segmented` (pressed state: a white segment with a ring, on a `sunken` track).
 - `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End.
-- `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`).
-- `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, icon or tinted container). `FormatTint outlined` is a work block; `family="neutral"` is work with no format.
+- `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`) and `TrayChip` (an outlined white pill with a format dot; an unscheduled post you can drag).
+- `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, a format icon, or a tinted container). `FormatIcon` is `ink-3` next to its format name; `coloured` tints it. `FormatTint outlined` is a work block (white with a family ring); `family="neutral"` is B-roll and export deadlines.
+- `FormatMarker` (the mark that starts a calendar item: a filled dot for a post, a hollow one for work) and `FormatLegend` (Video, Article, Photo dots, plus an optional note on filled vs outline).
 - `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines).
 - `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Toggle` (all labelled).
 - `Table` (hairline rows, 12 px `ink-3` headers, editable cells via `EditableText`).
 - `EditableText` (contentEditable, plain text only; hover shows a `bg` fill; focus shows a 2 px `rgba(23,23,23,.14)` ring; calls `onCommit` on blur or Enter).
 - `TimeField` (mono, 52 px; estimated values in `ink-4`, pinned values in `ink`, weight 500).
-- `AgentCaret` (the 10 px accent chevron, with `aria-label` "Changed by the agent" or "Suggested by the agent").
-- `Receipt` and `ReceiptList` (the caret, a title, mono tool + detail, and an optional Undo or Open).
+- `AgentCaret` (the 12 px accent up chevron, with `aria-label` "Changed by the agent" or "Suggested by the agent"). It also sits before "N agent changes today" in the status bar.
+- `Receipt` and `ReceiptList` (the caret, a 14 px medium title, mono tool + detail, Open and Undo on the right; receipts sit together in one white card divided by hairlines).
 - `Suggestion` (accent-underlined proposed text with Accept and Dismiss).
 - `TrackedChange` (deleted text struck in accent; inserted text underlined in accent, offset 4–5 px).
 - `CapacityMeter` (an 80 × 4 px bar plus a mono label "11 h planned · 12 h available"; the bar is `ink`, or `accent` when over).
@@ -85,9 +87,9 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Skeleton` (grey rows in `raised` while data loads; announced as a status).
 - `Sheet` (a right-side drawer for Inbox, Past sessions, change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener.
 - `Kbd`.
-- `Message` (a chat message: the user's in a `raised` bubble, the agent's as plain text with receipts under it) and `Composer` (chat input; Enter sends, Shift+Enter adds a line; a mono context line underneath).
+- `Message` (a chat message: the user's in a `raised` bubble on the right, the agent's as plain text with receipts under it), `MessageTime` ("Today, 16:42", centred mono, where a day starts) and `Composer` (one box: "Message the agent", then the mono context line and a black Send button; Enter sends, Shift+Enter adds a line).
 - `DropZone` (anything you can drop a card or calendar item on; the selection ring shows while dragging over) and `startDrag` / `readDrag` for what's being dragged.
-- `DayCell` (one day on the calendar or the Next 7 days strip: mono date, today in an `ink` pill, days off hatched with "Day off", a drop zone for items).
+- `DayCell` (one day, and a drop zone). `cell`: a square in the month grid, whose hairlines come from the grid (`gap-px` over `line`); today's number in an `ink` circle; days outside the month on `bg`. `column`: a day in the Next 7 days strip, under a mono header with a hairline, or a 2 px `ink` line and "· today". Days off are hatched with "Day off" in both.
 - `Toast` (a short note after something the user did, usually with Undo; bottom centre, closes after 8 s but never while hovered or focused). User actions get a toast, never a receipt.
 
 Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.75 on desktop, 20 px on phone, always next to a text label or with `aria-label`.

@@ -28,14 +28,18 @@ export function Text({ variant = 'body', tone = 'default', mono, as: As = 'p', c
   return <As className={`${VARIANT[variant]} ${TONE[tone]} ${mono ? 'font-mono' : ''}`}>{children}</As>;
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+/** Page title, with an optional mono count beside it ("15 pieces · 30 posts"), a subtitle under it, and actions on the right. */
+export function PageHeader({ title, meta, subtitle, actions }: { title: ReactNode; meta?: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex items-start justify-between gap-4">
+    <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <Text as="h1" variant="page">{title}</Text>
+        <div className="flex items-baseline gap-3">
+          <Text as="h1" variant="page">{title}</Text>
+          {meta && <span className="font-mono text-body whitespace-nowrap text-ink-3">{meta}</span>}
+        </div>
         {subtitle && <Text tone="muted">{subtitle}</Text>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

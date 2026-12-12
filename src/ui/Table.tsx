@@ -1,4 +1,4 @@
-import type { ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
+import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 
 /** Hairline rows, 12 px muted headers. Compose with Th, Tr, Td. */
 export function Table({ label, head, children }: { label: string; head: ReactNode; children: ReactNode }) {
@@ -20,8 +20,8 @@ export function Th({ children, ...rest }: Omit<ThHTMLAttributes<HTMLTableCellEle
   );
 }
 
-export function Tr({ children }: { children: ReactNode }) {
-  return <tr className="border-b border-line align-top last:border-b-0">{children}</tr>;
+export function Tr({ children, ...rest }: { children: ReactNode } & Omit<HTMLAttributes<HTMLTableRowElement>, 'className'>) {
+  return <tr className="border-b border-line align-top last:border-b-0" {...rest}>{children}</tr>;
 }
 
 export function Td({ children, mono, ...rest }: Omit<TdHTMLAttributes<HTMLTableCellElement>, 'className'> & { mono?: boolean }) {

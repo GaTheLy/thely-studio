@@ -1,7 +1,7 @@
 import type { DragEvent } from 'react';
 
-/** What's being dragged inside CDE: a piece, an output or a work block. */
-export interface DragItem { kind: 'piece' | 'output' | 'block'; id: string }
+/** What's being dragged inside CDE: a piece, an output, a work block or a plan row. */
+export interface DragItem { kind: 'piece' | 'output' | 'block' | 'slot'; id: string }
 
 const TYPE = 'application/x-cde';
 

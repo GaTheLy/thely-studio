@@ -53,6 +53,7 @@ A single column (max 720 px), chat-first, with a sticky plan tray above the comp
 - [ ] A request that overloads the week isn't applied. The agent shows how far over it goes and offers choices (smaller version, swap, add anyway). The meter turns accent only in this over-capacity preview.
 - [ ] "Approve and queue N" runs `queue_plan`: pieces are created in Queued, outputs get dates, and shoot and edit blocks are added, avoiding days off. The tray then shows "N pieces queued, M posts", with Undo and "See them on the board".
 - [ ] Inbox (58) and Past sessions buttons open side sheets (they can be simple lists in phase 1).
+- [ ] The tray starts as one line (title, capacity, Approve) on short windows so the conversation stays visible; it remembers being opened or closed. In view mode rows are in date order; editing shows priority order, which drag or Alt + up/down changes.
 
 ### 3. Board (`/board`)
 - [ ] Header: "N pieces · M posts", format filter (All, Video, Article, Photo, with counts), "New piece".

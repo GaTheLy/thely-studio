@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
-import type { Db, Format, ID, ISODate, ISODateTime, Stage } from '../domain/types';
+import type { ResearchProgress } from '../api/types';
+import type { Db, Format, ID, ISODate, ISODateTime, PlanSlot, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -88,3 +89,25 @@ export const useToggleTask = () =>
   );
 
 export const useCreatePiece = () => useMutation({ mutationFn: (v: { title: string; format: Format }) => api.createPiece(v) });
+
+/** Live research progress for a thread, pushed by the agent; null when nothing is running. */
+export function useResearchProgress(thread: string) {
+  return useQuery({ queryKey: keys.progress(thread), queryFn: () => null as ResearchProgress | null, initialData: null, staleTime: Infinity });
+}
+
+export const useApprovePlan = () => useMutation({ mutationFn: (planId: ID) => api.approvePlan(planId) });
+export const useChooseOption = () => useMutation({ mutationFn: (v: { messageId: ID; optionId: string }) => api.chooseOption(v.messageId, v.optionId) });
+export const useStopAgent = () => useMutation({ mutationFn: (thread: string) => api.stopAgent(thread) });
+export const useUpdatePlanSlot = () => useMutation({ mutationFn: (v: { planId: ID; slotId: ID; patch: Partial<PlanSlot> }) => api.updatePlanSlot(v.planId, v.slotId, v.patch) });
+export const useAddPlanSlot = () => useMutation({ mutationFn: (v: { planId: ID; slot?: Partial<Omit<PlanSlot, 'id'>> }) => api.addPlanSlot(v.planId, v.slot) });
+export const useRemovePlanSlot = () => useMutation({ mutationFn: (v: { planId: ID; slotId: ID }) => api.removePlanSlot(v.planId, v.slotId) });
+export const useReorderPlanSlots = () =>
+  useOptimistic(
+    (v: { planId: ID; ids: ID[] }) => api.reorderPlanSlots(v.planId, v.ids),
+    (db, v) => {
+      const p = db.plans[v.planId];
+      if (!p) return;
+      const byId = new Map(p.slots.map((s) => [s.id, s]));
+      db.plans[v.planId] = { ...p, slots: v.ids.flatMap((i) => byId.get(i) ?? []) };
+    },
+  );

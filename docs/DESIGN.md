@@ -80,7 +80,7 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Receipt` and `ReceiptList` (the caret, a 14 px medium title, mono tool + detail, Open and Undo on the right; receipts sit together in one white card divided by hairlines).
 - `Suggestion` (accent-underlined proposed text with Accept and Dismiss).
 - `TrackedChange` (deleted text struck in accent; inserted text underlined in accent, offset 4–5 px).
-- `CapacityMeter` (an 80 × 4 px bar plus a mono label "11 h planned · 12 h available"; the bar is `ink`, or `accent` when over).
+- `CapacityMeter` (an 80 × 4 px bar plus a mono label "11 h planned · 12 h available", adding "· 2 h over" when over; the bar is `ink`, and `accent` only with `preview`, the agent's overload preview).
 - `Progress` (a 4 px bar).
 - `Banner` (`raised` background, an icon and a sentence; for system notes like "CDE doesn't post for you yet").
 - `DecisionCard` (a radio card: title plus consequence text; used for slips, overload choices, editor export, script style on first run), inside a `DecisionGroup` (a fieldset with the question as its legend).
@@ -88,7 +88,7 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Skeleton` (grey rows in `raised` while data loads; announced as a status).
 - `Sheet` (a right-side drawer for Inbox, Past sessions, change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener.
 - `Kbd`.
-- `Message` (a chat message: the user's in a `raised` bubble on the right, the agent's as plain text with receipts under it), `MessageTime` ("Today, 16:42", centred mono, where a day starts) and `Composer` (one box: "Message the agent", then the mono context line and a black Send button; Enter sends, Shift+Enter adds a line).
+- `Message` (a chat message: the user's in a `raised` bubble on the right, the agent's as plain text with receipts under it), `MessageTime` ("Today, 16:42", centred mono, where a day starts) and `Composer` (`initialText` starts it filled, e.g. "Research: "; one box: "Message the agent", then the mono context line and a black Send button; Enter sends, Shift+Enter adds a line).
 - `DropZone` (anything you can drop a card or calendar item on; the selection ring shows while dragging over) and `startDrag` / `readDrag` for what's being dragged.
 - `DayNumber` (a day's number; today's in an `ink` circle; grows for "1 Dec").
 - `Popover` (a small panel by the thing that opened it, like a day's full list from "+N more"; native popover, so Escape and a click outside close it; focus moves into it).

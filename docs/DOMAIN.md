@@ -112,6 +112,7 @@ interface Find {
   why: string;               // must be backed by data CDE has
   findings?: { text: string; sourceCount: number }[];   // briefs only
   sourceCount?: number;
+  sources?: string[];        // briefs: where the findings came from (names and links, never pages)
   savedAt: ISODateTime;
 }
 
@@ -194,6 +195,7 @@ interface ChatMessage {
   text: string;
   changeIds: ID[];
   attachments?: { kind: 'brief' | 'progress'; id: ID }[];
+  choice?: ChatChoice;       // a decision put to the user (overload); nothing changes until they pick
   at: ISODateTime;
 }
 ```
@@ -205,8 +207,10 @@ interface ChatMessage {
 - `committedHours(weekStart, db)`: hours of WorkBlocks in that week, plus remaining hours of pieces already targeted in that week (a piece with no blocks at all counts its format's full duration).
 - `availableHours(weekStart, db)` = `settings.weeklyHours - committedHours`.
 - `capacityLabel(planned, available)` returns "11 h planned · 12 h available". Over capacity is flagged so the meter can show the accent.
-- `proposePlan({ weekStart, ideas }, db, today)` (ideas carry their `findIds`): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move. Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
-- `checkOverload(plan, change, db)`: returns `{ ok, plannedAfter, available, options }` for a requested change.
+- `planWeek(db, today)`: next Monday, or the one after when next week already has less than half the weekly hours free (and says why).
+- `proposePlan({ weekStart, ideas, taken?, ignoreCapacity? }, db, today)` (ideas carry their `findIds`; `taken` = slots already in the plan; `ignoreCapacity` = "Add it anyway"): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move (`notes`, for the reply) and the week's facts alone (`weekNotes`: days off and existing commitments, for the tray). Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
+- `checkOverload(plan, change, db, today)`: returns `{ ok, added, plannedAfter, available, options }`. `added` is what the idea adds this week as the planner would place it (a long video mostly lands next week). Options are the ones that fit (a short instead, swapping out the last idea) plus always "Add it anyway".
+- `reworkSlot(slot, weekStart, db, today)`: after a hand edit to a slot's date or format, its work goes on the open days before the publish date.
 - `linkOrderProblems(outputs, tasks)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time. A problem with that task already open counts as handled.
 - `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
 - `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
@@ -238,7 +242,10 @@ interface CdeApi {
   upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
   reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
-  updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;
+  updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;  // a new date or format redoes its work days
+  addPlanSlot(planId: ID, slot?: Partial<PlanSlot>): Promise<ID>;
+  removePlanSlot(planId: ID, slotId: ID): Promise<void>;
+  reorderPlanSlots(planId: ID, ids: ID[]): Promise<void>;
   approvePlan(planId: ID): Promise<AgentChange>;    // runs the queue_plan tool
   setReminders(pieceId: ID): Promise<void>;
   markPosted(outputId: ID): Promise<void>;
@@ -248,6 +255,8 @@ interface CdeApi {
   updateSettings(patch: Partial<Settings>): Promise<void>;
   // agent
   sendMessage(thread: string, text: string): Promise<void>;   // the reply arrives via subscribe
+  chooseOption(messageId: ID, optionId: string): Promise<void>; // answer a ChatChoice ("dismissed" = Not now)
+  stopAgent(thread: string): Promise<void>;                     // Stop during research; nothing half-done is saved
   undoChange(id: ID): Promise<void>;
   subscribe(listener: (event: DbEvent) => void): () => void;  // hooks invalidate queries on events
   // dev
@@ -280,9 +289,10 @@ Each one mutates the db, records an `AgentChange` with undo patches, and returns
 
 Scripted and deterministic. It replies after 600 to 1200 ms and streams text in a few chunks. Recognised intents (case-insensitive, by context):
 
-- Ideas, "research:" prefix: emits progress events (pages read, sources ticking), then `research_topic` and a short answer.
+- Ideas, "research:" prefix: emits progress events (pages read, sources ticking; never stored), then `research_topic` and a short answer with the brief attached. Stop ends it with "Stopped after N pages. Nothing was saved." Briefs are scripted per topic (four-day week, desks) with an honest general fallback.
+- Ideas, "Tell me about \"<find>\"" (Talk about this): says only what CDE has (source, topic, public count) and offers research.
 - Ideas, contains "plan": `proposePlan` from top finds, then `propose_plan`, with a reply that explains each move (days off, long video pushed, hours).
-- Ideas, a request to add to the plan: `checkOverload`. If over, reply with the options and change nothing.
+- Ideas, a request to add to the plan ("Add a desk tour video too"): `checkOverload`. If it fits, add it (`propose_plan`, new version). If over, reply with a `ChatChoice` and change nothing; the user's pick is applied with `propose_plan` and its own receipt.
 - Piece, "tighten" / "rewrite" / "hook": `save_draft` on non-user-edited blocks, `suggest_edit` on user-edited ones, plus `propose_variations` for hooks.
 - Piece, "don't rewrite" / "just read": `suggest_edit` only, at most one suggestion, with a reply saying nothing else changed.
 - Piece, "thumbnail" / "caption": `propose_variations` / `save_draft` on outputs.

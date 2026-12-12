@@ -14,7 +14,7 @@ export function StatusBar() {
   const [error, setError] = useState<string>();
 
   const changes = db.data ? changesToday(db.data, today).reverse() : [];
-  const lastResearch = db.data && Object.values(db.data.finds).map((f) => f.savedAt).filter((t) => t.startsWith(today)).sort().pop();
+  const lastResearch = db.data && Object.values(db.data.finds).filter((f) => f.kind === 'find').map((f) => f.savedAt).filter((t) => t.startsWith(today)).sort().pop();
   const sync = db.data?.settings.phone.lastSync;
 
   return (

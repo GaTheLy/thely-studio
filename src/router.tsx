@@ -6,6 +6,7 @@ import { KitScreen } from './screens/kit/KitScreen';
 import { DebugScreen } from './screens/debug/DebugScreen';
 import { BoardScreen } from './screens/board/BoardScreen';
 import { CalendarScreen } from './screens/calendar/CalendarScreen';
+import { IdeasScreen } from './screens/ideas/IdeasScreen';
 
 // ponytail: each screen is an EmptyState until its milestone gives it a folder in src/screens.
 const soon = (text: string) => <EmptyState>{text}</EmptyState>;
@@ -37,7 +38,7 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <Navigate to="/ideas" replace /> },
-      { path: 'ideas', element: soon('Ideas, with new finds, chat and the plan tray, is coming in M4.') },
+      { path: 'ideas', element: <IdeasScreen /> },
       { path: 'board', handle: agentPanel, element: <BoardScreen /> },
       { path: 'calendar', handle: agentPanel, element: <CalendarScreen /> },
       { path: 'pieces/:id/:tab?', handle: agentPanel, element: soon('Pieces, with script, shot list, edit and publish kit, are coming in M5 and M6.') },

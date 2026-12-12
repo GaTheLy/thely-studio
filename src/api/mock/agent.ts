@@ -3,7 +3,8 @@
 import { fmtDay, datePart, timePart } from '../../domain/dates';
 import { linkOrderProblems } from '../../domain/links';
 import { slips } from '../../domain/slips';
-import type { ID, ISODate, ISODateTime } from '../../domain/types';
+import type { ChatMessage, ID, ISODate, ISODateTime } from '../../domain/types';
+import { add, choose, plan, research, talk, type IdeasCtx } from './agentIdeas';
 import { mockNow } from './clock';
 import { isNo, isYes, parseMove } from './intents';
 import { newId, type Store } from './store';
@@ -17,21 +18,41 @@ const MOVE_HELP: Record<'piece' | 'date' | 'unscheduled', string> = {
   unscheduled: "That post has no date yet. Drag it from the unscheduled tray on the calendar, or tell me the day and I'll set it.",
 };
 
-export function createAgent(store: Store, opts: { think: () => Promise<void>; chunk: () => Promise<void>; today: ISODate }) {
+export function createAgent(store: Store, opts: { think: () => Promise<void>; chunk: () => Promise<void>; step: () => Promise<void>; today: ISODate }) {
   /** Waiting for a yes or no before moving onto a day off. One per thread. */
   const pending = new Map<string, { outputId: ID; to: ISODateTime }>();
 
+  /** Threads where the user pressed Stop; the running work checks this between steps. */
+  const stopRequests = new Set<string>();
+
   // Chat messages are conversation, not data changes, so they carry no receipt of their own.
-  async function say(thread: string, text: string, changeIds: ID[] = []) {
-    const parts = text.match(/[^.?]+[.?]?\s*/g) ?? [text];
+  // Text streams in a few chunks; attachments and choices arrive with the last one.
+  async function say(thread: string, text: string, changeIds: ID[] = [], extra: Partial<ChatMessage> = {}) {
+    const parts = text.match(/[^.?:]+[.?:]?\s*/g) ?? [text];
     const id = newId('msg');
     let sofar = '';
     for (const [i, part] of parts.entries()) {
       sofar += part;
       const t = sofar.trim();
-      store.write((tx) => tx.put('messages', id, { id, thread, role: 'agent', text: t, changeIds, at: mockNow() }));
-      if (i < parts.length - 1) await opts.chunk();
+      const lastPart = i === parts.length - 1;
+      store.write((tx) => tx.put('messages', id, { id, thread, role: 'agent', text: t, changeIds, at: mockNow(), ...(lastPart ? extra : {}) }));
+      if (!lastPart) await opts.chunk();
     }
+    return id;
+  }
+  const ideas: IdeasCtx = { store, today: opts.today, say, step: opts.step, stopped: (t) => stopRequests.has(t) };
+
+  async function replyIdeas(thread: string, text: string) {
+    const research_ = /^\s*research:\s*(.+)$/i.exec(text);
+    if (research_?.[1]) return research(ideas, thread, research_[1].trim());
+    if (/plan around this/i.test(text)) {
+      const brief = Object.values(store.read().finds).filter((f) => f.kind === 'brief').pop();
+      return plan(ideas, thread, brief?.id);
+    }
+    if (await talk(ideas, thread, text)) return;
+    if (await add(ideas, thread, text)) return;
+    if (/\bplan\b|post next week|what should i post/i.test(text)) return plan(ideas, thread);
+    await say(thread, FALLBACK_REPLY);
   }
 
   async function move(thread: string, outputId: ID, to: ISODateTime, allowDayOff = false) {
@@ -67,6 +88,8 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
           return;
         }
         pending.delete(thread);
+        stopRequests.delete(thread);
+        if (thread === 'ideas') return await replyIdeas(thread, text);
         const intent = thread === 'board' ? parseMove(text, store.read(), opts.today) : null;
         if (!intent) return await say(thread, FALLBACK_REPLY);
         if (!intent.ok) return await say(thread, MOVE_HELP[intent.reason]);
@@ -76,6 +99,22 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
       } finally {
         store.emit({ type: 'agent', thread, state: 'idle' });
       }
+    },
+
+    /** The user answered a choice in a message. */
+    async choose(messageId: ID, optionId: string) {
+      const thread = store.read().messages[messageId]?.thread ?? 'ideas';
+      store.emit({ type: 'agent', thread, state: 'working' });
+      try {
+        await opts.think();
+        await choose(ideas, messageId, optionId);
+      } finally {
+        store.emit({ type: 'agent', thread, state: 'idle' });
+      }
+    },
+
+    stop(thread: string) {
+      stopRequests.add(thread);
     },
 
     /** Once per mock morning: raise slips on the piece's thread and the board. Changes nothing else. */

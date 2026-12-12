@@ -111,6 +111,8 @@ export interface Find {
   why: string;
   findings?: { text: string; sourceCount: number }[];
   sourceCount?: number;
+  /** Briefs: where the findings came from. We keep these names and links, never the pages. */
+  sources?: string[];
   savedAt: ISODateTime;
 }
 
@@ -127,6 +129,29 @@ export interface PlanSlot {
   work: PlannedWork[];
   findIds: ID[];
   extraOutputs?: { platform: Platform; kind: Output['kind']; label: string }[];
+}
+
+/** Something to plan: what the agent proposes from finds, or what the user asks to add. */
+export interface PlanIdea {
+  title: string;
+  format: Format;
+  platforms: Platform[];
+  findIds: ID[];
+  extraOutputs?: PlanSlot['extraOutputs'];
+}
+
+export interface OverloadOption { id: 'smaller' | 'swap' | 'anyway'; title: string; consequence: string }
+
+/** A decision the agent put to the user in chat. Nothing changes until they pick. */
+export interface ChatChoice {
+  kind: 'overload';
+  planId: ID;
+  idea: PlanIdea;
+  plannedAfter: number;
+  available: number;
+  options: OverloadOption[];
+  /** The option picked, or "dismissed". */
+  resolved?: string;
 }
 
 export interface Plan {
@@ -188,6 +213,7 @@ export interface ChatMessage {
   text: string;
   changeIds: ID[];
   attachments?: { kind: 'brief' | 'progress'; id: ID }[];
+  choice?: ChatChoice;
   at: ISODateTime;
 }
 
@@ -215,7 +241,7 @@ export interface AgentChange {
   tool: string;
   summary: string;
   detail: string;
-  target?: { kind: 'piece' | 'output' | 'plan' | 'script' | 'shot' | 'task'; id: ID };
+  target?: { kind: 'piece' | 'output' | 'plan' | 'script' | 'shot' | 'task' | 'find'; id: ID };
   undo: Patch[];
   undone: boolean;
 }

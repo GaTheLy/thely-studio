@@ -1,11 +1,12 @@
 // The scripted agent. Deterministic. Intents are added milestone by milestone:
-// board and calendar now (M3), Ideas in M4, pieces in M5. Otherwise it answers honestly.
+// board and calendar (M3), Ideas (M4, M4b), pieces (M5). Otherwise it answers honestly.
 import { fmtDay, datePart, timePart } from '../../domain/dates';
 import { linkOrderProblems } from '../../domain/links';
 import { slips } from '../../domain/slips';
 import type { ChatMessage, ID, ISODate, ISODateTime } from '../../domain/types';
 import { add, choose, ideas as suggest, plan, research, talk, type IdeasCtx } from './agentIdeas';
 import { replyIdea } from './agentIdea';
+import { replyComment, replyPiece, watchLine } from './agentPiece';
 import { mockNow } from './clock';
 import { isNo, isYes, parseMove } from './intents';
 import { newId, type Store } from './store';
@@ -93,6 +94,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         stopRequests.delete(thread);
         if (thread === 'ideas') return await replyIdeas(thread, text);
         if (thread.startsWith('idea:')) return await replyIdea(ideas, thread, text);
+        if (thread.startsWith('piece:')) return await replyPiece(ideas, thread, text);
         const intent = thread === 'board' ? parseMove(text, store.read(), opts.today) : null;
         if (!intent) return await say(thread, FALLBACK_REPLY);
         if (!intent.ok) return await say(thread, MOVE_HELP[intent.reason]);
@@ -116,6 +118,25 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
       } finally {
         store.emit({ type: 'agent', thread, state: 'idle' });
       }
+    },
+
+    /** A comment sent from a script line. Shown in the piece's thread as the user's message, then the reply. */
+    async comment(pieceId: ID, blockId: ID, commentId: ID) {
+      const thread = `piece:${pieceId}`;
+      store.emit({ type: 'agent', thread, state: 'working' });
+      try {
+        await opts.think();
+        await replyComment(ideas, pieceId, blockId, commentId);
+      } catch (err) {
+        await say(thread, `That didn't work: ${err instanceof Error ? err.message : 'something went wrong'}. Nothing changed.`);
+      } finally {
+        store.emit({ type: 'agent', thread, state: 'idle' });
+      }
+    },
+
+    /** The user saved a script line; the agent looks for promises that need an after-posting task. */
+    async lineChanged(pieceId: ID, blockId: ID) {
+      await watchLine(ideas, pieceId, blockId);
     },
 
     stop(thread: string) {

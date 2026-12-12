@@ -39,10 +39,16 @@ export interface CdeApi {
   insertScriptBlock(pieceId: ID, afterId: ID | null, block?: Partial<ScriptBlock>): Promise<ID>;
   deleteScriptBlock(pieceId: ID, blockId: ID): Promise<void>;
   setScriptStyle(pieceId: ID, style: Piece['scriptStyle']): Promise<void>;
+  reorderScriptBlocks(pieceId: ID, ids: ID[]): Promise<void>;
+  addComment(pieceId: ID, blockId: ID, text: string): Promise<ID>;
+  removeComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;
+  /** Picking one of the agent's hook options writes it into the hook line as the user's text. */
+  pickScriptHook(pieceId: ID, optionId: ID): Promise<void>;
   resolveSuggestion(kind: 'script' | 'shot', id: ID, accept: boolean): Promise<void>;
   reviewChanges(pieceId: ID, accept: boolean): Promise<void>;
   upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
   reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
+  deleteShot(id: ID): Promise<void>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
   /** Editing the draft plan by hand. A new date or format redoes that slot's work days. */
   updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;
@@ -69,6 +75,11 @@ export interface CdeApi {
   // the user decides, the agent's tool does the work (these return the receipt)
   approvePlan(planId: ID): Promise<AgentChange>; // runs queue_plan
   resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;
+  /** "Make a shot list": runs set_shot_list on the script's filming notes. */
+  makeShotList(pieceId: ID): Promise<AgentChange>;
+
+  /** Sends a line's comment to the agent; its reply is a suggested edit on that line. */
+  sendComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;
 
   // agent
   sendMessage(thread: string, text: string): Promise<void>; // the reply arrives via subscribe

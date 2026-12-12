@@ -1,0 +1,85 @@
+// The piece thread (`piece:<id>`): tighten or rewrite, hooks, read-only review,
+// comments sent from the script, and the shot list. Scripted and deterministic.
+import { hookBlock, isHeading, tighten } from '../../domain/script';
+import type { ID } from '../../domain/types';
+import type { IdeasCtx } from './agentIdeas';
+import { addPromiseTask, proposeHooks, rewriteScript, setShotList, suggestEdits } from './toolsScript';
+
+export const PIECE_HELP = 'In the demo I can tighten the script, give you three hooks, read it without changing anything, or make a shot list from your filming notes.';
+
+/** Scripted hook options for the seed pieces; anything else gets two plain variations of its title. */
+const HOOKS: Record<string, string[]> = {
+  'piece-note-takers': ['Only one of the four AI note-takers I paid for is still on my laptop.', '62 meetings, 4 AI note-takers, 1 worth paying for.'],
+  'piece-shortcut': ['I got an hour a week back by pressing one key.', 'Six apps, one key, every morning.'],
+  'piece-three-tab': ['If you have more than three tabs open, this is for you.', "Three tabs. That's my whole system."],
+  'piece-morning-routine': ['A year of morning routines, and only one survived.', 'Twelve minutes every morning, even on bad days.'],
+};
+
+/** Replies the agent gives to a comment sent from the script, by comment. Numbers come from the script itself. */
+const COMMENT_EDITS: Record<string, string> = {
+  'cm-nt-1': 'Same meetings, same laptop, same mic, for 30 days: 62 meetings in all.',
+};
+
+const list = (n: number[]) => (n.length < 2 ? `${n[0] ?? ''}` : `${n.slice(0, -1).join(', ')} and ${n.at(-1) ?? ''}`);
+const lines = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
+
+export async function replyPiece(ctx: IdeasCtx, thread: string, text: string) {
+  const pieceId = thread.slice('piece:'.length);
+  const db = ctx.store.read();
+  const piece = db.pieces[pieceId];
+  const script = db.scripts[pieceId];
+  if (!piece) return ctx.say(thread, "I can't find this piece any more. It may have been undone.");
+  const hasLines = (script?.blocks ?? []).some((b) => !isHeading(b));
+
+  if (/shot ?list/i.test(text)) {
+    const { change, count } = setShotList(ctx.store, pieceId);
+    if (!change) return ctx.say(thread, 'There are no filming notes without a shot yet, so I made no shots. Add notes to lines in Doc, or a Visual in Two columns.');
+    return ctx.say(thread, `I made ${count} shots from your filming notes. They're on the Shot list tab.`, [change.id]);
+  }
+  if (!hasLines) return ctx.say(thread, 'The script is empty, so there is nothing to work on yet. Write a few lines, or ask me again once the plan has started it.');
+
+  if (/don'?t (re)?write|do not (re)?write|just read/i.test(text)) {
+    const first = script?.blocks.find((b) => !isHeading(b) && !b.change && tighten(b.audio));
+    const edit = first && tighten(first.audio);
+    if (!first || !edit) return ctx.say(thread, 'I read it through. Nothing stood out to change, and nothing changed.');
+    const change = suggestEdits(ctx.store, pieceId, [{ blockId: first.id, text: edit }]);
+    return ctx.say(thread, 'I read it and left one suggestion, under the line it belongs to. Nothing else changed.', [change.id]);
+  }
+
+  if (/\bhooks?\b/i.test(text)) {
+    const hook = script && hookBlock(script.blocks);
+    if (!hook) return ctx.say(thread, 'There is no hook line yet. Write one, and I can offer options for it.');
+    const change = proposeHooks(ctx.store, pieceId, HOOKS[pieceId] ?? [`${piece.title}: here is what happened.`, `Before you try this, here is what I learned: ${piece.title.charAt(0).toLowerCase()}${piece.title.slice(1)}.`]);
+    return ctx.say(thread, 'Here are two other ways in. They are under the hook line as options; yours stays picked until you choose another.', [change.id]);
+  }
+
+  if (/tighten|rewrite|shorter|cut|edit/i.test(text)) {
+    const r = rewriteScript(ctx.store, pieceId, tighten, 'Tightened');
+    if (!r.rewrote && !r.suggested) return ctx.say(thread, 'I read it through and found nothing to cut. Nothing changed.');
+    const parts: string[] = [];
+    if (r.rewrote) parts.push(`I tightened ${lines(r.rewrote)} as tracked changes in v${ctx.store.read().scripts[pieceId]?.version ?? ''}. Review them above the script.`);
+    if (r.suggested) parts.push(`You wrote ${r.suggested === 1 ? 'one of the lines' : `${r.suggested} of the lines`} yourself, so I left ${r.suggested === 1 ? 'a suggestion' : 'suggestions'} under ${r.suggested === 1 ? 'it' : 'them'} instead.`);
+    if (r.shots.length) parts.push(`The rewrite touches ${r.shots.length === 1 ? 'shot' : 'shots'} ${list(r.shots)}, so the shot list has suggestions too.`);
+    return ctx.say(thread, parts.join(' '), [r.draft?.id, r.suggest?.id].filter((x): x is ID => !!x));
+  }
+
+  return ctx.say(thread, PIECE_HELP);
+}
+
+/** A comment sent to the agent from a line. The reply is a suggested edit on that line, or an honest "I can't tell". */
+export async function replyComment(ctx: IdeasCtx, pieceId: ID, blockId: ID, commentId: ID) {
+  const thread = `piece:${pieceId}`;
+  const block = ctx.store.read().scripts[pieceId]?.blocks.find((b) => b.id === blockId);
+  const comment = block?.comments?.find((c) => c.id === commentId);
+  if (!block || !comment) return ctx.say(thread, "I can't find that comment any more. Nothing changed.");
+  const text = COMMENT_EDITS[commentId] ?? (/short|tight|cut|trim/i.test(comment.text) ? tighten(block.audio) : null);
+  if (!text) return ctx.say(thread, `I read your note ("${comment.text}") but can't tell what to change from it in the demo. Try "make this shorter". Nothing changed.`);
+  const change = suggestEdits(ctx.store, pieceId, [{ blockId, text }]);
+  return ctx.say(thread, `For "${comment.text}", I suggested an edit under that line. Accept it or dismiss it there.`, [change.id]);
+}
+
+/** After the user saves a line: a promise ("in the pinned comment") becomes an after-posting task. */
+export async function watchLine(ctx: IdeasCtx, pieceId: ID, blockId: ID) {
+  const change = addPromiseTask(ctx.store, pieceId, blockId);
+  if (change) await ctx.say(`piece:${pieceId}`, `That line promises something after posting, so I added a task: "${change.summary}". It is due when the post goes out.`, [change.id]);
+}

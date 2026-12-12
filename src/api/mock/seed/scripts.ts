@@ -1,4 +1,5 @@
 import type { Script, ScriptBlock } from '../../../domain/types';
+import { YEAR_DAILY } from './articleDraft';
 
 type B = Partial<ScriptBlock> & { id: string };
 const b = (x: B): ScriptBlock => ({ audio: '', author: 'user', userEdited: true, ...x });
@@ -9,6 +10,16 @@ const ins = (x: B) => agent({ change: { kind: 'insert', by: 'agent', version: 3 
 
 const script = (pieceId: string, version: number, blocks: ScriptBlock[]): Script => ({ pieceId, version, blocks });
 
+/**
+ * v2 is the script as it was before the agent's pending rewrite; v1 is the user's first
+ * draft, before they added the scoring line and the winner.
+ */
+const withVersions = (s: Script): Script => {
+  const v2 = s.blocks.filter((x) => x.change?.kind !== 'insert').map((x) => ({ ...x, change: undefined, comments: undefined }));
+  const v1 = v2.filter((x) => x.id !== 'sb-nt-07' && x.id !== 'sb-nt-14' && x.id !== 'sb-nt-13');
+  return { ...s, versions: [{ version: 1, at: '2026-12-08T10:20', blocks: v1 }, { version: 2, at: '2026-12-10T09:05', blocks: v2 }] };
+};
+
 export const scripts: Script[] = [
   script('piece-batch-filming', 1, []),
   script('piece-three-tab', 1, [
@@ -17,8 +28,8 @@ export const scripts: Script[] = [
     b({ id: 'sb-tt-02', audio: 'One for what I am doing, one for what I need for it, one for anything else.' }),
     b({ id: 'sb-tt-03', audio: 'A fourth tab means one of the three is done. Close it first.', visual: 'Screen recording, closing a tab' }),
   ]),
-  // Timed, v3: the agent rewrote 4 lines and cut 2, waiting for review. One comment.
-  script('piece-note-takers', 3, [
+  // Timed, v3: the agent rewrote 4 lines and cut 2, waiting for review. One comment. v1 and v2 are kept.
+  withVersions(script('piece-note-takers', 3, [
     heading('sb-nt-h1', 'Hook'),
     b({ id: 'sb-nt-01', audio: 'I paid for four AI note-takers and used them in every meeting for a month.', time: { value: '00:00', pinned: true } }),
     del({ id: 'sb-nt-02', audio: 'Here is what I found out about each one of them.' }),
@@ -41,16 +52,13 @@ export const scripts: Script[] = [
     ins({ id: 'sb-nt-11', audio: 'The second caught names but wrote summaries nobody needed.' }),
     b({ id: 'sb-nt-14', audio: 'The winner is the one that asks before it records.', visual: 'Screen recording, consent prompt', time: { value: '01:10', pinned: true } }),
     del({ id: 'sb-nt-12', audio: 'Let me know in the comments which one you use.' }),
-  ]),
-  // Article: the full 1,240-word draft is written in M5, when the Draft tab can show it.
-  script('piece-year-daily', 1, [
-    heading('sb-yd-h1', 'What a year of posting daily taught me'),
-    b({ id: 'sb-yd-01', audio: 'On 1 January I decided to post something every day for a year. I missed four days. Here is what the other 361 taught me.' }),
-    heading('sb-yd-h2', 'Most posts are practice'),
-    b({ id: 'sb-yd-02', audio: 'Nine out of ten posts did about the same. The tenth did ten times better, and I could never tell in advance which one it would be.' }),
-    heading('sb-yd-h3', 'A system beats motivation'),
-    b({ id: 'sb-yd-03', audio: 'I stopped waiting for ideas. I kept a list, and every Sunday I picked seven.' }),
-  ]),
+  ])),
+  // Article: the full 1,240-word draft, all typed by the user.
+  script(
+    'piece-year-daily',
+    1,
+    YEAR_DAILY.flatMap(([section, paras], i) => [heading(`sb-yd-h${i + 1}`, section), ...paras.map((audio, j) => b({ id: `sb-yd-${i + 1}-${j + 1}`, audio }))]),
+  ),
   script('piece-notion-obsidian', 1, [
     heading('sb-no-h1', 'Why I switched'),
     heading('sb-no-h2', 'What I miss about Notion'),

@@ -30,6 +30,8 @@ interface Piece {
   createdBy: Author;
   topicId?: ID;              // the research topic it belongs to; insights group by it
   footageFolder?: string;
+  ideaId?: ID;               // the idea it grew from
+  shootKit?: string;         // shot list: what to bring on the shoot day
 }
 
 interface Output {           // one post on one platform
@@ -67,6 +69,7 @@ interface Script {
   version: number;
   blocks: ScriptBlock[];
   hookOptions?: { id: ID; text: string; selected: boolean }[];
+  versions?: { version: number; at: ISODateTime; blocks: ScriptBlock[] }[];  // earlier versions, kept each time the agent saves a draft
 }
 
 interface ScriptBlock {
@@ -235,6 +238,7 @@ Brief fields by format: long video = hook, main content, thumbnail, B-roll ideas
 - `reworkSlot(slot, weekStart, db, today)`: after a hand edit to a slot's date or format, its work goes on the open days before the publish date.
 - `linkOrderProblems(outputs, tasks)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time. A problem with that task already open counts as handled.
 - `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
+- Scripts (`src/domain/script.ts`): `hookBlock` (the first line under a "Hook" heading, else the first line), `tighten` (the scripted agent's rewrite: cuts filler words and soft openers; null when there's nothing to cut), `promiseTask` (a line promising something after posting, like "in the pinned comment", names its task), `shotsFromNotes` (one shot per filming note without a shot, with a framing and group read from the note), `reviewSummary` ("rewrote 4 and cut 2 in v3"), `beforeChanges` and `afterChanges` (the script without the pending rewrite, and with it accepted). Switching style never changes blocks; each style only shows them differently.
 - `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
 - `insights(db, today)` (last 30 days): needs at least 5 outputs with results, otherwise returns an empty state. Each insight carries its basis.
 - `boardColumns(pieces, outputs, today)` (Published shows the last 7 days; older pieces stay in Results), `pieceTabs(piece)` (which tabs to show), `defaultTab(piece)` (the tab a card opens on), `outputsLabel(outputs)` ("YouTube, plus a vertical cut and a LinkedIn teaser").
@@ -261,8 +265,15 @@ interface CdeApi {
   setScriptStyle(pieceId: ID, style: Piece['scriptStyle']): Promise<void>;
   resolveSuggestion(kind: 'script' | 'shot', id: ID, accept: boolean): Promise<void>;
   reviewChanges(pieceId: ID, accept: boolean): Promise<void>;
+  reorderScriptBlocks(pieceId: ID, ids: ID[]): Promise<void>;
+  addComment(pieceId: ID, blockId: ID, text: string): Promise<ID>;
+  removeComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;
+  pickScriptHook(pieceId: ID, optionId: ID): Promise<void>;       // writes the option into the hook line, as the user's text
+  sendComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;  // the agent replies with suggest_edit on that line
+  makeShotList(pieceId: ID): Promise<AgentChange>;                // runs set_shot_list on filming notes
   upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
   reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
+  deleteShot(id: ID): Promise<void>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
   updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;  // a new date or format redoes its work days
   addPlanSlot(planId: ID, slot?: Partial<PlanSlot>): Promise<ID>;
@@ -317,8 +328,12 @@ Scripted and deterministic. It replies after 600 to 1200 ms and streams text in 
 - Ideas, "Tell me about \"<find>\"" (Talk about this): says only what CDE has (source, topic, public count) and offers research.
 - Ideas, contains "plan": `proposePlan` from top finds, then `propose_plan`, with a reply that explains each move (days off, long video pushed, hours).
 - Ideas, a request to add to the plan ("Add a desk tour video too"): `checkOverload`. If it fits, add it (`propose_plan`, new version). If over, reply with a `ChatChoice` and change nothing; the user's pick is applied with `propose_plan` and its own receipt.
-- Piece, "tighten" / "rewrite" / "hook": `save_draft` on non-user-edited blocks, `suggest_edit` on user-edited ones, plus `propose_variations` for hooks.
+- Piece, "tighten" / "rewrite": `save_draft` on non-user-edited blocks (old line struck, new line added, in a new version; the previous version is kept), `suggest_edit` on user-edited ones. Shots covering a rewritten line get a suggestion. While a rewrite waits for review it doesn't start another.
+- Piece, "hook": `propose_variations`, options under the hook line with the current one first and picked.
 - Piece, "don't rewrite" / "just read": `suggest_edit` only, at most one suggestion, with a reply saying nothing else changed.
+- Piece, "shot list": `set_shot_list` from filming notes.
+- A comment sent from a line: `suggest_edit` on that line (scripted for the seed comment, using the 62 meetings the script already states), or an honest reply that it can't tell what to change.
+- After the user saves a line that promises something after posting: `add_task` at the main post's time, with a receipt in the piece thread.
 - Piece, "thumbnail" / "caption": `propose_variations` / `save_draft` on outputs.
 - Board or Calendar, "move … to …": `reschedule`. If the target day is off, ask first.
 - Anything else: a short honest reply: "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Plan next week'."
@@ -363,9 +378,10 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 - A failed write rolls back every row it touched.
 - Long video `spreadDays` is 5 (the "5 to 7 days" in the seed is a range; the planner needs one number).
 - The seed's history (12 pieces from 13 Nov to 4 Dec, plus this week's two) is what backs the three insights.
-- The 1,240-word draft of "What a year of posting daily taught me" is written in M5, with the Draft tab. M2 seeds its first sections.
+- The 1,240-word draft of "What a year of posting daily taught me" is in `seed/articleDraft.ts`. The note-takers script keeps v1 and v2 as earlier versions.
 - User moves (calendar, board strip, board columns) are user writes: no receipt, but a toast with Undo that writes the old value back. `outputMoveEffects` in `src/domain/moves.ts` decides what else moves with an output (its piece's target date when it's the main post), for both the user and the agent's `reschedule`.
 - The mock agent understands "move <piece or post> to <day> [at <time>]" on the board and calendar thread. It asks before using a day off, and after a move it points out any teaser that now goes out first, offering to reword or move it without changing anything.
 - Ideas, thread `idea:<id>`: "research" runs research and adds its sources and a reading list of three to the brief; "hook" proposes three hooks (one per pattern, the idea's own first); "main content" fills the format's fields; "caption" drafts one from the hook and close, flagging the free-product guardrail. Scripted text leaves [brackets] where only the creator knows the answer.
 - Ideas bank thread: "Give me ideas" runs `suggest_ideas`; "Plan next week" plans from the bank (not already queued), newest reason first.
-- The db's stored shape is version 2 (`cde.db.v2`); older saved data is replaced by the seed.
+- The db's stored shape is version 3 (`cde.db.v3`, M5: script versions, the article draft, the shot list's kit); older saved data is replaced by the seed.
+- `Piece.shootKit` is the shot list's "Kit" field. Its day is the shoot work block; its location and order are derived from the shots.

@@ -131,7 +131,7 @@ test('card meta lines', async () => {
   };
   expect(m('piece-morning-routine')).toBe('2 shots missing · export Thu 17');
   expect(m('piece-note-takers')).toBe('Scripting · v3 · 6 edits to review');
-  expect(m('piece-year-daily')).toMatch(/^Drafting · \d+ words$/);
+  expect(m('piece-year-daily')).toBe('Drafting · 1,240 words');
   expect(m('piece-notion-obsidian')).toBe('Outline · 4 sections');
   expect(m('piece-shortcut')).toBe('Shoot Mon 14 · 2 of 9 shot');
   expect(m('piece-desk-setup')).toBe('Shot list · 12 frames');

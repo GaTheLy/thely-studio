@@ -20,7 +20,13 @@ export function useThreadContext(db: Db | undefined) {
   const planId = leaf?.params.planId;
   const pieceId = path.startsWith('/pieces/') ? leaf?.params.id : undefined;
 
-  if (pieceId) return { thread: `piece:${pieceId}`, context: db?.pieces[pieceId]?.title ?? 'this piece' };
+  if (pieceId) {
+    // "script v3, 1 comment": what the agent reads when you ask it something here.
+    const script = db?.scripts[pieceId];
+    const comments = script?.blocks.reduce((n, b) => n + (b.comments?.length ?? 0), 0) ?? 0;
+    const what = db?.pieces[pieceId]?.format === 'article' ? 'draft' : 'script';
+    return { thread: `piece:${pieceId}`, context: script ? `${what} v${script.version}${comments ? `, ${comments} ${comments === 1 ? 'comment' : 'comments'}` : ''}` : (db?.pieces[pieceId]?.title ?? 'this piece') };
+  }
   if (ideaId) return { thread: `idea:${ideaId}`, context: db?.ideas[ideaId]?.title ?? 'this idea' };
   if (path.startsWith('/ideas')) {
     const plan = planId ? db?.plans[planId] : undefined;

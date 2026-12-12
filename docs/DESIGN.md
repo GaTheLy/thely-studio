@@ -74,12 +74,17 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines). `Card compact` (12 px padding) is the board card.
 - `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Toggle` (all labelled).
 - `Table` (hairline rows, 12 px `ink-3` headers, editable cells via `EditableText`).
-- `EditableText` (contentEditable, plain text only; sizes from body up to `page` for editable titles; hover shows a `bg` fill; focus shows a 2 px `rgba(23,23,23,.14)` ring; calls `onCommit` on blur or Enter).
+- `EditableText` (contentEditable, plain text only; sizes from caption up to `page` for editable titles; `tone` muted for secondary text; hover shows a `bg` fill; focus shows a 2 px `rgba(23,23,23,.14)` ring; calls `onCommit` on blur or Enter). `onEnterAtEnd` makes Enter at the end of the text start the next line (scripts). `change="insert"` underlines it in accent (a line the agent added, still editable); `change="delete"` strikes it in accent and makes it read-only until reviewed.
 - `TimeField` (mono, 52 px; estimated values in `ink-4`, pinned values in `ink`, weight 500).
 - `AgentCaret` (the 12 px accent up chevron, with `aria-label` "Changed by the agent" or "Suggested by the agent"). It also sits before "N agent changes today" in the status bar.
 - `Receipt` and `ReceiptList` (the caret, a 14 px medium title, mono tool + detail, Open and Undo on the right; receipts sit together in one white card divided by hairlines).
 - `Suggestion` (accent-underlined proposed text with Accept and Dismiss).
 - `TrackedChange` (deleted text struck in accent; inserted text underlined in accent, offset 4–5 px).
+- `ReviewBar` (a `raised` bar with the caret: what the agent's pending rewrite did, then Compare, Reject and Accept all).
+- `FilmingNote` (a grey inline tag under a Doc-style line, "Film" plus the editable note).
+- `ScriptComment` (a comment on a line in a `raised` box: its text, "Send to agent" until sent, then "Sent to the agent", and Resolve).
+- `DragHandle` (a grip button: drag to reorder a row, or focus it and press Alt with up or down) and `RowTools` (row actions that show while the row, marked `group`, is hovered or has focus).
+- `FramingIcon` (a 24 × 16 diagram: how much of a person fills the frame, a hand insert, or a screen) and `FramingSelect` (the framing dropdown with its diagram).
 - `CapacityMeter` (an 80 × 4 px bar plus a mono label "11 h planned · 12 h available", adding "· 2 h over" when over; the bar is `ink`, and `accent` only with `preview`, the agent's overload preview).
 - `Progress` (a 4 px bar).
 - `Banner` (`raised` background, an icon and a sentence; for system notes like "CDE doesn't post for you yet").

@@ -29,6 +29,8 @@ export interface Piece {
   topicId?: ID;
   createdBy: Author;
   footageFolder?: string;
+  /** Shot list: what to bring on the shoot day. */
+  shootKit?: string;
 }
 
 export interface Output {
@@ -81,7 +83,11 @@ export interface Script {
   version: number;
   blocks: ScriptBlock[];
   hookOptions?: { id: ID; text: string; selected: boolean }[];
+  /** Earlier versions, oldest first. A new one is kept each time the agent saves a draft. */
+  versions?: ScriptVersion[];
 }
+
+export interface ScriptVersion { version: number; at: ISODateTime; blocks: ScriptBlock[] }
 
 export interface Take { id: ID; clip: string; durationSec: number; kept: boolean; note?: string }
 
@@ -295,5 +301,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 2; lastMorning?: ISODate };
+  meta: { version: 3; lastMorning?: ISODate };
 };

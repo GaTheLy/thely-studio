@@ -12,6 +12,7 @@ import { InboxScreen } from './screens/ideas/InboxScreen';
 import { PlanScreen } from './screens/ideas/PlanScreen';
 import { PlansScreen } from './screens/ideas/PlansScreen';
 import { WorkspaceScreen } from './screens/workspace/WorkspaceScreen';
+import { PieceScreen } from './screens/piece/PieceScreen';
 
 // ponytail: each screen is an EmptyState until its milestone gives it a folder in src/screens.
 const soon = (text: string) => <EmptyState>{text}</EmptyState>;
@@ -50,7 +51,7 @@ export const router = createBrowserRouter([
       { path: 'ideas/:ideaId', handle: agentPanel, element: <IdeaScreen /> },
       { path: 'board', handle: agentPanel, element: <BoardScreen /> },
       { path: 'calendar', handle: agentPanel, element: <CalendarScreen /> },
-      { path: 'pieces/:id/:tab?', handle: agentPanel, element: soon('Pieces, with script, shot list, edit and publish kit, are coming in M5 and M6.') },
+      { path: 'pieces/:id/:tab?', handle: agentPanel, element: <PieceScreen /> },
       { path: 'workspace', element: <Navigate to="/workspace/agent" replace /> },
       { path: 'workspace/:tab', element: <WorkspaceScreen /> },
       { path: 'kit', element: <KitScreen /> },

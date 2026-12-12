@@ -128,3 +128,74 @@ export const useToggleBriefItem = () =>
   );
 export const useAddIdeaToPlan = () => useMutation({ mutationFn: (ideaId: ID) => api.addIdeaToPlan(ideaId) });
 export const useUpdateSettings = () => useMutation({ mutationFn: (patch: Partial<Settings>) => api.updateSettings(patch) });
+
+// Pieces: script and shot list (M5)
+type Block = Db['scripts'][string]['blocks'][number];
+type ShotRow = Db['shots'][string];
+const patchBlocks = (db: Db, pieceId: ID, fn: (bs: Block[]) => Block[]) => {
+  const s = db.scripts[pieceId];
+  if (s) db.scripts[pieceId] = { ...s, blocks: fn(s.blocks) };
+};
+
+export const useUpdatePiece = () =>
+  useOptimistic(
+    (v: { id: ID; patch: Partial<Db['pieces'][string]> }) => api.updatePiece(v.id, v.patch),
+    (db, v) => {
+      const p = db.pieces[v.id];
+      if (p) db.pieces[v.id] = { ...p, ...v.patch };
+    },
+  );
+export const useSetScriptStyle = () =>
+  useOptimistic(
+    (v: { pieceId: ID; style: Db['pieces'][string]['scriptStyle'] }) => api.setScriptStyle(v.pieceId, v.style),
+    (db, v) => {
+      const p = db.pieces[v.pieceId];
+      if (p) db.pieces[v.pieceId] = { ...p, scriptStyle: v.style };
+    },
+  );
+export const useUpdateScriptBlock = () =>
+  useOptimistic(
+    (v: { pieceId: ID; blockId: ID; patch: Partial<Block> }) => api.updateScriptBlock(v.pieceId, v.blockId, v.patch),
+    (db, v) => patchBlocks(db, v.pieceId, (bs) => bs.map((b) => (b.id === v.blockId ? { ...b, ...v.patch, author: 'user', userEdited: true } : b))),
+  );
+export const useInsertScriptBlock = () => useMutation({ mutationFn: (v: { pieceId: ID; afterId: ID | null; block?: Partial<Block> }) => api.insertScriptBlock(v.pieceId, v.afterId, v.block) });
+export const useDeleteScriptBlock = () =>
+  useOptimistic(
+    (v: { pieceId: ID; blockId: ID }) => api.deleteScriptBlock(v.pieceId, v.blockId),
+    (db, v) => patchBlocks(db, v.pieceId, (bs) => bs.filter((b) => b.id !== v.blockId)),
+  );
+export const useReorderScriptBlocks = () =>
+  useOptimistic(
+    (v: { pieceId: ID; ids: ID[] }) => api.reorderScriptBlocks(v.pieceId, v.ids),
+    (db, v) =>
+      patchBlocks(db, v.pieceId, (bs) => {
+        const byId = new Map(bs.map((b) => [b.id, b]));
+        return v.ids.flatMap((i) => byId.get(i) ?? []);
+      }),
+  );
+export const useResolveSuggestion = () => useMutation({ mutationFn: (v: { kind: 'script' | 'shot'; id: ID; accept: boolean }) => api.resolveSuggestion(v.kind, v.id, v.accept) });
+export const useReviewChanges = () => useMutation({ mutationFn: (v: { pieceId: ID; accept: boolean }) => api.reviewChanges(v.pieceId, v.accept) });
+export const useAddComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; text: string }) => api.addComment(v.pieceId, v.blockId, v.text) });
+export const useRemoveComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; commentId: ID }) => api.removeComment(v.pieceId, v.blockId, v.commentId) });
+export const useSendComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; commentId: ID }) => api.sendComment(v.pieceId, v.blockId, v.commentId) });
+export const usePickScriptHook = () => useMutation({ mutationFn: (v: { pieceId: ID; optionId: ID }) => api.pickScriptHook(v.pieceId, v.optionId) });
+export const useMakeShotList = () => useMutation({ mutationFn: (pieceId: ID) => api.makeShotList(pieceId) });
+export const useUpsertShot = () =>
+  useOptimistic(
+    (v: Partial<ShotRow> & { pieceId: ID }) => api.upsertShot(v),
+    (db, v) => {
+      const s = v.id ? db.shots[v.id] : undefined;
+      if (s) db.shots[s.id] = { ...s, ...v, userEdited: true };
+    },
+  );
+export const useDeleteShot = () => useMutation({ mutationFn: (id: ID) => api.deleteShot(id) });
+export const useReorderShots = () =>
+  useOptimistic(
+    (v: { pieceId: ID; ids: ID[] }) => api.reorderShots(v.pieceId, v.ids),
+    (db, v) =>
+      v.ids.forEach((id, i) => {
+        const s = db.shots[id];
+        if (s) db.shots[id] = { ...s, order: i + 1 };
+      }),
+  );
+export const useKeepTake = () => useMutation({ mutationFn: (v: { shotId: ID; takeId: ID }) => api.keepTake(v.shotId, v.takeId) });

@@ -4,6 +4,7 @@ import type { Format, ID, ISODate, ISODateTime, Output, Piece, Plan, PlanSlot, R
 import { PLATFORM_NAMES } from '../../domain/board';
 import { addDays } from '../../domain/dates';
 import { reworkSlot } from '../../domain/planner';
+import { hookBlock } from '../../domain/script';
 import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
 
@@ -53,7 +54,8 @@ export function userWrites(store: Store) {
 
     /** Typing in a block marks it user-edited for good: from then on the agent can only suggest. */
     updateScriptBlock: (pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>) =>
-      w((tx) => setBlocks(tx, pieceId, (bs) => bs.map((b) => (b.id === blockId ? { ...b, ...patch, author: 'user', userEdited: true } : b)))),
+      // Typing in a line the agent added accepts it: it's the user's now.
+      w((tx) => setBlocks(tx, pieceId, (bs) => bs.map((b) => (b.id === blockId ? { ...b, ...patch, author: 'user', userEdited: true, change: b.change?.kind === 'insert' ? undefined : b.change } : b)))),
 
     insertScriptBlock(pieceId: ID, afterId: ID | null, block: Partial<ScriptBlock> = {}): ID {
       const id = newId('sb');
@@ -66,6 +68,33 @@ export function userWrites(store: Store) {
       return id;
     },
     deleteScriptBlock: (pieceId: ID, blockId: ID) => w((tx) => setBlocks(tx, pieceId, (bs) => bs.filter((b) => b.id !== blockId))),
+    reorderScriptBlocks: (pieceId: ID, ids: ID[]) =>
+      w((tx) =>
+        setBlocks(tx, pieceId, (bs) => {
+          const byId = new Map(bs.map((b) => [b.id, b]));
+          return [...ids.flatMap((i) => byId.get(i) ?? []), ...bs.filter((b) => !ids.includes(b.id))];
+        }),
+      ),
+    addComment(pieceId: ID, blockId: ID, text: string): ID {
+      const id = newId('cm');
+      w((tx) => setBlocks(tx, pieceId, (bs) => bs.map((b) => (b.id === blockId ? { ...b, comments: [...(b.comments ?? []), { id, author: 'user', text, sentToAgent: false }] } : b))));
+      return id;
+    },
+    removeComment: (pieceId: ID, blockId: ID, commentId: ID) =>
+      w((tx) => setBlocks(tx, pieceId, (bs) => bs.map((b) => (b.id === blockId ? { ...b, comments: b.comments?.filter((c) => c.id !== commentId) } : b)))),
+    /** Picking a hook option writes it into the hook line, as the user's own text. */
+    pickScriptHook: (pieceId: ID, optionId: ID) =>
+      w((tx) => {
+        const s = script(tx, pieceId);
+        const option = s.hookOptions?.find((o) => o.id === optionId);
+        const hook = hookBlock(s.blocks);
+        if (!option || !hook) throw new Error('That hook option is gone.');
+        tx.put('scripts', pieceId, {
+          ...s,
+          hookOptions: s.hookOptions?.map((o) => ({ ...o, selected: o.id === optionId })),
+          blocks: s.blocks.map((b) => (b.id === hook.id ? { ...b, audio: option.text, author: 'user', userEdited: true } : b)),
+        });
+      }),
     setScriptStyle: (pieceId: ID, style: Piece['scriptStyle']) => w((tx) => tx.update('pieces', pieceId, { scriptStyle: style })),
 
     resolveSuggestion: (kind: 'script' | 'shot', suggestionId: ID, accept: boolean) =>
@@ -109,6 +138,7 @@ export function userWrites(store: Store) {
     },
     reorderShots: (pieceId: ID, ids: ID[]) =>
       w((tx) => ids.filter((id) => tx.get('shots', id)?.pieceId === pieceId).forEach((id, i) => tx.update('shots', id, { order: i + 1 }))),
+    deleteShot: (id: ID) => w((tx) => tx.remove('shots', id)),
     keepTake: (shotId: ID, takeId: ID) =>
       w((tx) => {
         const shot = tx.must('shots', shotId);

@@ -31,7 +31,16 @@ export interface Piece {
   footageFolder?: string;
   /** Shot list: what to bring on the shoot day. */
   shootKit?: string;
+  /** Edit tab checklist; the default list until the user changes it. */
+  editChecklist?: { id: ID; text: string; done: boolean }[];
+  /** Edit tab export slots: a file dropped or a link typed, by name only. */
+  exports?: Partial<Record<ExportSlot, { name: string; at: ISODateTime }>>;
 }
+
+export type ExportSlot = 'cut' | 'master' | 'vertical';
+
+/** Text fields of a post the agent may draft. Once the user types in one, the agent can only suggest. */
+export type OutputField = 'title' | 'subtitle' | 'caption' | 'description' | 'coverText';
 
 export interface Output {
   id: ID;
@@ -51,6 +60,12 @@ export interface Output {
   hashtags?: string[];
   description?: string;
   tags?: string[];
+  /** Medium: the line under the title. */
+  subtitle?: string;
+  /** YouTube: thumbnail concepts, each with why it might work. */
+  thumbnails?: { id: ID; text: string; why: string }[];
+  userEdited?: OutputField[];
+  suggestion?: { id: ID; field: OutputField; text: string };
 }
 
 export type WorkKind = 'shoot' | 'edit' | 'broll' | 'export-due' | 'target';

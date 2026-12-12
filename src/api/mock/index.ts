@@ -1,10 +1,11 @@
-import type { ISODate } from '../../domain/types';
+import type { AgentChange, ISODate } from '../../domain/types';
 import type { CdeApi } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId } from './store';
 import { queuePlan, resolveSlip } from './tools';
 import { setShotList } from './toolsScript';
+import { fixLinkOrder, readScreenshot } from './toolsPublish';
 import { userWrites } from './writes';
 import { ideaWrites } from './writesIdeas';
 
@@ -36,6 +37,16 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
 
   agent.morning();
 
+  /** Agent changes started from a button still show their receipt in the piece's conversation. */
+  const announce = (pieceId: string | undefined, text: string, change: AgentChange) => {
+    if (!pieceId) return change;
+    store.write((tx) => {
+      const id = newId('msg');
+      tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'agent', text, changeIds: [change.id], at: mockNow() });
+    });
+    return change;
+  };
+
   return {
     today: () => today,
     getSnapshot: delayed(() => store.snapshot()),
@@ -65,10 +76,24 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     makeShotList: delayed((pieceId: string) => {
       const { change } = setShotList(store, pieceId);
       if (!change) throw new Error('There are no filming notes without a shot yet. Add a note to a line first.');
-      return change;
+      return announce(pieceId, `I made shots from your filming notes: ${change.detail}. They're on the Shot list tab.`, change);
+    }),
+    fixLinkOrder: delayed((outputId: string) => {
+      const change = fixLinkOrder(store, outputId);
+      return announce(store.read().outputs[outputId]?.pieceId, `The ${change.summary} now ${change.detail.replace(', link task', ', and there is a task to add the link on')}.`, change);
+    }),
+    readScreenshot: delayed((pieceId: string) => {
+      const { change } = readScreenshot(store, pieceId);
+      if (!change) throw new Error('Every post that has gone out already has its numbers.');
+      return announce(pieceId, 'I read the 48-hour numbers from your screenshot. Check them against it; you can change any number on the Results tab.', change);
     }),
     approvePlan: delayed((planId: string) => queuePlan(store, planId)),
-    resolveSlip: delayed((slipId: string, optionId: string) => resolveSlip(store, slipId, optionId, today)),
+    // The pick is applied by the agent's tool; its receipt goes in the piece's conversation.
+    resolveSlip: delayed((slipId: string, optionId: string) => {
+      const pieceId = store.read().tasks[slipId]?.pieceId;
+      const change = resolveSlip(store, slipId, optionId, today);
+      return announce(pieceId, `Done: ${change.detail.charAt(0).toLowerCase()}${change.detail.slice(1)}. Undo puts it all back.`, change);
+    }),
 
     sendMessage: delayed((thread: string, text: string) => {
       store.write((tx) => {

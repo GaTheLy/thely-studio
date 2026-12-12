@@ -50,7 +50,21 @@ export const teaser = out('out-mr-teaser', 'piece-morning-routine', 'linkedin', 
 export const morningYoutube = out('out-mr-youtube', 'piece-morning-routine', 'youtube', 'YouTube', '2026-12-18T19:00', 'ready', {
   title: 'The morning routine that finally stuck',
   titleOptions: ['The morning routine that finally stuck', 'I tried every morning routine. This one stuck', 'One year, one morning routine'],
+  description: 'I tried every morning routine on the internet for a year. This is the twelve-minute one that stuck, and why the others did not.',
+  tags: ['morning routine', 'habits', 'productivity', 'focus'],
+  thumbnails: [
+    { id: 'th-mr-1', text: '12 MINUTES', why: 'General advice: your face plus a number reads at phone size.' },
+    { id: 'th-mr-2', text: '1 YEAR / 1 ROUTINE', why: 'General advice: a time span promises a result.' },
+    { id: 'th-mr-3', text: 'BEFORE / AFTER', why: 'General advice: a split shows the change before anyone reads a word.' },
+  ],
 });
+
+/** The vertical cut's captions differ by platform: TikTok asks, Reels asks for a save, Shorts needs a title. */
+const MR_VERTICAL: Record<string, Partial<Output>> = {
+  tiktok: { caption: 'Twelve minutes, every morning, even on bad days. Would you try it?', coverText: '12 minutes', hashtags: ['#morningroutine', '#habits', '#productivity'] },
+  reels: { caption: 'The only morning routine that survived a whole year.\n\nSave this for tomorrow morning.', coverText: 'The one that stuck', hashtags: ['#morningroutine', '#habits', '#wfh'] },
+  shorts: { title: 'The 12-minute morning routine that stuck', caption: 'Water, light, one page. That is the whole thing.', hashtags: ['#morningroutine', '#habits'] },
+};
 
 export const outputs: Output[] = [
   out('out-bf-linkedin', 'piece-batch-filming', 'linkedin', 'LinkedIn', '2026-12-16T08:30', 'draft'),
@@ -63,7 +77,7 @@ export const outputs: Output[] = [
   ...vertical('piece-shortcut', 'sc', '2026-12-20', 'draft'),
   out('out-ds-instagram', 'piece-desk-setup', 'instagram', 'Instagram', '2026-12-28T12:00', 'draft'),
   morningYoutube,
-  ...vertical('piece-morning-routine', 'mr', '2026-12-19', 'ready', 'vertical-cut').map((o) => ({ ...o, cut: { from: '03:02', to: '03:47' } })),
+  ...vertical('piece-morning-routine', 'mr', '2026-12-19', 'ready', 'vertical-cut').map((o) => ({ ...o, cut: { from: '03:02', to: '03:47' }, ...MR_VERTICAL[o.platform] })),
   teaser,
   out('out-sub-linkedin', 'piece-subscriptions', 'linkedin', 'LinkedIn', '2026-12-15T08:30', 'reminder-set'),
   out('out-dt-instagram', 'piece-desk-tour', 'instagram', 'Instagram', '2026-12-09T12:00', 'posted', { postedAt: '2026-12-09T12:04' }),

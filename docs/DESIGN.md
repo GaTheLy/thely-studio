@@ -85,6 +85,10 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `ScriptComment` (a comment on a line in a `raised` box: its text, "Send to agent" until sent, then "Sent to the agent", and Resolve).
 - `DragHandle` (a grip button: drag to reorder a row, or focus it and press Alt with up or down) and `RowTools` (row actions that show while the row, marked `group`, is hovered or has focus).
 - `FramingIcon` (a 24 × 16 diagram: how much of a person fills the frame, a hand insert, or a screen) and `FramingSelect` (the framing dropdown with its diagram).
+- `CopyButton` (copies text; reads "Copied" for a moment; disabled when there's nothing to copy).
+- `ThumbnailSketch` (a thumbnail concept: a 16:9 `raised` frame, a face placeholder and the cover words).
+- `FeedPreview` ("What people see in the feed": name, the text up to the cut, "…see more" in `ink-3`, an optional cover).
+- `FileDrop` (a dashed slot for an export: drop a file, only its name is kept in phase 1, or type a link in the field it holds).
 - `CapacityMeter` (an 80 × 4 px bar plus a mono label "11 h planned · 12 h available", adding "· 2 h over" when over; the bar is `ink`, and `accent` only with `preview`, the agent's overload preview).
 - `Progress` (a 4 px bar).
 - `Banner` (`raised` background, an icon and a sentence; for system notes like "CDE doesn't post for you yet").

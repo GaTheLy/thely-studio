@@ -199,3 +199,29 @@ export const useReorderShots = () =>
       }),
   );
 export const useKeepTake = () => useMutation({ mutationFn: (v: { shotId: ID; takeId: ID }) => api.keepTake(v.shotId, v.takeId) });
+
+// Edit, publish kit, results (M6)
+type OutputRow = Db['outputs'][string];
+export const useUpdateOutput = () =>
+  useOptimistic(
+    (v: { id: ID; patch: Partial<OutputRow> }) => api.updateOutput(v.id, v.patch),
+    (db, v) => {
+      const o = db.outputs[v.id];
+      if (o) db.outputs[v.id] = { ...o, ...v.patch };
+    },
+  );
+export const useResolveOutputSuggestion = () => useMutation({ mutationFn: (v: { outputId: ID; accept: boolean }) => api.resolveOutputSuggestion(v.outputId, v.accept) });
+export const useAddTask = () => useMutation({ mutationFn: (v: { pieceId: ID; title: string; due?: ISODateTime }) => api.addTask(v.pieceId, v.title, v.due) });
+export const useResolveSlip = () => useMutation({ mutationFn: (v: { slipId: string; optionId: string }) => api.resolveSlip(v.slipId, v.optionId) });
+export const useSetReminders = () => useMutation({ mutationFn: (pieceId: ID) => api.setReminders(pieceId) });
+export const useMarkPosted = () =>
+  useOptimistic(
+    (id: ID) => api.markPosted(id),
+    (db, id) => {
+      const o = db.outputs[id];
+      if (o) db.outputs[id] = { ...o, status: 'posted' };
+    },
+  );
+export const useEnterResult = () => useMutation({ mutationFn: (r: Db['results'][string]) => api.enterResult(r) });
+export const useFixLinkOrder = () => useMutation({ mutationFn: (outputId: ID) => api.fixLinkOrder(outputId) });
+export const useReadScreenshot = () => useMutation({ mutationFn: (pieceId: ID) => api.readScreenshot(pieceId) });

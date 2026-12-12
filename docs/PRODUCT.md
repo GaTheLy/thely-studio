@@ -95,7 +95,7 @@ Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs
 Tabs depend on the piece: Script, Shot list (only if on), Edit (video only), Publish kit, Research, Results (after publishing). Articles get Draft, Publish kit, Research, Results.
 
 **Script tab**
-- [ ] Style switcher (Doc / Two columns / Timed), formatting buttons (bold, italic, heading, list, comment), word count and read-aloud estimate.
+- [ ] Style switcher (Doc / Two columns / Timed), formatting buttons (heading, list, comment; bold and italic wait for a rich-text editor after phase 1), word count and read-aloud estimate.
 - [ ] **Doc:** a page. Headings and paragraphs, freely typed. Optional grey filming notes (inline tags). "Make a shot list" turns the notes into shots.
 - [ ] **Two columns:** Audio and Visual per row, both editable.
 - [ ] **Timed:** adds a time per row. Grey times are estimated from reading speed (words per second, set in Planning). Typing a time pins it (shown dark). Toggle: Estimated / Set by hand.
@@ -108,7 +108,7 @@ Tabs depend on the piece: Script, Shot list (only if on), Edit (video only), Pub
 - [ ] Versions: v1, v2, v3… with Compare.
 
 **Shot list tab** (optional; "Delete shot list" is in a menu)
-- [ ] Table: #, framing (a dropdown drawn as a small diagram), line, shot description, where, clip, done. Every text cell is editable.
+- [ ] Table: #, framing (a dropdown drawn as a small diagram), the line with the shot description and where stacked in one cell (so it fits beside the agent panel), clip, done. Every text cell is editable.
 - [ ] Add shot, add group, drag to reorder.
 - [ ] Shoot details row: day, location, kit, order.
 - [ ] When the script changes, affected shots get suggestions ("The script rewrite touches shots 3 and 7. Review 2"). Shots the user edited are never changed.
@@ -131,7 +131,8 @@ Tabs depend on the piece: Script, Shot list (only if on), Edit (video only), Pub
 - [ ] LinkedIn: headline options and a "What people see in the feed" preview with the cut line, cover and paste format. Medium: title, subtitle, up to 5 tags, copy as HTML, link back to the original.
 - [ ] Teaser rule: if an output links to one that isn't live yet, show the problem and the fix (reword as "out Friday at 7pm", plus a task to add the link later).
 - [ ] After posting: tasks with due times (pin comment, reply to comments for the first hour, add a link, add 48-hour numbers).
-- [ ] "Set N reminders" (primary). This sets each output's status to reminder-set and puts it on the phone's Today list.
+- [ ] "Set N reminders" (primary). This sets each output's status to reminder-set, puts it on the phone's Today list, moves the piece to Scheduled, and adds the usual after-posting tasks.
+- [ ] Each post has "I posted it" on desktop too. The piece counts as published once its main post is out.
 
 **Results tab**
 - [ ] 48-hour numbers per output: views, likes, saves, comments, follows. Typed in, or pasted as a screenshot (in phase 1 the screenshot is simulated: show an "agent read these numbers" receipt).

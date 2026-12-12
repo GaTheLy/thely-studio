@@ -32,6 +32,8 @@ interface Piece {
   footageFolder?: string;
   ideaId?: ID;               // the idea it grew from
   shootKit?: string;         // shot list: what to bring on the shoot day
+  editChecklist?: { id; text; done }[];                            // Edit tab; defaultChecklist until changed
+  exports?: Partial<Record<'cut' | 'master' | 'vertical', { name; at }>>;  // a dropped file's name or a typed link
 }
 
 interface Output {           // one post on one platform
@@ -52,6 +54,10 @@ interface Output {           // one post on one platform
   tags?: string[];
   postedAt?: ISODateTime;    // set by "I posted it"
   cut?: { from: string; to: string };  // vertical cut range, e.g. 03:02 to 03:47
+  subtitle?: string;                   // Medium
+  thumbnails?: { id; text; why }[];    // YouTube thumbnail concepts; reasons are general advice
+  userEdited?: ('title' | 'subtitle' | 'caption' | 'description' | 'coverText')[];  // typed by the user: the agent only suggests
+  suggestion?: { id; field; text };
 }
 
 interface WorkBlock {        // shown outlined on the calendar
@@ -239,6 +245,8 @@ Brief fields by format: long video = hook, main content, thumbnail, B-roll ideas
 - `linkOrderProblems(outputs, tasks)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time. A problem with that task already open counts as handled.
 - `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
 - Scripts (`src/domain/script.ts`): `hookBlock` (the first line under a "Hook" heading, else the first line), `tighten` (the scripted agent's rewrite: cuts filler words and soft openers; null when there's nothing to cut), `promiseTask` (a line promising something after posting, like "in the pinned comment", names its task), `shotsFromNotes` (one shot per filming note without a shot, with a framing and group read from the note), `reviewSummary` ("rewrote 4 and cut 2 in v3"), `beforeChanges` and `afterChanges` (the script without the pending rewrite, and with it accepted). Switching style never changes blocks; each style only shows them differently.
+- Edit (`src/domain/edit.ts`): `brollRows` (the B-roll group's shots, else all, with where each goes from its line's time and the kept take), `exportSlots` (latest cut, 16:9 master for YouTube, 9:16 cut for vertical posts), `defaultChecklist` (rough cut, B-roll, missing shots, captions, sound, colour, an export per slot) and `editorFile` (CSV, a CapCut rename list, and placeholder XML, FCPXML and EDL listing the clips in script order).
+- Publish (`src/domain/publish.ts`): `chapters` (YouTube chapters from script headings and times, the first at 00:00), `feedPreview` (LinkedIn's cut at about 210 characters, on a word), `mediumHtml`, `afterPostingTasks` (reply for the first hour at the main post's time, 48-hour numbers two days later; not added twice), `draftCaption` (the scripted agent's caption per platform), `thumbnailIdeas` and `simulatedResult` (deterministic numbers for the simulated screenshot).
 - `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
 - `insights(db, today)` (last 30 days): needs at least 5 outputs with results, otherwise returns an empty state. Each insight carries its basis.
 - `boardColumns(pieces, outputs, today)` (Published shows the last 7 days; older pieces stay in Results), `pieceTabs(piece)` (which tabs to show), `defaultTab(piece)` (the tab a card opens on), `outputsLabel(outputs)` ("YouTube, plus a vertical cut and a LinkedIn teaser").
@@ -255,7 +263,9 @@ interface CdeApi {
   // user writes (no receipts)
   updatePiece(id: ID, patch: Partial<Piece>): Promise<void>;
   moveStage(id: ID, stage: Stage): Promise<void>;
-  updateOutput(id: ID, patch: Partial<Output>): Promise<void>;
+  updateOutput(id: ID, patch: Partial<Output>): Promise<void>;     // text fields typed in become userEdited
+  resolveOutputSuggestion(outputId: ID, accept: boolean): Promise<void>;
+  addTask(pieceId: ID, title: string, due?: ISODateTime): Promise<ID>;
   createPiece(input: { title: string; format: Format }): Promise<ID>;  // the user's own "New piece", in Queued
   moveOutput(id: ID, to: ISODateTime | null): Promise<void>;           // calendar drag; null = back to the tray
   moveBlock(id: ID, date: ISODate, time?: string | null): Promise<void>;  // time: dropped at an hour; null: untimed again
@@ -271,6 +281,8 @@ interface CdeApi {
   pickScriptHook(pieceId: ID, optionId: ID): Promise<void>;       // writes the option into the hook line, as the user's text
   sendComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;  // the agent replies with suggest_edit on that line
   makeShotList(pieceId: ID): Promise<AgentChange>;                // runs set_shot_list on filming notes
+  fixLinkOrder(outputId: ID): Promise<AgentChange>;               // the teaser fix: reword plus a link task (save_draft)
+  readScreenshot(pieceId: ID): Promise<AgentChange>;              // simulated: the agent reads 48-hour numbers (enter_results)
   upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
   reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
   deleteShot(id: ID): Promise<void>;
@@ -318,6 +330,7 @@ Each one mutates the db, records an `AgentChange` with undo patches, and returns
 | `set_shot_list` | Creates shots from a script or from doc filming notes |
 | `set_cut_list` | Marks a vertical cut range |
 | `add_task` | After-posting and production tasks |
+| `enter_results` | Types in 48-hour numbers read from a screenshot the user pasted (simulated in phase 1) |
 | `get_analytics` | Read-only; produces insights from entered results (no undo) |
 
 ## Mock agent behaviour (`src/api/mock/agent.ts`)
@@ -334,7 +347,8 @@ Scripted and deterministic. It replies after 600 to 1200 ms and streams text in 
 - Piece, "shot list": `set_shot_list` from filming notes.
 - A comment sent from a line: `suggest_edit` on that line (scripted for the seed comment, using the 62 meetings the script already states), or an honest reply that it can't tell what to change.
 - After the user saves a line that promises something after posting: `add_task` at the main post's time, with a receipt in the piece thread.
-- Piece, "thumbnail" / "caption": `propose_variations` / `save_draft` on outputs.
+- Piece, "thumbnail" / "caption": `propose_variations` (three concepts on the YouTube post) / `save_draft` on outputs (captions that differ by platform; a field the user typed in gets a suggestion instead).
+- Agent changes started from a button (resolving a slip, Make a shot list, the teaser fix, reading a screenshot) post a short message with the receipt in the piece's conversation.
 - Board or Calendar, "move … to …": `reschedule`. If the target day is off, ask first.
 - Anything else: a short honest reply: "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Plan next week'."
 

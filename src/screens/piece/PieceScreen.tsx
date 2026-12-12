@@ -8,6 +8,9 @@ import { EditableText, EmptyState, Select, Skeleton, Tabs, Text } from '../../ui
 import { ResearchTab } from './ResearchTab';
 import { ScriptTab } from './ScriptTab';
 import { ShotListTab } from './ShotListTab';
+import { EditTab } from './edit/EditTab';
+import { PublishTab } from './publish/PublishTab';
+import { ResultsTab } from './results/ResultsTab';
 
 const TAB_LABELS: Record<PieceTab, string> = { script: 'Script', draft: 'Draft', shots: 'Shot list', edit: 'Edit', publish: 'Publish kit', research: 'Research', results: 'Results' };
 
@@ -54,7 +57,9 @@ export function PieceScreen() {
       {(current === 'script' || current === 'draft') && <ScriptTab db={data} piece={piece} />}
       {current === 'shots' && <ShotListTab db={data} piece={piece} />}
       {current === 'research' && <ResearchTab db={data} piece={piece} />}
-      {(current === 'edit' || current === 'publish' || current === 'results') && <EmptyState>{TAB_LABELS[current]} is coming in M6.</EmptyState>}
+      {current === 'edit' && <EditTab db={data} piece={piece} />}
+      {current === 'publish' && <PublishTab db={data} piece={piece} />}
+      {current === 'results' && <ResultsTab db={data} piece={piece} />}
     </div>
   );
 }

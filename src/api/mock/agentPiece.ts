@@ -4,8 +4,9 @@ import { hookBlock, isHeading, tighten } from '../../domain/script';
 import type { ID } from '../../domain/types';
 import type { IdeasCtx } from './agentIdeas';
 import { addPromiseTask, proposeHooks, rewriteScript, setShotList, suggestEdits } from './toolsScript';
+import { draftCaptions, proposeThumbnails } from './toolsPublish';
 
-export const PIECE_HELP = 'In the demo I can tighten the script, give you three hooks, read it without changing anything, or make a shot list from your filming notes.';
+export const PIECE_HELP = 'In the demo I can tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions, or suggest thumbnails.';
 
 /** Scripted hook options for the seed pieces; anything else gets two plain variations of its title. */
 const HOOKS: Record<string, string[]> = {
@@ -35,6 +36,17 @@ export async function replyPiece(ctx: IdeasCtx, thread: string, text: string) {
     const { change, count } = setShotList(ctx.store, pieceId);
     if (!change) return ctx.say(thread, 'There are no filming notes without a shot yet, so I made no shots. Add notes to lines in Doc, or a Visual in Two columns.');
     return ctx.say(thread, `I made ${count} shots from your filming notes. They're on the Shot list tab.`, [change.id]);
+  }
+  if (/thumbnail/i.test(text)) {
+    const change = proposeThumbnails(ctx.store, pieceId);
+    return ctx.say(thread, "Three thumbnail concepts are on the Publish kit tab, with why each might work. That's general advice; I have no numbers on your thumbnails.", [change.id]);
+  }
+  if (/caption/i.test(text)) {
+    const r = draftCaptions(ctx.store, pieceId);
+    if (!r.change) return ctx.say(thread, 'Every post already has its caption, so nothing changed.');
+    const parts = [`I drafted captions for ${r.written} ${r.written === 1 ? 'post' : 'posts'}, different for each platform. They're on the Publish kit tab; [brackets] are yours to fill.`];
+    if (r.suggested) parts.push(`You'd written ${r.suggested === 1 ? 'one' : r.suggested} yourself, so those get a suggestion instead.`);
+    return ctx.say(thread, parts.join(' '), [r.change.id]);
   }
   if (!hasLines) return ctx.say(thread, 'The script is empty, so there is nothing to work on yet. Write a few lines, or ask me again once the plan has started it.');
 

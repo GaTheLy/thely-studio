@@ -16,3 +16,4 @@ export * from './Table';
 export * from './Tabs';
 export * from './Text';
 export * from './TimeField';
+export * from './Skeleton';

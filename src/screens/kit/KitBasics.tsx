@@ -4,7 +4,7 @@ import type { Format } from '../../domain/format';
 import { familyOf, FORMAT_NAMES } from '../../domain/format';
 import {
   Banner, Button, Card, Chip, EmptyState, FormatDot, FormatIcon, FormatTint, Kbd, LinkButton,
-  ListGroup, Panel, Section, Segmented, Tabs, Text,
+  ListGroup, Panel, Section, Segmented, Skeleton, Tabs, Text,
 } from '../../ui';
 import { Demo } from './Demo';
 
@@ -75,6 +75,9 @@ export function KitBasics() {
         <Demo label="EmptyState">
           <EmptyState>Your first finds appear here tomorrow morning.</EmptyState>
           <EmptyState action={<Button size="sm">Add a topic</Button>}>Add a research topic and CDE checks it each morning.</EmptyState>
+        </Demo>
+        <Demo label="Skeleton">
+          <div className="w-100"><Skeleton rows={3} /></div>
         </Demo>
         <Demo label="Banner">
           <div className="w-full"><Banner>CDE doesn't post for you yet. At each time your phone gets a reminder with the caption ready to copy.</Banner></div>

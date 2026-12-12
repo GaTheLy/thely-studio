@@ -1,0 +1,33 @@
+// Pure date helpers on ISO strings. UTC under the hood so there are no time zone shifts.
+import type { ISODate, ISODateTime } from './types';
+
+const toDate = (d: ISODate) => new Date(`${d}T00:00:00Z`);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export const addDays = (d: ISODate, n: number): ISODate => {
+  const x = toDate(d);
+  x.setUTCDate(x.getUTCDate() + n);
+  return iso(x);
+};
+export const daysBetween = (from: ISODate, to: ISODate) => Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000);
+/** 0 = Sunday */
+export const weekday = (d: ISODate) => toDate(d).getUTCDay();
+/** The Monday on or before `d`. */
+export const weekStartOf = (d: ISODate) => addDays(d, -((weekday(d) + 6) % 7));
+export const inRange = (d: ISODate, from: ISODate, to: ISODate) => d >= from && d <= to;
+
+export const datePart = (dt: ISODateTime): ISODate => dt.slice(0, 10);
+export const timePart = (dt: ISODateTime) => dt.slice(11, 16);
+
+/** "Fri 25", or "Sun 3 Jan" with the month. */
+export const fmtDay = (d: ISODate, withMonth = false) => {
+  const x = toDate(d);
+  const day = `${WEEKDAYS[x.getUTCDay()]} ${x.getUTCDate()}`;
+  return withMonth ? `${day} ${MONTHS[x.getUTCMonth()]}` : day;
+};
+
+/** Mon 21 → Wed 23 as "Mon 21 to Wed 23"; a single day as "Mon 21". */
+export const fmtRange = (from: ISODate, to: ISODate) => (from === to ? fmtDay(from) : `${fmtDay(from)} to ${fmtDay(to)}`);

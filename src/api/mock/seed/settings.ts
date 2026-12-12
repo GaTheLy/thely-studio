@@ -1,0 +1,48 @@
+import type { Settings } from '../../../domain/types';
+
+const templates: Settings['templates'] = {
+  'long-video': { scriptStyle: 'timed', shotList: true, times: 'estimated', platforms: ['youtube'] },
+  short: { scriptStyle: 'doc', shotList: true, times: 'estimated', platforms: ['tiktok', 'reels', 'shorts'] },
+  article: { scriptStyle: 'doc', shotList: false, times: 'off', platforms: ['linkedin'] },
+  carousel: { scriptStyle: 'doc', shotList: false, times: 'off', platforms: ['instagram'] },
+  photo: { scriptStyle: 'none', shotList: true, times: 'off', platforms: ['instagram'] },
+};
+
+export const seedSettings: Settings = {
+  studioName: "Mira's studio",
+  weeklyHours: 17,
+  daysOff: ['2026-12-25', '2026-12-31', '2027-01-01'],
+  readingWordsPerSecond: 2.6,
+  durations: {
+    short: { hours: 3, spreadDays: 2, basedOn: 8 },
+    'long-video': { hours: 12, spreadDays: 5, basedOn: 4 },
+    article: { hours: 2, spreadDays: 1, basedOn: 11 },
+    carousel: { hours: 2, spreadDays: 1, basedOn: 3 },
+    photo: { hours: 1, spreadDays: 1, basedOn: 1 },
+  },
+  templates,
+  editorExport: 'capcut',
+  advanced: { showTerminal: false, showToolCount: false },
+  phone: { paired: true, name: "Mira's iPhone", lastSync: '2026-12-12T08:12' },
+  footageFolder: '~/Movies/CDE',
+};
+
+/** "Start empty": no history, so every duration is a starting guess, on the slow side on purpose. */
+export const emptySettings: Settings = {
+  studioName: 'Your studio',
+  weeklyHours: 10,
+  daysOff: [],
+  readingWordsPerSecond: 2.6,
+  durations: {
+    short: { hours: 4, spreadDays: 2, basedOn: null },
+    'long-video': { hours: 15, spreadDays: 6, basedOn: null },
+    article: { hours: 3, spreadDays: 1, basedOn: null },
+    carousel: { hours: 3, spreadDays: 1, basedOn: null },
+    photo: { hours: 2, spreadDays: 1, basedOn: null },
+  },
+  templates,
+  editorExport: 'list',
+  advanced: { showTerminal: false, showToolCount: false },
+  phone: { paired: false },
+  footageFolder: '~/Movies/CDE',
+};

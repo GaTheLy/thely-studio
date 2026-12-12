@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
 import type { ResearchProgress } from '../api/types';
-import type { Db, Format, ID, ISODate, ISODateTime, PlanSlot, Stage } from '../domain/types';
+import type { BriefKey, Db, Format, ID, ISODate, ISODateTime, PlanSlot, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -111,3 +111,20 @@ export const useReorderPlanSlots = () =>
       db.plans[v.planId] = { ...p, slots: v.ids.flatMap((i) => byId.get(i) ?? []) };
     },
   );
+
+// Ideas (M4b)
+export const useCreateIdea = () => useMutation({ mutationFn: (v: Parameters<typeof api.createIdea>[0]) => api.createIdea(v) });
+export const useUpdateIdea = () => useMutation({ mutationFn: (v: { id: ID; patch: Parameters<typeof api.updateIdea>[1] }) => api.updateIdea(v.id, v.patch) });
+export const useUpdateBriefField = () => useMutation({ mutationFn: (v: { ideaId: ID; key: BriefKey; text: string }) => api.updateBriefField(v.ideaId, v.key, v.text) });
+export const useResolveBriefSuggestion = () => useMutation({ mutationFn: (v: { ideaId: ID; key: BriefKey; accept: boolean }) => api.resolveBriefSuggestion(v.ideaId, v.key, v.accept) });
+export const usePickHook = () => useMutation({ mutationFn: (v: { ideaId: ID; optionId: ID }) => api.pickHook(v.ideaId, v.optionId) });
+export const useToggleBriefItem = () =>
+  useOptimistic(
+    (v: { ideaId: ID; list: 'learnFrom' | 'needs'; itemId: ID }) => api.toggleBriefItem(v.ideaId, v.list, v.itemId),
+    (db, v) => {
+      const i = db.ideas[v.ideaId];
+      if (i) db.ideas[v.ideaId] = { ...i, brief: { ...i.brief, [v.list]: i.brief[v.list].map((x) => (x.id === v.itemId ? { ...x, done: !x.done } : x)) } };
+    },
+  );
+export const useAddIdeaToPlan = () => useMutation({ mutationFn: (ideaId: ID) => api.addIdeaToPlan(ideaId) });
+export const useUpdateSettings = () => useMutation({ mutationFn: (patch: Partial<Settings>) => api.updateSettings(patch) });

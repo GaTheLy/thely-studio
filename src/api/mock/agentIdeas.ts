@@ -5,11 +5,11 @@ import { checkOverload, planWeek } from '../../domain/planner';
 import { fmtDay } from '../../domain/dates';
 import type { ChatChoice, ChatMessage, ID, ISODate, PlanIdea } from '../../domain/types';
 import { parseAdd, quotedTitle } from './intents';
-import { WEEK_IDEAS } from './planIdeas';
 import { scriptedResearch } from './research';
 import type { Store } from './store';
 import { proposePlanTool } from './tools';
-import { addToPlan, researchTopic } from './toolsIdeas';
+import { addToPlan, researchTopic, suggestIdeas, writeBrief } from './toolsIdeas';
+import { planOrder, toPlanIdea } from '../../domain/ideas';
 
 export interface IdeasCtx {
   store: Store;
@@ -23,7 +23,8 @@ export interface IdeasCtx {
 const draftPlan = (store: Store) => Object.values(store.read().plans).filter((p) => p.status === 'draft').pop();
 const posts = (slots: { platforms: unknown[]; extraOutputs?: unknown[] }[]) => slots.reduce((n, s) => n + s.platforms.length + (s.extraOutputs?.length ?? 0), 0);
 
-export async function research(ctx: IdeasCtx, thread: string, question: string) {
+/** Research a question. With `ideaId`, the sources and a reading list also go onto that idea's brief. */
+export async function research(ctx: IdeasCtx, thread: string, question: string, ideaId?: ID) {
   const { sources, findings } = scriptedResearch(question);
   let progress = { question: question.charAt(0).toUpperCase() + question.slice(1), pagesRead: 0, sources: sources.map((s) => ({ name: s.name, done: false })) };
   ctx.store.emit({ type: 'progress', thread, progress });
@@ -41,6 +42,23 @@ export async function research(ctx: IdeasCtx, thread: string, question: string) 
   const title = question.charAt(0).toUpperCase() + question.slice(1);
   const { briefId, change } = researchTopic(ctx.store, title, findings, sources.map((s) => s.name));
   const top = findings[0];
+  if (ideaId) {
+    const attached = writeBrief(
+      ctx.store,
+      ideaId,
+      {
+        sources: sources.map((s) => ({ title: s.name })),
+        learnFrom: sources.slice(0, 3).map((s, i) => ({ title: s.name, why: findings[i]?.text ?? 'Background for the main content' })),
+      },
+      { tool: 'write_brief', summary: 'Research added to the brief', detail: `${sources.length} sources · 3 to read` },
+    );
+    return ctx.say(
+      thread,
+      `I read ${progress.pagesRead} pages across ${sources.length} sources. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} I added the sources and a reading list of three to the brief, in the order I'd read them.`,
+      [change.id, attached.change.id],
+      { attachments: [{ kind: 'brief', id: briefId }] },
+    );
+  }
   await ctx.say(
     thread,
     `I read ${progress.pagesRead} pages across ${sources.length} sources. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} The brief is in your inbox.`,
@@ -54,15 +72,20 @@ export async function plan(ctx: IdeasCtx, thread: string, briefId?: ID) {
   if (!Object.values(db.finds).some((f) => f.kind === 'find')) {
     return ctx.say(thread, "Your inbox is empty, so I have nothing to plan from yet. Add a research topic in Workspace, and new finds arrive each morning. You can also ask me to research a question with \"Research: …\".");
   }
+  // Re-planning the week reconsiders the draft's own ideas too; queued, posted and skipped ones stay out.
+  const bank = planOrder(Object.values(db.ideas).filter((i) => !i.pieceId && i.status !== 'skipped'));
+  if (bank.length === 0) {
+    return ctx.say(thread, 'There are no ideas in your bank to plan yet. Ask me for ideas from this morning\'s finds, or add your own with New idea.');
+  }
   const { weekStart, skipped } = planWeek(db, ctx.today);
-  const ideas: PlanIdea[] = WEEK_IDEAS.map((idea, i) => (briefId && i === 0 ? { ...idea, findIds: [...idea.findIds, briefId] } : idea));
+  const ideas: PlanIdea[] = bank.map((i) => toPlanIdea(i, db)).map((idea, i) => (briefId && i === 0 ? { ...idea, findIds: [...idea.findIds, briefId] } : idea));
   const { proposal, change } = proposePlanTool(ctx.store, { weekStart, ideas }, ctx.today);
   const full = skipped
     ? `The week of ${fmtDay(skipped.weekStart, true)} is already full (${skipped.committed} h planned of your ${db.settings.weeklyHours}), so this is for the week of ${fmtDay(weekStart, true)}.`
     : `This is for the week of ${fmtDay(weekStart, true)}.`;
   await ctx.say(
     thread,
-    `${full} ${proposal.slots.length} pieces and ${posts(proposal.slots)} posts, ${proposal.planned} h of the ${proposal.available} h you have left. ${proposal.notes.join(' ')} It's in the tray below. Edit anything, then approve it when it looks right.`,
+    `${full} ${proposal.slots.length} pieces and ${posts(proposal.slots)} posts, ${proposal.planned} h of the ${proposal.available} h you have left. ${foldLeftOut(proposal.notes).join(' ')} Open the plan to edit anything, then approve it when it looks right.`,
     [change.id],
   );
 }
@@ -125,3 +148,22 @@ export async function talk(ctx: IdeasCtx, thread: string, text: string) {
   return true;
 }
 
+
+/** "Give me ideas": a list from this morning's finds, each tied to a pillar where one fits. */
+export async function ideas(ctx: IdeasCtx, thread: string) {
+  const made = suggestIdeas(ctx.store, ctx.today);
+  if (!made) return ctx.say(thread, "Every find from this morning is already an idea. New finds arrive tomorrow morning, or ask me to research a question.");
+  await ctx.say(
+    thread,
+    `I made ${made.count} ideas from this morning's finds, in a list called "Ideas from this morning". Each says why now, from the find it came from. The patterns are general advice, not something your numbers have shown yet. Open one to build its brief.`,
+    [made.change.id],
+  );
+}
+
+/** "Left out" notes, one per idea, read badly in a row: keep the first and count the rest. */
+function foldLeftOut(notes: string[]) {
+  const left = notes.filter((n) => n.startsWith('Left out'));
+  if (left.length <= 1) return notes;
+  const rest = notes.filter((n) => !n.startsWith('Left out'));
+  return [...rest, `${left[0]} ${left.length - 1} more ${left.length === 2 ? 'idea stays' : 'ideas stay'} in your bank for another week.`];
+}

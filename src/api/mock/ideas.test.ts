@@ -79,7 +79,7 @@ describe('planning', () => {
     expect(after?.version).toBe(2);
     const reply = await lastMsg(api);
     expect(reply?.text).toContain('Added "Desk tour" anyway');
-    await expect(api.chooseOption(msg?.id ?? '', 'anyway')).resolves.toBeUndefined();
+    await expect(api.chooseOption(msg?.id ?? '', 'anyway')).rejects.toThrow('That choice is already made.');
 
     await api.undoChange(reply?.changeIds[0] ?? '');
     expect((await draft(api))?.slots).toHaveLength(4);

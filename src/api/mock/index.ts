@@ -5,6 +5,7 @@ import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId } from './store';
 import { queuePlan, resolveSlip } from './tools';
 import { userWrites } from './writes';
+import { ideaWrites } from './writesIdeas';
 
 export interface MockOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -24,7 +25,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
   const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });
-  const writes = userWrites(store);
+  const writes = { ...userWrites(store), ...ideaWrites(store) };
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
     async (...a: A): Promise<R> => {
@@ -55,6 +56,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       void agent.reply(thread, text);
     }),
     chooseOption: delayed((messageId: string, optionId: string) => {
+      const choice = store.read().messages[messageId]?.choice;
+      if (!choice || choice.resolved) throw new Error('That choice is already made.');
       void agent.choose(messageId, optionId);
     }),
     stopAgent: delayed((thread: string) => agent.stop(thread)),

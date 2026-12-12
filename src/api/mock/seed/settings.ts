@@ -1,4 +1,5 @@
 import type { Settings } from '../../../domain/types';
+import { emptyStrategy, seedStrategy } from './ideas';
 
 const templates: Settings['templates'] = {
   'long-video': { scriptStyle: 'timed', shotList: true, times: 'estimated', platforms: ['youtube'] },
@@ -25,6 +26,7 @@ export const seedSettings: Settings = {
   advanced: { showTerminal: false, showToolCount: false },
   phone: { paired: true, name: "Mira's iPhone", lastSync: '2026-12-12T08:12' },
   footageFolder: '~/Movies/CDE',
+  strategy: seedStrategy,
 };
 
 /** "Start empty": no history, so every duration is a starting guess, on the slow side on purpose. */
@@ -45,4 +47,5 @@ export const emptySettings: Settings = {
   advanced: { showTerminal: false, showToolCount: false },
   phone: { paired: false },
   footageFolder: '~/Movies/CDE',
+  strategy: emptyStrategy,
 };

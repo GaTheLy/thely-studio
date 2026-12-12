@@ -3,7 +3,8 @@ import type { Find } from '../../domain/types';
 import { Button, Card, Popover, Text } from '../../ui';
 
 /** A research brief: findings with source counts, and what to do next. */
-export function BriefCard({ brief, onPlan }: { brief: Find; onPlan: () => void }) {
+/** `onPlan` is offered in the idea bank's thread; inside an idea, the brief has already gone onto it. */
+export function BriefCard({ brief, onPlan }: { brief: Find; onPlan?: () => void }) {
   const [sourcesAt, setSourcesAt] = useState<HTMLElement | null>(null);
   const [kept, setKept] = useState(false);
   return (
@@ -26,7 +27,7 @@ export function BriefCard({ brief, onPlan }: { brief: Find; onPlan: () => void }
           <Text variant="small" tone="muted">Kept in your inbox.</Text>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" onClick={onPlan}>Plan around this</Button>
+            {onPlan && <Button size="sm" variant="primary" onClick={onPlan}>Plan around this</Button>}
             <Button size="sm" onClick={(e) => setSourcesAt(e.currentTarget)}>Open sources</Button>
             <Button size="sm" variant="ghost" onClick={() => setKept(true)}>Keep in inbox only</Button>
           </div>

@@ -1,5 +1,5 @@
 import type {
-  AgentChange, ChatMessage, Db, Format, ID, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage,
+  AgentChange, BriefKey, ChatMessage, Db, Format, ID, Idea, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage,
 } from '../domain/types';
 
 /** Live research, shown while it runs and never stored. */
@@ -54,6 +54,17 @@ export interface CdeApi {
   enterResult(r: Result): Promise<void>;
   toggleTask(id: ID): Promise<void>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
+
+  // ideas (user writes)
+  createIdea(input: { title: string; format: Format; pillarId?: ID; fromFindId?: ID }): Promise<ID>;
+  updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'format' | 'pillarId' | 'patternId' | 'shelfLife' | 'status' | 'platforms'>>): Promise<void>;
+  /** Typing in a brief field marks it user-edited for good: from then on the agent can only suggest. */
+  updateBriefField(ideaId: ID, key: BriefKey, text: string): Promise<void>;
+  resolveBriefSuggestion(ideaId: ID, key: BriefKey, accept: boolean): Promise<void>;
+  pickHook(ideaId: ID, optionId: ID): Promise<void>;
+  toggleBriefItem(ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID): Promise<void>;
+  /** Adds the idea to the draft plan, or starts a draft for the next week with room. Returns the plan id. */
+  addIdeaToPlan(ideaId: ID): Promise<ID>;
 
   // the user decides, the agent's tool does the work (these return the receipt)
   approvePlan(planId: ID): Promise<AgentChange>; // runs queue_plan

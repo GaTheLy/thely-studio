@@ -23,6 +23,8 @@ export interface Piece {
   scriptStyle: ScriptStyle;
   hasShotList: boolean;
   planId?: ID;
+  /** The idea it grew from; its brief started the script. */
+  ideaId?: ID;
   findIds: ID[];
   topicId?: ID;
   createdBy: Author;
@@ -128,17 +130,66 @@ export interface PlanSlot {
   hoursThisWeek: number;
   work: PlannedWork[];
   findIds: ID[];
+  ideaId?: ID;
   extraOutputs?: { platform: Platform; kind: Output['kind']; label: string }[];
 }
 
-/** Something to plan: what the agent proposes from finds, or what the user asks to add. */
+/** Something to plan: an idea from the bank, or what the user asks to add. */
 export interface PlanIdea {
   title: string;
   format: Format;
   platforms: Platform[];
   findIds: ID[];
   extraOutputs?: PlanSlot['extraOutputs'];
+  ideaId?: ID;
+  /** The pillar's weekday (0 = Sunday); the planner tries it first. */
+  weekday?: number;
 }
+
+// ---- Strategy and ideas (M4b) ----
+
+export interface Pillar { id: ID; name: string; description: string; weekday?: number }
+export interface EngagementPattern { id: ID; name: string; why: string; rule: string }
+export interface Strategy {
+  pillars: Pillar[];
+  postsPerWeek: number;
+  guardrails: string[];
+  patterns: EngagementPattern[];
+  habits: string[];
+}
+
+export type BriefKey = 'hook' | 'story' | 'outline' | 'visual' | 'thumbnail' | 'broll' | 'close' | 'caption';
+/** Like a script block: once the user types in it, the agent can only suggest. */
+export interface BriefField { text: string; author: Author; userEdited: boolean; suggestion?: { id: ID; text: string } }
+export interface IdeaBrief {
+  fields: Partial<Record<BriefKey, BriefField>>;
+  hookOptions?: { id: ID; text: string }[];
+  sources: { id: ID; title: string; note?: string }[];
+  learnFrom: { id: ID; title: string; why: string; done: boolean }[];
+  needs: { id: ID; text: string; done: boolean }[];
+  sequels: string[];
+}
+export type ShelfLife = 'this-week' | 'few-weeks' | 'evergreen';
+export interface Idea {
+  id: ID;
+  title: string;
+  format: Format;
+  platforms: Platform[];
+  pillarId?: ID;
+  patternId?: ID;
+  /** Backed by a find: its reason, source and date. */
+  whyNow?: { text: string; source: string; at: ISODateTime; findIds: ID[] };
+  shelfLife: ShelfLife;
+  /** Stored part of the status; "In a plan" and "Posted" are derived (ideaStatus). */
+  status: 'new' | 'developing' | 'skipped';
+  listIds: ID[];
+  findIds: ID[];
+  brief: IdeaBrief;
+  pieceId?: ID;
+  createdBy: Author;
+  createdAt: ISODateTime;
+}
+export interface IdeaList { id: ID; name: string; description?: string; createdBy: Author; createdAt: ISODateTime }
 
 export interface OverloadOption { id: 'smaller' | 'swap' | 'anyway'; title: string; consequence: string }
 
@@ -204,6 +255,7 @@ export interface Settings {
   advanced: { showTerminal: boolean; showToolCount: boolean };
   phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
   footageFolder: string;
+  strategy: Strategy;
 }
 
 export interface ChatMessage {
@@ -230,6 +282,8 @@ export interface Tables {
   tasks: Task;
   results: Result;
   messages: ChatMessage;
+  ideas: Idea;
+  ideaLists: IdeaList;
 }
 export type TableName = keyof Tables;
 
@@ -241,7 +295,7 @@ export interface AgentChange {
   tool: string;
   summary: string;
   detail: string;
-  target?: { kind: 'piece' | 'output' | 'plan' | 'script' | 'shot' | 'task' | 'find'; id: ID };
+  target?: { kind: 'piece' | 'output' | 'plan' | 'script' | 'shot' | 'task' | 'find' | 'idea'; id: ID };
   undo: Patch[];
   undone: boolean;
 }
@@ -249,5 +303,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 1; lastMorning?: ISODate };
+  meta: { version: 2; lastMorning?: ISODate };
 };

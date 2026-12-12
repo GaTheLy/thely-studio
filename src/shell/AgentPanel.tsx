@@ -1,54 +1,43 @@
 import { PanelRightClose } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useMatches, useSearchParams } from 'react-router';
-import { fmtDay, timePart, weekStartOf } from '../domain/dates';
-import { useAgentState, useDb, useSendMessage, useThread, useToday, useUndoChange } from '../hooks/useDb';
-import { Button, Banner, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text } from '../ui';
+import { fmtDay, timePart } from '../domain/dates';
+import { useAgentState, useChooseOption, useDb, useResearchProgress, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../hooks/useDb';
+import { Banner, Button, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text } from '../ui';
+import { BriefCard } from './agent/BriefCard';
+import { OverloadChoice } from './agent/OverloadChoice';
+import { ResearchCard } from './agent/ResearchCard';
+import { useThreadContext } from './agent/useThreadContext';
 import { useChangeLink } from './useChangeLink';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/** Which conversation this page has (each piece its own; the board and calendar share one), and what it's looking at. */
-function useThreadContext() {
-  const matches = useMatches();
-  const [params] = useSearchParams();
-  const today = useToday();
-  const pieceId = matches.find((m) => m.pathname.startsWith('/pieces/'))?.params.id;
-  const onCalendar = matches.some((m) => m.pathname === '/calendar');
-  const date = params.get('date') ?? `${params.get('month') ?? today.slice(0, 7)}-01`;
-  const calendarPlace = params.get('view') === 'week' ? `week of ${fmtDay(weekStartOf(date), true)}` : (MONTHS[Number(date.slice(5, 7)) - 1] ?? 'calendar');
-  return {
-    thread: pieceId ? `piece:${pieceId}` : 'board',
-    pieceId,
-    place: onCalendar ? calendarPlace : 'board',
-  };
-}
-
-/** "Today, 16:42" at the top and wherever the day changes. */
-function dayLabel(at: string, today: string) {
-  return `${at.startsWith(today) ? 'Today' : fmtDay(at.slice(0, 10))}, ${timePart(at)}`;
-}
+const EMPTY: Record<string, string> = {
+  ideas: 'Ask for ideas from this morning\'s finds, "Research: a question", or "Plan next week".',
+  idea: 'Ask me to research this idea, give you three hooks, write the main content or draft the caption.',
+  board: 'Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".',
+};
 
 export function AgentPanel({ onClose }: { onClose: () => void }) {
-  const { thread, pieceId, place } = useThreadContext();
+  const db = useDb();
+  const { thread, context } = useThreadContext(db.data);
   const today = useToday();
   const messages = useThread(thread);
-  const db = useDb();
   const state = useAgentState(thread);
+  const progress = useResearchProgress(thread);
   const send = useSendMessage();
   const undo = useUndoChange();
+  const choose = useChooseOption();
+  const stop = useStopAgent();
   const link = useChangeLink();
   const [error, setError] = useState<string>();
   const end = useRef<HTMLDivElement>(null);
   const last = messages.data?.at(-1);
+  const working = state.data === 'working';
+
   // New or growing messages scroll into view, unless a caret asked for a specific receipt.
   useEffect(() => {
     if (!link.selected) end.current?.scrollIntoView({ block: 'end' });
-  }, [last?.id, last?.text, link.selected]);
+  }, [last?.id, last?.text, progress.data?.pagesRead, link.selected]);
 
-  const pieceTitle = pieceId ? db.data?.pieces[pieceId]?.title : undefined;
-  const working = state.data === 'working';
-
+  const list = messages.data ?? [];
   return (
     <aside aria-label="Agent" className="flex w-agent shrink-0 flex-col border-l border-line bg-surface">
       <header className="flex items-baseline gap-2 border-b border-line py-3 pr-2 pl-4">
@@ -62,57 +51,62 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4">
         {!messages.data || !db.data ? (
           <Skeleton rows={4} label="Loading the conversation" />
-        ) : messages.data.length === 0 ? (
-          <EmptyState>Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".</EmptyState>
+        ) : list.length === 0 && !progress.data ? (
+          <EmptyState>{EMPTY[thread.split(':')[0] ?? 'board'] ?? EMPTY.board}</EmptyState>
         ) : (
-          messages.data.map((m, i) => {
-            const changes = m.changeIds.flatMap((id) => db.data.changes[id] ?? []);
-            const newDay = i === 0 || messages.data[i - 1]?.at.slice(0, 10) !== m.at.slice(0, 10);
+          list.map((m, i) => {
+            const data = db.data;
+            const changes = m.changeIds.flatMap((id) => data.changes[id] ?? []);
+            const briefs = (m.attachments ?? []).flatMap((a) => (a.kind === 'brief' && data.finds[a.id] ? [data.finds[a.id]] : []));
+            const newDay = i === 0 || list[i - 1]?.at.slice(0, 10) !== m.at.slice(0, 10);
             return (
               <div key={m.id} className="flex flex-col gap-5">
-              {newDay && <MessageTime>{dayLabel(m.at, today)}</MessageTime>}
-              <Message
-                role={m.role}
-                after={
-                  changes.length > 0 && (
-                    <ReceiptList>
-                      {changes.map((c) => (
-                        <Receipt
-                          key={c.id}
-                          id={`receipt-${c.id}`}
-                          title={c.summary}
-                          tool={c.tool}
-                          detail={c.detail}
-                          undone={c.undone}
-                          selected={link.selected === c.id}
-                          onOpen={() => link.open(c, db.data)}
-                          onUndo={() => {
-                            setError(undefined);
-                            undo.mutate(c.id, { onError: (e) => setError(e.message) });
-                          }}
-                        />
-                      ))}
-                    </ReceiptList>
-                  )
-                }
-              >
-                {m.text}
-              </Message>
+                {newDay && <MessageTime>{`${m.at.startsWith(today) ? 'Today' : fmtDay(m.at.slice(0, 10))}, ${timePart(m.at)}`}</MessageTime>}
+                <Message
+                  role={m.role}
+                  after={
+                    (changes.length > 0 || briefs.length > 0 || m.choice) && (
+                      <>
+                        {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Plan next week around this brief' }) : undefined} />)}
+                        {m.choice && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
+                        {changes.length > 0 && (
+                          <ReceiptList>
+                            {changes.map((c) => (
+                              <Receipt
+                                key={c.id}
+                                id={`receipt-${c.id}`}
+                                title={c.summary}
+                                tool={c.tool}
+                                detail={c.detail}
+                                undone={c.undone}
+                                selected={link.selected === c.id}
+                                onOpen={() => link.open(c, data)}
+                                onUndo={() => {
+                                  setError(undefined);
+                                  undo.mutate(c.id, { onError: (e) => setError(e.message) });
+                                }}
+                              />
+                            ))}
+                          </ReceiptList>
+                        )}
+                      </>
+                    )
+                  }
+                >
+                  {m.text}
+                </Message>
               </div>
             );
           })
         )}
-        {working && <Text variant="small" tone="muted">The agent is working…</Text>}
+        {progress.data && <ResearchCard progress={progress.data} stopping={stop.isPending} onStop={() => stop.mutate(thread)} />}
+        {working && !progress.data && <Text variant="small" tone="muted">The agent is working…</Text>}
         {error && <Banner>{error}</Banner>}
         <div ref={end} />
       </div>
 
       <div className="p-4">
-        <Composer
-          context={`Context: ${pieceTitle ?? place}`}
-          disabled={working}
-          onSend={(text) => send.mutate({ thread, text })}
-        />
+        <Composer context={`Context: ${context}`} disabled={working} onSend={(text) => send.mutate({ thread, text })} />
       </div>
     </aside>
   );

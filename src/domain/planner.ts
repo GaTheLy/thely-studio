@@ -49,7 +49,7 @@ export function workItems(format: Format, hours: number, spreadDays: number): { 
 /**
  * Fills a week with ideas, in order. Skips days off, keeps one piece's work per day,
  * one main post per day, pushes long pieces past the week when there isn't time,
- * and stops when the next idea won't fit. Every move gets a plain note.
+ * and leaves out ideas that won't fit (with a note), trying the next. Every move gets a plain note.
  * `taken`: slots already in the plan (when adding to it); their days and hours count.
  * `ignoreCapacity`: the user chose "Add it anyway".
  */
@@ -104,12 +104,24 @@ export function proposePlan(
     }
 
     const firstPost = items.length > 0 ? cursor : addDays(weekStart, dur.spreadDays);
-    const publishDate = next(firstPost, (d) => open(d) && !postDays.has(d));
+    const free = (d: ISODate) => open(d) && !postDays.has(d);
+    // The pillar's weekday first (articles: within this week; work formats: within 3 days, so nothing waits a week), else the next free day.
+    let pillarDay: ISODate | undefined;
+    for (let d = firstPost; idea.weekday !== undefined && d <= addDays(firstPost, items.length > 0 ? 3 : 6) && !pillarDay; d = addDays(d, 1)) {
+      if (weekday(d) === idea.weekday && free(d) && (items.length > 0 || d <= weekEnd)) pillarDay = d;
+    }
+    const publishDate = pillarDay ?? next(firstPost, free);
     if (items.length === 0 && inRange(publishDate, weekStart, weekEnd)) thisWeek = dur.hours;
 
+    // An idea that doesn't fit is left out, with a note, and the next one is tried.
     if (!ignoreCapacity && planned + thisWeek > available) {
-      notes.push(`Stopped at ${slots.length} pieces. "${idea.title}" would take the week past ${available} h.`);
-      break;
+      notes.push(`Left out "${idea.title}": it would take the week past ${available} h.`);
+      continue;
+    }
+    // Only long pieces may go out after the week; anything else that can't go out this week waits for next week's plan.
+    if (!ignoreCapacity && publishDate > weekEnd && dur.spreadDays < 3) {
+      notes.push(`Left out "${idea.title}": it can't go out before ${fmtDay(weekEnd)} without going over.`);
+      continue;
     }
 
     if (publishDate > weekEnd) {
@@ -138,6 +150,7 @@ export function proposePlan(
       work,
       findIds: idea.findIds,
       extraOutputs: idea.extraOutputs,
+      ...(idea.ideaId ? { ideaId: idea.ideaId } : {}),
     });
   }
 

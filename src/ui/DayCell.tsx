@@ -30,12 +30,12 @@ export function DayCell({
 
   if (variant === 'column') {
     return (
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-2">
         <div className={`border-b pb-2 font-mono text-caption ${today ? 'border-b-2 border-ink font-medium text-ink' : 'border-line text-ink-3'}`} aria-current={today ? 'date' : undefined}>
           {label}
-          {today && ' · today'}
+          {today && <span className="font-normal"> · today</span>}
         </div>
-        <div className={`flex min-h-24 flex-col rounded-control ${dayOff ? 'hatch p-1' : ''}`}>
+        <div className={`flex min-h-16 flex-col rounded-control ${dayOff ? 'hatch p-1' : ''}`}>
           <DropZone label={fullLabel} onDropItem={onDropItem} fill>
             {offLabel}
             {children}

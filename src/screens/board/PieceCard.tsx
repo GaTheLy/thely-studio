@@ -31,7 +31,7 @@ export function PieceCard({ piece, db, today, changeId, onSelectChange, onStep }
   };
 
   return (
-    <Card draggable onDragStart={(e) => startDrag(e, { kind: 'piece', id: piece.id })} onClick={() => navigate(to)}>
+    <Card compact draggable onDragStart={(e) => startDrag(e, { kind: 'piece', id: piece.id })} onClick={() => navigate(to)}>
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-1.5">
           <FormatIcon format={piece.format} />
@@ -43,12 +43,12 @@ export function PieceCard({ piece, db, today, changeId, onSelectChange, onStep }
             </span>
           )}
         </div>
-        <Link id={`card-${piece.id}`} to={to} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown} className="rounded-tag">
+        <Link id={`card-${piece.id}`} to={to} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown} className="rounded-tag break-words hyphens-auto">
           <Text as="span" variant="card">{piece.title}</Text>
         </Link>
         {labels.length > 0 && (
           <div className="flex flex-wrap gap-1">
-            {labels.map((l) => <Chip key={l}>{l}</Chip>)}
+            {labels.map((l) => <span key={l} title={l} className="max-w-full"><Chip>{l}</Chip></span>)}
           </div>
         )}
         <Text variant="caption" tone="muted" mono>{cardMeta(piece, db)}</Text>

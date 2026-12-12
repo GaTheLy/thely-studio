@@ -1,28 +1,46 @@
+import { PanelLeftOpen, PanelRightOpen } from 'lucide-react';
 import { Outlet, useMatches } from 'react-router';
+import { useStoredFlag } from '../hooks/useStoredFlag';
+import { Button } from '../ui';
+import { AgentPanel } from './AgentPanel';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
-import { AgentPanel } from './AgentPanel';
 import { ToastHost } from './Toasts';
 
 /** Routes opt in to the agent panel with `handle: { agentPanel: true }`. */
-function useShowAgentPanel() {
+function useAgentPanelRoute() {
   return useMatches().some((m) => (m.handle as { agentPanel?: boolean } | undefined)?.agentPanel);
 }
 
 export function AppShell() {
-  const showAgent = useShowAgentPanel();
+  const agentRoute = useAgentPanelRoute();
+  const [sidebarOpen, setSidebarOpen] = useStoredFlag('cde.layout.sidebar', true);
+  const [agentOpen, setAgentOpen] = useStoredFlag('cde.layout.agent', true);
+  const showAgent = agentRoute && agentOpen;
+
   return (
     <ToastHost>
-    <div className="flex h-full flex-col">
-      <div className="flex min-h-0 flex-1">
-        <Sidebar />
-        <main className="min-w-0 flex-1 overflow-auto bg-bg p-8">
-          <Outlet />
-        </main>
-        {showAgent && <AgentPanel />}
+      <div className="flex h-full flex-col">
+        <div className="flex min-h-0 flex-1">
+          {sidebarOpen && <Sidebar onClose={() => setSidebarOpen(false)} />}
+          <main className="relative min-w-0 flex-1 overflow-auto bg-bg p-8">
+            {/* Reopen buttons sit in the page's top corners, clear of the header. */}
+            {!sidebarOpen && (
+              <div className="absolute top-2 left-2">
+                <Button variant="ghost" size="sm" icon={PanelLeftOpen} aria-label="Show sidebar" onClick={() => setSidebarOpen(true)} />
+              </div>
+            )}
+            {agentRoute && !agentOpen && (
+              <div className="absolute top-2 right-2">
+                <Button variant="ghost" size="sm" icon={PanelRightOpen} aria-label="Show agent panel" onClick={() => setAgentOpen(true)} />
+              </div>
+            )}
+            <Outlet />
+          </main>
+          {showAgent && <AgentPanel onClose={() => setAgentOpen(false)} />}
+        </div>
+        <StatusBar />
       </div>
-      <StatusBar />
-    </div>
     </ToastHost>
   );
 }

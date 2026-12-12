@@ -49,11 +49,14 @@ export function FormatIcon({ format, label = false, coloured = false }: { format
 export function FormatTint({
   family,
   outlined,
+  dense,
   children,
   ...rest
 }: {
   family: FormatFamily | 'neutral';
   outlined?: boolean;
+  /** One-line items in the Next 7 days strip. */
+  dense?: boolean;
   children: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'className'>) {
   const colour =
@@ -64,7 +67,7 @@ export function FormatTint({
         : TINT[family];
   const interactive = rest.onClick || rest.draggable ? 'cursor-pointer hover:brightness-95' : '';
   return (
-    <div className={`min-w-0 rounded-control px-2 py-2 text-caption ${colour} ${interactive}`} {...rest}>
+    <div className={`min-w-0 rounded-control px-2 text-caption ${dense ? 'py-1' : 'py-2'} ${colour} ${interactive}`} {...rest}>
       {children}
     </div>
   );

@@ -1,0 +1,96 @@
+import { ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from './Button';
+
+type CaretKind = 'changed' | 'suggested';
+const CARET_LABEL: Record<CaretKind, string> = {
+  changed: 'Changed by the agent',
+  suggested: 'Suggested by the agent',
+};
+
+/** The accent mark. The only thing the accent colour is for (with tracked changes). */
+export function AgentCaret({ kind = 'changed', onClick }: { kind?: CaretKind; onClick?: () => void }) {
+  const mark = <ChevronRight size={10} strokeWidth={3} className="text-accent" aria-hidden />;
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} aria-label={CARET_LABEL[kind]} className="inline-flex size-4 items-center justify-center rounded-tag hover:bg-hover">
+        {mark}
+      </button>
+    );
+  }
+  return (
+    <span role="img" aria-label={CARET_LABEL[kind]} className="inline-flex size-4 items-center justify-center">
+      {mark}
+    </span>
+  );
+}
+
+export interface ReceiptProps {
+  title: string;
+  tool: string;
+  detail: string;
+  undone?: boolean;
+  onUndo?: () => void;
+  onOpen?: () => void;
+}
+
+/** What the agent did: caret, title, mono tool and detail, then Undo or Open. */
+export function Receipt({ title, tool, detail, undone, onUndo, onOpen }: ReceiptProps) {
+  return (
+    <div className="flex items-start gap-2 rounded-control bg-bg px-2 py-2">
+      {undone ? <span className="size-4 shrink-0" /> : <AgentCaret />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className={`text-small ${undone ? 'text-ink-3' : 'text-ink'}`}>{title}</span>
+        <span className="truncate font-mono text-micro text-ink-3">
+          {tool} · {detail}
+        </span>
+      </div>
+      {undone ? (
+        <span className="pt-0.5 text-caption text-ink-3">Undone</span>
+      ) : (
+        <div className="flex gap-1">
+          {onOpen && <Button size="sm" variant="ghost" onClick={onOpen}>Open</Button>}
+          {onUndo && <Button size="sm" variant="ghost" onClick={onUndo}>Undo</Button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ReceiptList({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-1">{children}</div>;
+}
+
+/** Proposed text the user accepts or dismisses. Nothing else moves. */
+export function Suggestion({ text, onAccept, onDismiss }: { text: string; onAccept: () => void; onDismiss: () => void }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-control bg-bg p-3">
+      <div className="flex items-start gap-1">
+        <AgentCaret kind="suggested" />
+        <span className="text-body text-ink underline decoration-accent underline-offset-4">{text}</span>
+      </div>
+      <div className="flex gap-2 pl-5">
+        <Button size="sm" onClick={onAccept}>Accept</Button>
+        <Button size="sm" variant="ghost" onClick={onDismiss}>Dismiss</Button>
+      </div>
+    </div>
+  );
+}
+
+/** A pending agent edit: removed text struck in accent, added text underlined in accent. */
+export function TrackedChange({ kind, children }: { kind: 'insert' | 'delete'; children: ReactNode }) {
+  if (kind === 'delete') {
+    return (
+      <del className="text-ink-3 decoration-accent">
+        <span className="sr-only">Removed: </span>
+        {children}
+      </del>
+    );
+  }
+  return (
+    <ins className="underline decoration-accent underline-offset-4">
+      <span className="sr-only">Added: </span>
+      {children}
+    </ins>
+  );
+}

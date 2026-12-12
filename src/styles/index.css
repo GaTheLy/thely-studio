@@ -10,6 +10,11 @@
   body {
     @apply bg-bg font-sans text-body text-ink antialiased;
   }
+  /* EditableText placeholder */
+  [data-placeholder]:empty::before {
+    content: attr(data-placeholder);
+    color: var(--color-ink-4);
+  }
   :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createMockApi } from '.';
-import { briefProgress, ideaStatus } from '../../domain/ideas';
+import { briefProgress, inPlan } from '../../domain/ideas';
 
 const fast = () => createMockApi({ latency: [0, 0], agentDelay: [0, 0] });
 const settle = () => new Promise((r) => setTimeout(r, 30));
@@ -32,7 +32,6 @@ test('one idea goes from New to a full brief through its own thread', async () =
   expect(idea.brief.hookOptions).toHaveLength(3);
   expect(idea.brief.learnFrom).toHaveLength(3);
   expect(idea.brief.sources.length).toBeGreaterThanOrEqual(5);
-  expect(ideaStatus(idea, db)).toBe('developing');
   expect(idea.brief.fields.caption?.text).toContain('[One line on what you found.]');
   const tools = (await api.getThread(t)).flatMap((m) => m.changeIds.map((id) => db.changes[id]?.tool));
   expect(tools).toEqual(['research_topic', 'write_brief', 'propose_variations', 'write_brief', 'write_brief']);
@@ -56,7 +55,7 @@ test('a plan from ideas approves into pieces started from their briefs, with pre
   let db = await api.getSnapshot();
   const plan = Object.values(db.plans).find((p) => p.status === 'draft');
   expect(plan?.slots.map((s) => s.ideaId)).toEqual(['idea-four-day', 'idea-calendar-article', 'idea-desk-300', 'idea-calendar-video']);
-  expect(ideaStatus(db.ideas['idea-desk-300'] ?? ({} as never), db)).toBe('planned');
+  expect(inPlan(db.ideas['idea-desk-300'] ?? ({} as never), db)).toBe(true);
 
   const change = await api.approvePlan(plan?.id ?? '');
   db = await api.getSnapshot();

@@ -4,14 +4,14 @@ import { PLATFORM_NAMES, STAGE_NAMES } from '../../domain/board';
 import { availableHours } from '../../domain/capacity';
 import { fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES } from '../../domain/format';
-import { ideaStatus } from '../../domain/ideas';
+import { inPlan } from '../../domain/ideas';
 import { planHours } from '../../domain/planner';
 import { useAddIdeaToPlan, useAddPlanSlot, useApprovePlan, useDb, useUndoChange } from '../../hooks/useDb';
 import { AgentCaret, Banner, Button, CapacityMeter, Chip, EmptyState, LinkButton, ListGroup, PageHeader, Section, Sheet, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { PlanEditTable } from './PlanEditTable';
-import { PlanBriefs, PlanHabits, PlanPrep } from './PlanSections';
+import { PlanBriefs, PlanPrep } from './PlanSections';
 
-/** A plan as a page: the calendar, the briefs, the prep and the habits. Approving queues it. */
+/** A plan as a page: the calendar, the briefs and the prep. Approving queues it. */
 export function PlanScreen() {
   const { planId = '' } = useParams();
   const db = useDb();
@@ -33,7 +33,7 @@ export function PlanScreen() {
   const pieceFor = (slot: (typeof plan.slots)[number]) => pieces.find((p) => (slot.ideaId ? p.ideaId === slot.ideaId : p.title === slot.title));
   const pillarOf = (ideaId?: string) => data.settings.strategy.pillars.find((p) => p.id === (ideaId ? data.ideas[ideaId]?.pillarId : undefined))?.name ?? '–';
   const onError = (e: Error) => setError(e.message);
-  const candidates = Object.values(data.ideas).filter((i) => ['new', 'developing'].includes(ideaStatus(i, data)));
+  const candidates = Object.values(data.ideas).filter((i) => !inPlan(i, data));
 
   return (
     <div className="flex flex-col gap-8">
@@ -102,10 +102,9 @@ export function PlanScreen() {
 
       <PlanBriefs db={data} plan={plan} />
       <PlanPrep db={data} plan={plan} />
-      <PlanHabits db={data} />
 
       <Sheet open={picking} onClose={() => setPicking(false)} title="Add an idea">
-        {candidates.length === 0 ? <EmptyState>Every idea is already in a plan, posted or skipped.</EmptyState> : (
+        {candidates.length === 0 ? <EmptyState>Every idea is already in a plan.</EmptyState> : (
           <ListGroup>
             {candidates.map((i) => (
               <div key={i.id} className="flex items-center gap-3">

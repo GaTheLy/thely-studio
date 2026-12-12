@@ -11,11 +11,10 @@ export const PATTERNS: Strategy['patterns'] = [
 
 export const seedStrategy: Strategy = {
   pillars: [
-    { id: 'pillar-habits', name: 'Remote work habits', description: 'How I work from home, and what actually sticks', weekday: 2 },
-    { id: 'pillar-desk', name: 'Desk setups', description: 'Budget desks, gear and before-and-afters', weekday: 4 },
-    { id: 'pillar-tools', name: 'Tools, tested', description: 'Apps and tools I used for a month before saying anything', weekday: 6 },
+    { id: 'pillar-habits', name: 'Remote work habits', description: 'How I work from home, and what actually sticks' },
+    { id: 'pillar-desk', name: 'Desk setups', description: 'Budget desks, gear and before-and-afters' },
+    { id: 'pillar-tools', name: 'Tools, tested', description: 'Apps and tools I used for a month before saying anything' },
   ],
-  postsPerWeek: 3,
   guardrails: [
     'Say when a product was sent for free',
     'No affiliate links without saying so',
@@ -23,15 +22,9 @@ export const seedStrategy: Strategy = {
     'Only numbers I measured or can cite',
   ],
   patterns: PATTERNS,
-  habits: [
-    'Post at 08:30 for LinkedIn and 12:00 for short video; adjust after two weeks of numbers',
-    'Reply to every comment in the first hour',
-    'Type in 48-hour numbers in Results',
-    'After each batch, look back and plan the next one',
-  ],
 };
 
-export const emptyStrategy: Strategy = { pillars: [], postsPerWeek: 3, guardrails: [], patterns: PATTERNS, habits: [] };
+export const emptyStrategy: Strategy = { pillars: [], guardrails: [], patterns: PATTERNS };
 
 const AT = '2026-12-12T07:05';
 const agent = (text: string) => ({ text, author: 'agent' as const, userEdited: false });
@@ -53,8 +46,6 @@ export const ideas: Idea[] = [
     pillarId: 'pillar-habits',
     patternId: 'pattern-number',
     whyNow: { text: '400 upvotes in a day', source: 'r/WorkFromHome', at: '2026-12-12T07:00', findIds: ['find-four-day'] },
-    shelfLife: 'this-week',
-    status: 'developing',
     findIds: ['find-four-day'],
     brief: brief({
       fields: {
@@ -73,8 +64,6 @@ export const ideas: Idea[] = [
     pillarId: 'pillar-tools',
     patternId: 'pattern-news',
     whyNow: { text: 'New in Calendar and note tools, one of your topics', source: 'The Verge', at: '2026-12-12T07:00', findIds: ['find-calendar-auto'] },
-    shelfLife: 'this-week',
-    status: 'new',
     findIds: ['find-calendar-auto'],
   }),
   idea({
@@ -85,8 +74,6 @@ export const ideas: Idea[] = [
     pillarId: 'pillar-desk',
     patternId: 'pattern-tested',
     whyNow: { text: 'Your desk posts got 3x the saves of everything else this month', source: 'Your Results', at: '2026-12-12T07:00', findIds: ['find-desk-300'] },
-    shelfLife: 'this-week',
-    status: 'developing',
     findIds: ['find-desk-300'],
     brief: brief({
       fields: {
@@ -120,8 +107,6 @@ export const ideas: Idea[] = [
     pillarId: 'pillar-tools',
     patternId: 'pattern-tested',
     whyNow: { text: 'New in Calendar and note tools, one of your topics', source: 'The Verge', at: '2026-12-12T07:00', findIds: ['find-calendar-auto'] },
-    shelfLife: 'few-weeks',
-    status: 'new',
     findIds: ['find-calendar-auto'],
   }),
   idea({
@@ -132,8 +117,6 @@ export const ideas: Idea[] = [
     pillarId: 'pillar-desk',
     patternId: 'pattern-side',
     whyNow: { text: 'In Desks on a budget, one of your topics · 320 upvotes in a day', source: 'r/battlestations', at: '2026-12-12T07:00', findIds: ['find-today-10'] },
-    shelfLife: 'few-weeks',
-    status: 'new',
     findIds: ['find-today-10'],
   }),
   idea({
@@ -144,8 +127,6 @@ export const ideas: Idea[] = [
     pillarId: 'pillar-habits',
     patternId: 'pattern-tested',
     whyNow: { text: 'In Focus and attention, one of your topics', source: 'r/productivity', at: '2026-12-12T07:00', findIds: ['find-today-15'] },
-    shelfLife: 'evergreen',
-    status: 'new',
     findIds: ['find-today-15'],
   }),
 ];

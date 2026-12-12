@@ -6,7 +6,6 @@ import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
 
 const touch = (tx: Tx, id: ID, fn: (idea: Idea) => Idea) => tx.put('ideas', id, fn(tx.must('ideas', id)));
-const developing = (i: Idea): Idea => (i.status === 'new' ? { ...i, status: 'developing' } : i);
 
 export function ideaWrites(store: Store) {
   const w = <R>(fn: (tx: Tx) => R) => store.write(fn).result;
@@ -18,7 +17,7 @@ export function ideaWrites(store: Store) {
         tx.put('ideas', id, {
           id, title: title.trim() || find?.title || 'Untitled idea', format, platforms: tx.db.settings.templates[format].platforms, pillarId,
           whyNow: find ? { text: find.why, source: find.source, at: find.savedAt, findIds: [find.id] } : undefined,
-          shelfLife: find ? 'few-weeks' : 'evergreen', status: 'new', listIds: [], findIds: find ? [find.id] : [],
+          listIds: [], findIds: find ? [find.id] : [],
           brief: emptyBrief(), createdBy: 'user', createdAt: mockNow(),
         });
         return id;
@@ -26,7 +25,7 @@ export function ideaWrites(store: Store) {
     updateIdea: (id: ID, patch: Partial<Idea>) =>
       w((tx) => touch(tx, id, (i) => ({ ...i, ...patch, ...(patch.format && !patch.platforms ? { platforms: tx.db.settings.templates[patch.format].platforms } : {}) }))),
     updateBriefField: (ideaId: ID, key: BriefKey, text: string) =>
-      w((tx) => touch(tx, ideaId, (i) => developing({ ...i, brief: { ...i.brief, fields: { ...i.brief.fields, [key]: { ...i.brief.fields[key], text, author: 'user', userEdited: true } } } }))),
+      w((tx) => touch(tx, ideaId, (i) => ({ ...i, brief: { ...i.brief, fields: { ...i.brief.fields, [key]: { ...i.brief.fields[key], text, author: 'user', userEdited: true } } } }))),
     resolveBriefSuggestion: (ideaId: ID, key: BriefKey, accept: boolean) =>
       w((tx) =>
         touch(tx, ideaId, (i) => {
@@ -40,7 +39,7 @@ export function ideaWrites(store: Store) {
         touch(tx, ideaId, (i) => {
           const opt = i.brief.hookOptions?.find((o) => o.id === optionId);
           if (!opt) throw new Error("Couldn't find that hook.");
-          return developing({ ...i, brief: { ...i.brief, fields: { ...i.brief.fields, hook: { text: opt.text, author: 'user', userEdited: true } } } });
+          return { ...i, brief: { ...i.brief, fields: { ...i.brief.fields, hook: { text: opt.text, author: 'user', userEdited: true } } } };
         }),
       ),
     toggleBriefItem: (ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID) =>
@@ -52,7 +51,7 @@ export function ideaWrites(store: Store) {
         const draft = Object.values(tx.db.plans).filter((p) => p.status === 'draft').pop();
         const weekStart = draft?.weekStart ?? planWeek(tx.db, MOCK_TODAY).weekStart;
         // The user chose this idea, so it goes in even if the week runs over; the meter shows it.
-        const proposal = proposePlan({ weekStart, ideas: [toPlanIdea(idea, tx.db)], taken: draft?.slots ?? [], ignoreCapacity: true }, tx.db, MOCK_TODAY);
+        const proposal = proposePlan({ weekStart, ideas: [toPlanIdea(idea)], taken: draft?.slots ?? [], ignoreCapacity: true }, tx.db, MOCK_TODAY);
         const slot = proposal.slots[0];
         if (!slot) throw new Error("Couldn't find a day for it.");
         const planId = draft?.id ?? newId('plan');

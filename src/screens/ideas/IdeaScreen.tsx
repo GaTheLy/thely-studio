@@ -1,10 +1,8 @@
 import { Link, useNavigate, useParams } from 'react-router';
 import { fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES, type Format } from '../../domain/format';
-import { IDEA_STATUS_LABELS, ideaStatus, isStale, SHELF_LABELS } from '../../domain/ideas';
-import type { ShelfLife } from '../../domain/types';
-import { useAddIdeaToPlan, useDb, useToday, useUpdateIdea } from '../../hooks/useDb';
-import { Button, Chip, EditableText, EmptyState, Field, Select, Skeleton, Text } from '../../ui';
+import { useAddIdeaToPlan, useDb, useUpdateIdea } from '../../hooks/useDb';
+import { Button, EditableText, EmptyState, Field, Select, Skeleton, Text } from '../../ui';
 import { BriefFields } from './BriefFields';
 import { BriefLists } from './BriefLists';
 
@@ -14,7 +12,6 @@ const FORMATS = Object.keys(FORMAT_NAMES) as Format[];
 export function IdeaScreen() {
   const { ideaId = '' } = useParams();
   const db = useDb();
-  const today = useToday();
   const navigate = useNavigate();
   const update = useUpdateIdea();
   const addToPlan = useAddIdeaToPlan();
@@ -24,7 +21,6 @@ export function IdeaScreen() {
   const idea = data.ideas[ideaId];
   if (!idea) return <EmptyState>This idea doesn't exist any more. It may have been undone.</EmptyState>;
   const { pillars, patterns } = data.settings.strategy;
-  const status = ideaStatus(idea, data);
   const list = idea.listIds.map((l) => data.ideaLists[l]?.name).find(Boolean);
   const pattern = patterns.find((p) => p.id === idea.patternId);
   const plan = Object.values(data.plans).find((p) => p.slots.some((s) => s.ideaId === idea.id));
@@ -34,23 +30,15 @@ export function IdeaScreen() {
     <div className="mx-auto flex max-w-doc flex-col gap-8 pb-12">
       <div className="flex flex-col gap-3">
         <Text variant="small" tone="muted"><Link to="/ideas" className="rounded-tag hover:text-ink">Ideas{list ? ` / ${list}` : ''}</Link></Text>
-        <EditableText key={idea.title} label="Working title" value={idea.title} size="page" onCommit={(title) => title.trim() && set({ title })} />
-        <div className="flex flex-wrap items-center gap-2">
-          <Chip>{IDEA_STATUS_LABELS[status]}</Chip>
-          {isStale(idea, today) && <Chip>Going stale</Chip>}
-          <span className="flex-1" />
-          {status === 'planned' && plan ? (
+        <div className="flex items-start gap-4">
+          <div className="min-w-0 flex-1"><EditableText key={idea.title} label="Working title" value={idea.title} size="page" onCommit={(title) => title.trim() && set({ title })} /></div>
+          {plan ? (
             <Button onClick={() => navigate(`/ideas/plans/${plan.id}`)}>Open its plan</Button>
-          ) : status === 'skipped' ? (
-            <Button onClick={() => set({ status: 'developing' })}>Bring it back</Button>
-          ) : status !== 'posted' && (
-            <>
-              <Button variant="ghost" onClick={() => set({ status: 'skipped' })}>Skip</Button>
-              <Button variant="primary" disabled={addToPlan.isPending} onClick={() => addToPlan.mutate(idea.id, { onSuccess: (planId) => navigate(`/ideas/plans/${planId}`) })}>Add to plan</Button>
-            </>
+          ) : (
+            <Button variant="primary" disabled={addToPlan.isPending} onClick={() => addToPlan.mutate(idea.id, { onSuccess: (planId) => navigate(`/ideas/plans/${planId}`) })}>Add to plan</Button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <Field label="Pillar">
             <Select value={idea.pillarId ?? ''} onChange={(e) => set({ pillarId: e.target.value || undefined })}>
               <option value="">No pillar</option>
@@ -66,11 +54,6 @@ export function IdeaScreen() {
           <Field label="Format">
             <Select value={idea.format} onChange={(e) => set({ format: e.target.value as Format })}>
               {FORMATS.map((f) => <option key={f} value={f}>{FORMAT_NAMES[f]}</option>)}
-            </Select>
-          </Field>
-          <Field label="Shelf life">
-            <Select value={idea.shelfLife} onChange={(e) => set({ shelfLife: e.target.value as ShelfLife })}>
-              {(Object.keys(SHELF_LABELS) as ShelfLife[]).map((s) => <option key={s} value={s}>{SHELF_LABELS[s]}</option>)}
             </Select>
           </Field>
         </div>

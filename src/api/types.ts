@@ -57,7 +57,7 @@ export interface CdeApi {
 
   // ideas (user writes)
   createIdea(input: { title: string; format: Format; pillarId?: ID; fromFindId?: ID }): Promise<ID>;
-  updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'format' | 'pillarId' | 'patternId' | 'shelfLife' | 'status' | 'platforms'>>): Promise<void>;
+  updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'format' | 'pillarId' | 'patternId' | 'platforms'>>): Promise<void>;
   /** Typing in a brief field marks it user-edited for good: from then on the agent can only suggest. */
   updateBriefField(ideaId: ID, key: BriefKey, text: string): Promise<void>;
   resolveBriefSuggestion(ideaId: ID, key: BriefKey, accept: boolean): Promise<void>;

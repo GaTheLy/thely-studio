@@ -75,14 +75,3 @@ export function PlanPrep({ db, plan }: { db: Db; plan: Plan }) {
     </Section>
   );
 }
-
-export function PlanHabits({ db }: { db: Db }) {
-  const habits = db.settings.strategy.habits;
-  return (
-    <Section title="Habits">
-      {habits.length === 0 ? <EmptyState>No habits set. Add them in Workspace, under Strategy.</EmptyState> : (
-        <ListGroup>{habits.map((h) => <Text key={h} variant="small">{h}</Text>)}</ListGroup>
-      )}
-    </Section>
-  );
-}

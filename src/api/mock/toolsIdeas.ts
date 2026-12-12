@@ -76,7 +76,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
           id, title: f.title, format, platforms: tx.db.settings.templates[format].platforms, pillarId: pillar?.id,
           patternId: counted ? 'pattern-number' : news ? 'pattern-news' : 'pattern-side',
           whyNow: { text: f.why, source: f.source, at: f.savedAt, findIds: [f.id] },
-          shelfLife: counted || news ? 'this-week' : 'few-weeks', status: 'new', listIds: [listId], findIds: [f.id],
+          listIds: [listId], findIds: [f.id],
           brief: { fields: {}, sources: [{ id: newId('src'), title: `${f.source}: ${f.title}`, note: 'The find this came from' }], learnFrom: [], needs: [], sequels: [] },
           createdBy: 'agent', createdAt: mockNow(),
         });
@@ -115,7 +115,6 @@ export function writeBrief(store: Store, ideaId: ID, write: BriefWrite, meta: { 
       }
       tx.put('ideas', ideaId, {
         ...idea,
-        status: idea.status === 'new' ? 'developing' : idea.status,
         brief: {
           ...idea.brief,
           fields,

@@ -72,13 +72,13 @@ export async function plan(ctx: IdeasCtx, thread: string, briefId?: ID) {
   if (!Object.values(db.finds).some((f) => f.kind === 'find')) {
     return ctx.say(thread, "Your inbox is empty, so I have nothing to plan from yet. Add a research topic in Workspace, and new finds arrive each morning. You can also ask me to research a question with \"Research: …\".");
   }
-  // Re-planning the week reconsiders the draft's own ideas too; queued, posted and skipped ones stay out.
-  const bank = planOrder(Object.values(db.ideas).filter((i) => !i.pieceId && i.status !== 'skipped'));
+  // Re-planning the week reconsiders the draft's own ideas too; queued and posted ones stay out.
+  const bank = planOrder(Object.values(db.ideas).filter((i) => !i.pieceId));
   if (bank.length === 0) {
     return ctx.say(thread, 'There are no ideas in your bank to plan yet. Ask me for ideas from this morning\'s finds, or add your own with New idea.');
   }
   const { weekStart, skipped } = planWeek(db, ctx.today);
-  const ideas: PlanIdea[] = bank.map((i) => toPlanIdea(i, db)).map((idea, i) => (briefId && i === 0 ? { ...idea, findIds: [...idea.findIds, briefId] } : idea));
+  const ideas: PlanIdea[] = bank.map((i) => toPlanIdea(i)).map((idea, i) => (briefId && i === 0 ? { ...idea, findIds: [...idea.findIds, briefId] } : idea));
   const { proposal, change } = proposePlanTool(ctx.store, { weekStart, ideas }, ctx.today);
   const full = skipped
     ? `The week of ${fmtDay(skipped.weekStart, true)} is already full (${skipped.committed} h planned of your ${db.settings.weeklyHours}), so this is for the week of ${fmtDay(weekStart, true)}.`

@@ -1,10 +1,11 @@
 // User writes. They go through the same store but record no AgentChange.
 import { outputMoveEffects } from '../../domain/moves';
-import type { Format, ID, ISODate, ISODateTime, Output, Piece, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage } from '../../domain/types';
+import type { Format, ID, ISODate, ISODateTime, Output, OutputField, Piece, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage } from '../../domain/types';
 import { PLATFORM_NAMES } from '../../domain/board';
 import { addDays } from '../../domain/dates';
 import { reworkSlot } from '../../domain/planner';
 import { hookBlock } from '../../domain/script';
+import { afterPostingTasks } from '../../domain/publish';
 import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
 
@@ -15,6 +16,8 @@ function editSlot(tx: Tx, plan: Plan, slot: PlanSlot, patch: Partial<PlanSlot>):
   if ((patch.format || patch.publishDate) && patch.hoursThisWeek === undefined) Object.assign(next, reworkSlot(next, plan.weekStart, tx.db, MOCK_TODAY));
   return next;
 }
+
+const OUTPUT_FIELDS: OutputField[] = ['title', 'subtitle', 'caption', 'description', 'coverText'];
 
 const script = (tx: Tx, pieceId: ID): Script => tx.get('scripts', pieceId) ?? { pieceId, version: 1, blocks: [] };
 const setBlocks = (tx: Tx, pieceId: ID, fn: (blocks: ScriptBlock[]) => ScriptBlock[]) => {
@@ -29,7 +32,24 @@ export function userWrites(store: Store) {
   return {
     updatePiece: (id: ID, patch: Partial<Piece>) => w((tx) => tx.update('pieces', id, patch)),
     moveStage: (id: ID, stage: Stage) => w((tx) => tx.update('pieces', id, { stage })),
-    updateOutput: (id: ID, patch: Partial<Output>) => w((tx) => tx.update('outputs', id, patch)),
+    /** Typing in a post's text field makes that field the user's: from then on the agent only suggests. */
+    updateOutput: (id: ID, patch: Partial<Output>) =>
+      w((tx) => {
+        const o = tx.must('outputs', id);
+        const typed = OUTPUT_FIELDS.filter((f) => f in patch);
+        tx.put('outputs', id, { ...o, ...patch, ...(typed.length ? { userEdited: [...new Set([...(o.userEdited ?? []), ...typed])] } : {}) });
+      }),
+    resolveOutputSuggestion: (outputId: ID, accept: boolean) =>
+      w((tx) => {
+        const o = tx.must('outputs', outputId);
+        if (!o.suggestion) throw new Error('That suggestion is already handled.');
+        tx.put('outputs', outputId, { ...o, ...(accept ? { [o.suggestion.field]: o.suggestion.text } : {}), suggestion: undefined });
+      }),
+    addTask(pieceId: ID, title: string, due?: ISODateTime): ID {
+      const id = newId('task');
+      w((tx) => tx.put('tasks', id, { id, pieceId, title, due, done: false, source: { kind: 'user' } }));
+      return id;
+    },
 
     createPiece({ title, format }: { title: string; format: Format }): ID {
       const id = newId('piece');
@@ -176,9 +196,13 @@ export function userWrites(store: Store) {
         tx.put('plans', planId, { ...plan, slots: ids.flatMap((i) => byId.get(i) ?? []) });
       }),
 
-    /** "Set N reminders": each scheduled output goes to the phone's Today list. */
+    /** "Set N reminders": each scheduled output goes to the phone's Today list, and the after-posting tasks are added. */
     setReminders: (pieceId: ID) =>
       w((tx) => {
+        for (const t of afterPostingTasks(tx.db, pieceId)) {
+          const id = newId('task');
+          tx.put('tasks', id, { id, ...t });
+        }
         for (const o of Object.values(tx.db.outputs)) {
           if (o.pieceId === pieceId && o.scheduledAt && (o.status === 'draft' || o.status === 'ready')) tx.update('outputs', o.id, { status: 'reminder-set' });
         }
@@ -191,7 +215,7 @@ export function userWrites(store: Store) {
         tx.update('outputs', outputId, { status: 'posted', postedAt: mockNow() });
         if (o.kind === 'main') tx.update('pieces', o.pieceId, { stage: 'published' });
       }),
-    enterResult: (r: Result) => w((tx) => tx.put('results', r.outputId, r)),
+    enterResult: (r: Result) => w((tx) => tx.put('results', r.outputId, { ...r, enteredAt: mockNow() })),
     toggleTask: (id: ID) => w((tx) => tx.update('tasks', id, { done: !tx.must('tasks', id).done })),
     updateSettings: (patch: Partial<Settings>) =>
       w((tx) => {

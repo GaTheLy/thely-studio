@@ -28,7 +28,10 @@ export interface CdeApi {
   // user writes (no receipts)
   updatePiece(id: ID, patch: Partial<Piece>): Promise<void>;
   moveStage(id: ID, stage: Stage): Promise<void>;
+  /** Typing in a text field makes it the user's; the agent can then only suggest. */
   updateOutput(id: ID, patch: Partial<Output>): Promise<void>;
+  resolveOutputSuggestion(outputId: ID, accept: boolean): Promise<void>;
+  addTask(pieceId: ID, title: string, due?: ISODateTime): Promise<ID>;
   /** The user's own "New piece". It starts in Queued with the format's template. */
   createPiece(input: { title: string; format: Format }): Promise<ID>;
   /** Drag on the calendar or board strip. `null` puts it back in the unscheduled tray. */
@@ -77,6 +80,10 @@ export interface CdeApi {
   resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;
   /** "Make a shot list": runs set_shot_list on the script's filming notes. */
   makeShotList(pieceId: ID): Promise<AgentChange>;
+  /** The teaser fix: reword the early post and add a task for the link (save_draft). */
+  fixLinkOrder(outputId: ID): Promise<AgentChange>;
+  /** "Paste a screenshot": the agent reads the 48-hour numbers (enter_results). Simulated in phase 1. */
+  readScreenshot(pieceId: ID): Promise<AgentChange>;
 
   /** Sends a line's comment to the agent; its reply is a suggested edit on that line. */
   sendComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;

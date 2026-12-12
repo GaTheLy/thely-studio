@@ -12,7 +12,7 @@ import { useChangeLink } from './useChangeLink';
 const EMPTY: Record<string, string> = {
   ideas: 'Ask for ideas from this morning\'s finds, "Research: a question", or "Plan next week".',
   idea: 'Ask me to research this idea, give you three hooks, write the main content or draft the caption.',
-  piece: 'Ask me to tighten the script, give you three hooks, read it without changing anything, or make a shot list from your filming notes.',
+  piece: 'Ask me to tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions or suggest thumbnails.',
   board: 'Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".',
 };
 

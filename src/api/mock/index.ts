@@ -22,7 +22,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   const today = opts.today ?? MOCK_TODAY;
   const store = createStore(opts.storage);
   const wait = between(opts.latency ?? [150, 400]);
-  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), today });
+  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(opts.agentDelay ? [0, 0] : [250, 250]), today });
   const writes = userWrites(store);
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
@@ -36,11 +36,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   return {
     today: () => today,
     getSnapshot: delayed(() => store.snapshot()),
-    getThread: delayed((thread: string) =>
-      Object.values(store.snapshot().messages)
-        .filter((m) => m.thread === thread)
-        .sort((a, b) => a.at.localeCompare(b.at)),
-    ),
+    // Messages are append-only, so insertion order is conversation order.
+    getThread: delayed((thread: string) => Object.values(store.snapshot().messages).filter((m) => m.thread === thread)),
 
     ...Object.fromEntries(Object.entries(writes).map(([k, fn]) => [k, delayed(fn as (...a: unknown[]) => unknown)])) as {
       [K in keyof typeof writes]: (...a: Parameters<(typeof writes)[K]>) => Promise<ReturnType<(typeof writes)[K]>>;
@@ -54,7 +51,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
         const id = newId('msg');
         tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: mockNow() });
       });
-      void agent.reply(thread);
+      void agent.reply(thread, text);
     }),
     undoChange: delayed((id: string) => store.undo(id)),
     subscribe: (listener) => store.subscribe(listener),

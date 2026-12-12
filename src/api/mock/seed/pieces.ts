@@ -75,7 +75,7 @@ const block = (id: string, pieceId: string, kind: WorkBlock['kind'], date: strin
 });
 
 export const blocks: WorkBlock[] = [
-  block('wb-mr-broll', 'piece-morning-routine', 'broll', '2026-12-13', 1, '07:00', '2 B-roll shots'),
+  block('wb-mr-broll', 'piece-morning-routine', 'broll', '2026-12-11', 1, '07:00', '2 B-roll shots'),
   block('wb-mr-edit-1', 'piece-morning-routine', 'edit', '2026-12-14', 2),
   block('wb-mr-edit-2', 'piece-morning-routine', 'edit', '2026-12-15', 2),
   block('wb-mr-edit-3', 'piece-morning-routine', 'edit', '2026-12-16', 2),
@@ -91,7 +91,7 @@ export const blocks: WorkBlock[] = [
 ];
 
 export const tasks: Task[] = [
-  { id: 'task-mr-broll', pieceId: 'piece-morning-routine', title: 'Film the 2 missing B-roll shots', due: '2026-12-13T07:00', done: false, blocks: 'wb-mr-export', source: { kind: 'agent' } },
+  { id: 'task-mr-broll', pieceId: 'piece-morning-routine', title: 'Film the 2 missing B-roll shots', due: '2026-12-11T07:00', done: false, blocks: 'wb-mr-export', source: { kind: 'agent' } },
   { id: 'task-mr-link', pieceId: 'piece-morning-routine', outputId: 'out-mr-teaser', title: 'Add the YouTube link to the LinkedIn teaser', due: '2026-12-18T19:00', done: false, source: { kind: 'agent' } },
   { id: 'task-sc-pin', pieceId: 'piece-shortcut', outputId: 'out-sc-tiktok', title: 'Pin a comment with the exact setting', due: '2026-12-20T12:30', done: false, source: { kind: 'script-line', blockId: 'sb-sc-08' } },
   { id: 'task-pg-pin', pieceId: 'piece-phone-grey', outputId: 'out-pg-tiktok', title: 'Pin a comment with the grey-scale setting', due: '2026-12-10T12:30', done: false, source: { kind: 'script-line', blockId: 'sb-pg-04' } },

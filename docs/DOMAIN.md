@@ -226,6 +226,9 @@ interface CdeApi {
   updatePiece(id: ID, patch: Partial<Piece>): Promise<void>;
   moveStage(id: ID, stage: Stage): Promise<void>;
   updateOutput(id: ID, patch: Partial<Output>): Promise<void>;
+  createPiece(input: { title: string; format: Format }): Promise<ID>;  // the user's own "New piece", in Queued
+  moveOutput(id: ID, to: ISODateTime | null): Promise<void>;           // calendar drag; null = back to the tray
+  moveBlock(id: ID, date: ISODate): Promise<void>;
   updateScriptBlock(pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>): Promise<void>;  // sets userEdited
   insertScriptBlock(pieceId: ID, afterId: ID | null, block?: Partial<ScriptBlock>): Promise<ID>;
   deleteScriptBlock(pieceId: ID, blockId: ID): Promise<void>;
@@ -310,7 +313,7 @@ Pieces (11 before any plan is approved):
 - Queued: "Why I stopped batch-filming on Sundays" (article, LinkedIn, target Wed 16); "My three-tab browser rule" (short, TikTok/Reels/Shorts, target Thu 17, Doc-style script).
 - Writing: "I tested 4 AI note-takers for a month" (long video, YouTube plus a vertical cut, Timed script v3 with pending agent changes and a comment, target Tue 22); "What a year of posting daily taught me" (article, LinkedIn then Medium, 1,240 words); "Notion vs Obsidian, after three years" (article, Medium, outline).
 - Production: "One shortcut that saves me an hour a week" (short, TikTok/Reels/Shorts, 9 shots, shoot Mon 14, 2 shot, shot 01 has 4 takes with take 3 kept, shot 08's line creates a pin-comment task); "Desk setup, before and after" (photo, Instagram, 12 frames, target Mon 28).
-- Editing: "The morning routine that finally stuck" (long video: YouTube Fri 18 19:00; vertical cut 3:02 to 3:47 to TikTok Sat 19 12:00, Reels Sat 19 12:00, Shorts Sat 19 18:00; LinkedIn teaser Thu 17 08:30, worded "out Friday", with a task to add the link Fri 18 19:00; 2 B-roll shots not filmed, a B-roll task Sun 13 07:00 that blocks export-due Thu 17).
+- Editing: "The morning routine that finally stuck" (long video: YouTube Fri 18 19:00; vertical cut 3:02 to 3:47 to TikTok Sat 19 12:00, Reels Sat 19 12:00, Shorts Sat 19 18:00; LinkedIn teaser Thu 17 08:30, worded "out Friday", with a task to add the link Fri 18 19:00; 2 B-roll shots not filmed, a B-roll task Fri 11 07:00 (with its B-roll block that day) that blocks export-due Thu 17, so on Sat 12 it has slipped and the slip shows on load).
 - Scheduled: "3 subscriptions I cancelled this year" (article, LinkedIn Tue 15 08:30).
 - Published: "My 2026 desk tour" (photo, Instagram, Wed 9 Dec, results entered); "Why my phone is grey all day" (short, TikTok/Reels/Shorts Thu 10, results entered for TikTok and Reels, Shorts empty, the pin-comment task still open).
 
@@ -327,3 +330,5 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 - Long video `spreadDays` is 5 (the "5 to 7 days" in the seed is a range; the planner needs one number).
 - The seed's history (12 pieces from 13 Nov to 4 Dec, plus this week's two) is what backs the three insights.
 - The 1,240-word draft of "What a year of posting daily taught me" is written in M5, with the Draft tab. M2 seeds its first sections.
+- User moves (calendar, board strip, board columns) are user writes: no receipt, but a toast with Undo that writes the old value back. `outputMoveEffects` in `src/domain/moves.ts` decides what else moves with an output (its piece's target date when it's the main post), for both the user and the agent's `reschedule`.
+- The mock agent understands "move <piece or post> to <day> [at <time>]" on the board and calendar thread. It asks before using a day off, and after a move it points out any teaser that now goes out first, offering to reword or move it without changing anything.

@@ -1,0 +1,86 @@
+// Reading what the user typed, for the scripted agent. Deterministic and forgiving.
+import { mainPost } from '../../domain/board';
+import { addDays, timePart, weekday } from '../../domain/dates';
+import type { Db, ID, ISODate, ISODateTime } from '../../domain/types';
+
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const STOP = new Set(['the', 'video', 'post', 'piece', 'one', 'that', 'this', 'my', 'and', 'for', 'a', 'to', 'of', 'i']);
+const OUTPUT_WORDS: Record<string, (label: string, platform: string) => boolean> = {
+  teaser: (l) => /teaser/i.test(l),
+  vertical: (l) => /vertical/i.test(l),
+  tiktok: (_, p) => p === 'tiktok',
+  reels: (_, p) => p === 'reels',
+  shorts: (_, p) => p === 'shorts',
+  linkedin: (_, p) => p === 'linkedin',
+  instagram: (_, p) => p === 'instagram',
+  youtube: (_, p) => p === 'youtube',
+};
+
+const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w));
+
+/** The date after `today` that the words name: "tomorrow", "Friday", "Sat 19", "19 Dec", "19". */
+export function parseDay(text: string, today: ISODate): ISODate | undefined {
+  const t = text.toLowerCase();
+  if (/\btomorrow\b/.test(t)) return addDays(today, 1);
+  const dayName = DAYS.findIndex((d) => new RegExp(`\\b${d}[a-z]*\\b`).test(t));
+  const month = MONTHS.findIndex((m) => new RegExp(`\\b${m}[a-z]*\\b`).test(t));
+  const num = /\b(\d{1,2})(st|nd|rd|th)?\b(?![:.]\d)/.exec(t.replace(/\b\d{1,2}[:.]\d{2}\b/g, ''))?.[1];
+  for (let i = 1; i <= 400; i++) {
+    const d = addDays(today, i);
+    if (dayName >= 0 && weekday(d) !== dayName) continue;
+    if (num && Number(d.slice(8)) !== Number(num)) continue;
+    if (month >= 0 && Number(d.slice(5, 7)) !== month + 1) continue;
+    if (dayName >= 0 || num) return d;
+  }
+  return undefined;
+}
+
+/** "at 10:00", "10.30", "7pm" → "HH:MM". */
+export function parseTime(text: string): string | undefined {
+  const t = text.toLowerCase();
+  const hm = /\b(\d{1,2})[:.](\d{2})\b/.exec(t);
+  if (hm) return `${hm[1]?.padStart(2, '0')}:${hm[2]}`;
+  const ap = /\b(\d{1,2})\s?(am|pm)\b/.exec(t);
+  if (!ap) return undefined;
+  const h = (Number(ap[1]) % 12) + (ap[2] === 'pm' ? 12 : 0);
+  return `${String(h).padStart(2, '0')}:00`;
+}
+
+export type MoveIntent =
+  | { ok: true; outputId: ID; to: ISODateTime }
+  | { ok: false; reason: 'piece' | 'date' | 'unscheduled' };
+
+/** "Move the morning routine to Saturday" → which post, and when. `null` if it isn't a move. */
+export function parseMove(text: string, db: Db, today: ISODate): MoveIntent | null {
+  const m = /^\s*(?:please\s+)?(?:move|reschedule|push)\s+(.+?)\s+to\s+(.+?)\s*[.!?]?\s*$/i.exec(text);
+  if (!m) return null;
+  const [, what = '', when = ''] = m;
+  const asked = words(what);
+
+  let best: { id: ID; score: number } | undefined;
+  let tie = false;
+  for (const p of Object.values(db.pieces)) {
+    if (p.stage === 'published') continue;
+    const title = new Set(words(p.title));
+    const score = asked.filter((w) => title.has(w)).length;
+    if (!score) continue;
+    if (!best || score > best.score) [best, tie] = [{ id: p.id, score }, false];
+    else if (score === best.score) tie = true;
+  }
+  if (!best || tie) return { ok: false, reason: 'piece' };
+
+  const pieceId = best.id;
+  const wanted = asked.find((w) => OUTPUT_WORDS[w]);
+  const output = wanted
+    ? Object.values(db.outputs).find((o) => o.pieceId === pieceId && OUTPUT_WORDS[wanted]?.(o.label, o.platform))
+    : mainPost(db, pieceId);
+  if (!output?.scheduledAt) return { ok: false, reason: 'unscheduled' };
+
+  const day = parseDay(when, today);
+  if (!day) return { ok: false, reason: 'date' };
+  return { ok: true, outputId: output.id, to: `${day}T${parseTime(when) ?? timePart(output.scheduledAt)}` };
+}
+
+export const isYes = (t: string) => /^\s*(yes|yep|yeah|ok|okay|sure|do it|move it anyway|go ahead)\b/i.test(t);
+export const isNo = (t: string) => /^\s*(no|nope|cancel|leave it|don'?t)\b/i.test(t);

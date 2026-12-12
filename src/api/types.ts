@@ -1,5 +1,5 @@
 import type {
-  AgentChange, ChatMessage, Db, ID, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage,
+  AgentChange, ChatMessage, Db, Format, ID, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage,
 } from '../domain/types';
 
 export type DbEvent =
@@ -25,6 +25,11 @@ export interface CdeApi {
   updatePiece(id: ID, patch: Partial<Piece>): Promise<void>;
   moveStage(id: ID, stage: Stage): Promise<void>;
   updateOutput(id: ID, patch: Partial<Output>): Promise<void>;
+  /** The user's own "New piece". It starts in Queued with the format's template. */
+  createPiece(input: { title: string; format: Format }): Promise<ID>;
+  /** Drag on the calendar or board strip. `null` puts it back in the unscheduled tray. */
+  moveOutput(id: ID, to: ISODateTime | null): Promise<void>;
+  moveBlock(id: ID, date: ISODate): Promise<void>;
   updateScriptBlock(pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>): Promise<void>;
   insertScriptBlock(pieceId: ID, afterId: ID | null, block?: Partial<ScriptBlock>): Promise<ID>;
   deleteScriptBlock(pieceId: ID, blockId: ID): Promise<void>;

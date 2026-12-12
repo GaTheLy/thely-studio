@@ -4,6 +4,8 @@ import { PhoneShell } from './mobile/PhoneShell';
 import { EmptyState } from './ui/EmptyState';
 import { KitScreen } from './screens/kit/KitScreen';
 import { DebugScreen } from './screens/debug/DebugScreen';
+import { BoardScreen } from './screens/board/BoardScreen';
+import { CalendarScreen } from './screens/calendar/CalendarScreen';
 
 // ponytail: each screen is an EmptyState until its milestone gives it a folder in src/screens.
 const soon = (text: string) => <EmptyState>{text}</EmptyState>;
@@ -36,8 +38,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/ideas" replace /> },
       { path: 'ideas', element: soon('Ideas, with new finds, chat and the plan tray, is coming in M4.') },
-      { path: 'board', handle: agentPanel, element: soon('The board, with Next 7 days and six stage columns, is coming in M3.') },
-      { path: 'calendar', handle: agentPanel, element: soon('The calendar, with every post, shoot and edit day, is coming in M3.') },
+      { path: 'board', handle: agentPanel, element: <BoardScreen /> },
+      { path: 'calendar', handle: agentPanel, element: <CalendarScreen /> },
       { path: 'pieces/:id/:tab?', handle: agentPanel, element: soon('Pieces, with script, shot list, edit and publish kit, are coming in M5 and M6.') },
       { path: 'workspace', element: <Navigate to="/workspace/agent" replace /> },
       { path: 'workspace/:tab', element: soon('Workspace settings are coming in M7.') },

@@ -85,17 +85,22 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Skeleton` (grey rows in `raised` while data loads; announced as a status).
 - `Sheet` (a right-side drawer for Inbox, Past sessions, change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener.
 - `Kbd`.
+- `Message` (a chat message: the user's in a `raised` bubble, the agent's as plain text with receipts under it) and `Composer` (chat input; Enter sends, Shift+Enter adds a line; a mono context line underneath).
+- `DropZone` (anything you can drop a card or calendar item on; the selection ring shows while dragging over) and `startDrag` / `readDrag` for what's being dragged.
+- `DayCell` (one day on the calendar or the Next 7 days strip: mono date, today in an `ink` pill, days off hatched with "Day off", a drop zone for items).
+- `Toast` (a short note after something the user did, usually with Undo; bottom centre, closes after 8 s but never while hovered or focused). User actions get a toast, never a receipt.
 
 Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.75 on desktop, 20 px on phone, always next to a text label or with `aria-label`.
 
 ## Patterns
 
-- **Agent changed something:** an `AgentCaret` next to the thing, and a `Receipt` in the agent panel. Both link to each other. Undo restores the previous state exactly.
+- **Agent changed something:** an `AgentCaret` next to the thing, and a `Receipt` in the agent panel. Both link to each other: the caret selects its receipt (`?change=<id>`), the receipt's Open goes to the thing. Undo restores the previous state exactly. Carets show for changes made today that haven't been undone.
+- **User moved something:** a `Toast` with Undo. Drag with the mouse, or focus the item and press Alt with an arrow (board cards: ← → between stages; calendar items: ← → a day, ↑ ↓ a week; tray items: ↓ for tomorrow).
 - **Agent wants to change user content:** a `Suggestion` under the block. Nothing else moves.
 - **Pending agent rewrite:** a review bar above the script ("The agent rewrote 4 lines and cut 2 in v3 · 16:51") with Compare with v2, Reject and Accept all; the changed lines are shown as `TrackedChange`.
 - **The agent asks the user to decide:** `DecisionCard`s with consequences, a primary "Do this", and a secondary "Ask me tonight" or "Add it anyway".
 - **Format identity:** a tinted item or a dot. Outlined items (inset ring in the family colour, or `line-strong` for neutral work) mean work blocks or targets, not posts.
-- **Days off:** a diagonal hatch (`bg` and `raised` stripes, 6 px) with the label "Day off".
+- **Days off:** a diagonal hatch (`bg` and `raised` stripes, 6 px; the `hatch` utility in `tokens.css`) with the label "Day off".
 - **Loading:** skeleton rows in `raised`. No spinners on whole pages.
 
 ## Copy

@@ -71,11 +71,11 @@ test('estimated times continue from pinned ones', () => {
   expect(out.map((b) => b.time?.pinned)).toEqual([true, undefined, false, true, false]);
 });
 
-test('slips: the missed B-roll on Mon 14, with three options', () => {
-  expect(slips(db, TODAY)).toEqual([]);
-  const [s] = slips(db, '2026-12-14');
+test('slips: the B-roll missed on Fri 11, with three options', () => {
+  expect(slips(db, '2026-12-11')).toEqual([]);
+  const [s] = slips(db, TODAY);
   expect(s?.title).toBe('Film the 2 missing B-roll shots');
-  expect(s?.options.map((o) => o.title)).toEqual(['Film Tue 15 at 07:00', 'Use stock footage', 'Move the video to Sun 20']);
+  expect(s?.options.map((o) => o.title)).toEqual(['Film Sun 13 at 07:00', 'Use stock footage', 'Move the video to Sun 20']);
   expect(s?.options[0]?.consequence).toBe('Export still makes Thu 17.');
 });
 
@@ -120,4 +120,32 @@ test('labels and tabs', () => {
   expect(pieceTabs(p('piece-desk-tour'))).toEqual(['publish', 'research', 'results']);
   expect(defaultTab(p('piece-morning-routine'))).toBe('edit');
   expect(defaultTab(p('piece-shortcut'))).toBe('shots');
+});
+
+test('card meta lines', async () => {
+  const { cardMeta } = await import('./board');
+  const m = (id: string) => {
+    const p = db.pieces[id];
+    if (!p) throw new Error(id);
+    return cardMeta(p, db);
+  };
+  expect(m('piece-morning-routine')).toBe('Out Fri 18 · export due Thu 17');
+  expect(m('piece-note-takers')).toBe('Script v3 · 6 edits to review · out Tue 22');
+  expect(m('piece-shortcut')).toBe('2 of 9 shot · shoot Mon 14');
+  expect(m('piece-subscriptions')).toBe('Tue 15 · 08:30 · reminder set');
+  expect(m('piece-batch-filming')).toBe('Out Wed 16');
+});
+
+test('carets mark what the agent changed today, until undone', async () => {
+  const { changedToday } = await import('./changes');
+  const marks = changedToday(db, TODAY);
+  expect(marks.get('piece-morning-routine')).toBe('ch-mr-teaser-draft');
+  expect(marks.get('out-mr-youtube')).toBe('ch-mr-reschedule');
+  expect(marks.has('piece-shortcut')).toBe(false);
+});
+
+test('moving the main post moves the target date too', async () => {
+  const { outputMoveEffects } = await import('./moves');
+  expect(outputMoveEffects(db, 'out-mr-youtube', '2026-12-19T19:00').piecePatch).toEqual({ targetDate: '2026-12-19' });
+  expect(outputMoveEffects(db, 'out-mr-teaser', '2026-12-16T08:30').piecePatch).toBeUndefined();
 });

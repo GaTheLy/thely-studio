@@ -1,6 +1,7 @@
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  count?: number;
 }
 
 /** A small set of mutually exclusive views, e.g. script style. */
@@ -28,6 +29,7 @@ export function Segmented<T extends string>({
             className={`h-7 rounded-chip px-3 text-small ${pressed ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink'}`}
           >
             {o.label}
+            {o.count !== undefined && <span className="ml-1.5 font-mono text-micro text-ink-3">{o.count}</span>}
           </button>
         );
       })}

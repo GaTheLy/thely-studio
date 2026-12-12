@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { FileText, GalleryHorizontal, Image, Smartphone, Video } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { familyOf, FORMAT_NAMES, type Format, type FormatFamily } from '../domain/format';
 
 // Full class strings so Tailwind can see them.
@@ -50,16 +50,22 @@ export function FormatTint({
   family,
   outlined,
   children,
+  ...rest
 }: {
   family: FormatFamily | 'neutral';
   outlined?: boolean;
   children: ReactNode;
-}) {
+} & Omit<HTMLAttributes<HTMLDivElement>, 'className'>) {
   const colour =
     family === 'neutral'
       ? 'text-ink-2 shadow-ring-strong'
       : outlined
         ? OUTLINE[family]
         : TINT[family];
-  return <div className={`rounded-chip px-2 py-1 text-caption ${colour}`}>{children}</div>;
+  const interactive = rest.onClick || rest.draggable ? 'cursor-pointer hover:brightness-95' : '';
+  return (
+    <div className={`min-w-0 rounded-chip px-2 py-1 text-caption ${colour} ${interactive}`} {...rest}>
+      {children}
+    </div>
+  );
 }

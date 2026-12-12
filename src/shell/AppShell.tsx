@@ -2,6 +2,7 @@ import { Outlet, useMatches } from 'react-router';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { AgentPanel } from './AgentPanel';
+import { ToastHost } from './Toasts';
 
 /** Routes opt in to the agent panel with `handle: { agentPanel: true }`. */
 function useShowAgentPanel() {
@@ -11,6 +12,7 @@ function useShowAgentPanel() {
 export function AppShell() {
   const showAgent = useShowAgentPanel();
   return (
+    <ToastHost>
     <div className="flex h-full flex-col">
       <div className="flex min-h-0 flex-1">
         <Sidebar />
@@ -21,5 +23,6 @@ export function AppShell() {
       </div>
       <StatusBar />
     </div>
+    </ToastHost>
   );
 }

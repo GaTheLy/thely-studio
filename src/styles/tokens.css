@@ -90,3 +90,8 @@
   --container-ideas: 720px;
   --container-doc: 680px;
 }
+
+/* Days off: diagonal 6 px stripes of bg and raised. */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, var(--color-bg) 0 6px, var(--color-raised) 6px 12px);
+}

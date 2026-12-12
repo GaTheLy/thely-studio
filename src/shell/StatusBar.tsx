@@ -1,11 +1,61 @@
+import { useState } from 'react';
+import { changesToday } from '../domain/changes';
+import { timePart } from '../domain/dates';
+import { useDb, useToday, useUndoChange } from '../hooks/useDb';
+import { Banner, EmptyState, Receipt, ReceiptList, Sheet } from '../ui';
+import { useChangeLink } from './useChangeLink';
+
 export function StatusBar() {
+  const db = useDb();
+  const today = useToday();
+  const undo = useUndoChange();
+  const link = useChangeLink();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const changes = db.data ? changesToday(db.data, today).reverse() : [];
+  const lastResearch = db.data && Object.values(db.data.finds).map((f) => f.savedAt).filter((t) => t.startsWith(today)).sort().pop();
+  const sync = db.data?.settings.phone.lastSync;
+
   return (
     <footer className="flex h-statusbar shrink-0 items-center gap-4 border-t border-line bg-raised px-3 font-mono text-caption text-ink-3">
       <span className="flex items-center gap-1.5">
         <span className="size-1.5 rounded-full bg-ok" aria-hidden />
         Claude Code · your plan
       </span>
-      {/* Research time, agent change count and save state come from the mock db in M2. */}
+      {lastResearch && <span>Research checked {timePart(lastResearch)}</span>}
+      <span className="flex-1" />
+      <button type="button" onClick={() => setOpen(true)} className="rounded-tag px-1 hover:bg-hover hover:text-ink">
+        {changes.length} agent {changes.length === 1 ? 'change' : 'changes'} today
+      </button>
+      <span>Saved on this Mac{sync ? ` · phone synced ${timePart(sync)}` : ''}</span>
+
+      <Sheet open={open} onClose={() => setOpen(false)} title="Agent changes today">
+        {error && <Banner>{error}</Banner>}
+        {db.data && changes.length > 0 ? (
+          <ReceiptList>
+            {changes.map((c) => (
+              <Receipt
+                key={c.id}
+                title={c.summary}
+                tool={c.tool}
+                detail={`${c.detail} · ${timePart(c.at)}`}
+                undone={c.undone}
+                onOpen={() => {
+                  setOpen(false);
+                  if (db.data) link.open(c, db.data);
+                }}
+                onUndo={() => {
+                  setError(undefined);
+                  undo.mutate(c.id, { onError: (e) => setError(e.message) });
+                }}
+              />
+            ))}
+          </ReceiptList>
+        ) : (
+          <EmptyState>Nothing yet today. Every change the agent makes shows up here with Undo.</EmptyState>
+        )}
+      </Sheet>
     </footer>
   );
 }

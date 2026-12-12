@@ -1,6 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
-import type { Db } from '../domain/types';
+import { outputMoveEffects } from '../domain/moves';
+import type { Db, Format, ID, ISODate, ISODateTime, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -29,3 +30,61 @@ export function useAgentState(thread: string) {
 export const useUndoChange = () => useMutation({ mutationFn: (id: string) => api.undoChange(id) });
 export const useResetDemo = () => useMutation({ mutationFn: (mode: 'seed' | 'empty') => api.resetDemo(mode) });
 export const useSendMessage = () => useMutation({ mutationFn: (v: { thread: string; text: string }) => api.sendMessage(v.thread, v.text) });
+
+/** Writes that should show at once (drags). The cache updates now; the db event confirms it. */
+function useOptimistic<V>(fn: (v: V) => Promise<unknown>, apply: (db: Db, v: V) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onMutate: async (v: V) => {
+      await qc.cancelQueries({ queryKey: keys.snapshot });
+      const prev = qc.getQueryData<Db>(keys.snapshot);
+      if (prev) {
+        const next = structuredClone(prev);
+        apply(next, v);
+        qc.setQueryData(keys.snapshot, next);
+      }
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(keys.snapshot, ctx.prev),
+  });
+}
+
+export const useMoveOutput = () =>
+  useOptimistic(
+    (v: { id: ID; to: ISODateTime | null }) => api.moveOutput(v.id, v.to),
+    (db, v) => {
+      const fx = outputMoveEffects(db, v.id, v.to);
+      db.outputs[v.id] = { ...fx.output, ...fx.outputPatch };
+      if (fx.piece && fx.piecePatch) db.pieces[fx.piece.id] = { ...fx.piece, ...fx.piecePatch };
+    },
+  );
+
+export const useMoveBlock = () =>
+  useOptimistic(
+    (v: { id: ID; date: ISODate }) => api.moveBlock(v.id, v.date),
+    (db, v) => {
+      const b = db.blocks[v.id];
+      if (b) db.blocks[v.id] = { ...b, date: v.date };
+    },
+  );
+
+export const useMoveStage = () =>
+  useOptimistic(
+    (v: { id: ID; stage: Stage }) => api.moveStage(v.id, v.stage),
+    (db, v) => {
+      const p = db.pieces[v.id];
+      if (p) db.pieces[v.id] = { ...p, stage: v.stage };
+    },
+  );
+
+export const useToggleTask = () =>
+  useOptimistic(
+    (id: ID) => api.toggleTask(id),
+    (db, id) => {
+      const t = db.tasks[id];
+      if (t) db.tasks[id] = { ...t, done: !t.done };
+    },
+  );
+
+export const useCreatePiece = () => useMutation({ mutationFn: (v: { title: string; format: Format }) => api.createPiece(v) });

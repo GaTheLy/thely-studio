@@ -3,6 +3,7 @@
 import { PLATFORM_NAMES } from '../../domain/board';
 import { addDays, datePart, fmtDay, timePart } from '../../domain/dates';
 import { DEFAULT_POST_TIMES, proposePlan, type PlanIdea } from '../../domain/planner';
+import { outputMoveEffects } from '../../domain/moves';
 import { slips } from '../../domain/slips';
 import type { AgentChange, ID, ISODate, Output } from '../../domain/types';
 import type { RescheduleTarget } from '../types';
@@ -105,8 +106,9 @@ export function reschedule(store: Store, target: RescheduleTarget, opts: { allow
   const oldDate = datePart(output.scheduledAt);
   const { change } = store.write(
     (tx) => {
-      tx.update('outputs', output.id, { scheduledAt: target.to });
-      if (output.kind === 'main' && piece.targetDate === oldDate) tx.update('pieces', piece.id, { targetDate: newDate });
+      const fx = outputMoveEffects(tx.db, output.id, target.to);
+      tx.update('outputs', output.id, fx.outputPatch);
+      if (fx.piecePatch) tx.update('pieces', piece.id, fx.piecePatch);
     },
     { tool: 'reschedule', summary: piece.title, detail: `${fmtDay(oldDate)} → ${fmtDay(newDate, true)}, ${timePart(target.to)}`, target: { kind: 'output', id: output.id } },
   );

@@ -1,6 +1,7 @@
-import { addDays, datePart } from './dates';
+import { addDays, datePart, fmtDay, timePart } from './dates';
 import { familyOf } from './format';
-import { STAGES, type ISODate, type Output, type Piece, type Platform, type Stage } from './types';
+import { wordCount } from './script';
+import { STAGES, type Db, type ISODate, type Output, type Piece, type Platform, type Stage } from './types';
 
 /** Published pieces leave the board this many days after their last post. */
 export const PUBLISHED_WINDOW_DAYS = 7;
@@ -67,4 +68,54 @@ export function outputsLabel(outputs: Output[]): string {
   );
   if (!mains.length) return list(extras);
   return extras.length ? `${list(mains)}, plus ${list(extras)}` : list(mains);
+}
+
+export const STAGE_NAMES: Record<Stage, string> = {
+  queued: 'Queued',
+  writing: 'Writing',
+  production: 'Production',
+  editing: 'Editing',
+  scheduled: 'Scheduled',
+  published: 'Published',
+};
+
+/** The main post's date and time, if it has one. */
+export const mainPost = (db: Db, pieceId: string) =>
+  Object.values(db.outputs)
+    .filter((o) => o.pieceId === pieceId && o.kind === 'main' && o.scheduledAt)
+    .sort((a, b) => (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? ''))[0];
+
+/** The mono line on a board card: what stage it's at, in numbers and dates. */
+export function cardMeta(piece: Piece, db: Db): string {
+  const main = mainPost(db, piece.id);
+  const out = main?.scheduledAt ? `out ${fmtDay(datePart(main.scheduledAt))}` : 'no date yet';
+  const blocks = Object.values(db.blocks).filter((b) => b.pieceId === piece.id).sort((a, b) => a.date.localeCompare(b.date));
+  const script = db.scripts[piece.id];
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  switch (piece.stage) {
+    case 'queued':
+      return cap(out);
+    case 'writing': {
+      const pending = script?.blocks.filter((b) => b.change?.kind === 'delete').length ?? 0;
+      if (script && pending) return `Script v${script.version} · ${pending} edits to review · ${out}`;
+      const words = script?.blocks.reduce((n, b) => n + wordCount(b.audio), 0) ?? 0;
+      return `${words.toLocaleString('en-GB')} words · ${out}`;
+    }
+    case 'production': {
+      const shots = Object.values(db.shots).filter((s) => s.pieceId === piece.id);
+      const shoot = blocks.find((b) => b.kind === 'shoot');
+      return [shots.length ? `${shots.filter((s) => s.done).length} of ${shots.length} shot` : '', shoot ? `shoot ${fmtDay(shoot.date)}` : out].filter(Boolean).join(' · ');
+    }
+    case 'editing': {
+      const exp = blocks.find((b) => b.kind === 'export-due');
+      return [cap(out), exp ? `export due ${fmtDay(exp.date)}` : ''].filter(Boolean).join(' · ');
+    }
+    case 'scheduled': {
+      if (!main?.scheduledAt) return 'No date yet';
+      const reminders = Object.values(db.outputs).some((o) => o.pieceId === piece.id && o.status === 'reminder-set');
+      return `${fmtDay(datePart(main.scheduledAt))} · ${timePart(main.scheduledAt)}${reminders ? ' · reminder set' : ''}`;
+    }
+    case 'published':
+      return main?.scheduledAt ? `Out ${fmtDay(datePart(main.scheduledAt))}` : 'Out';
+  }
 }

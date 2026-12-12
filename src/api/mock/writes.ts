@@ -1,5 +1,7 @@
 // User writes. They go through the same store but record no AgentChange.
-import type { ID, Output, Piece, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage } from '../../domain/types';
+import { outputMoveEffects } from '../../domain/moves';
+import type { Format, ID, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage } from '../../domain/types';
+import { PLATFORM_NAMES } from '../../domain/board';
 import { mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
 
@@ -17,6 +19,27 @@ export function userWrites(store: Store) {
     updatePiece: (id: ID, patch: Partial<Piece>) => w((tx) => tx.update('pieces', id, patch)),
     moveStage: (id: ID, stage: Stage) => w((tx) => tx.update('pieces', id, { stage })),
     updateOutput: (id: ID, patch: Partial<Output>) => w((tx) => tx.update('outputs', id, patch)),
+
+    createPiece({ title, format }: { title: string; format: Format }): ID {
+      const id = newId('piece');
+      w((tx) => {
+        const t = tx.db.settings.templates[format];
+        tx.put('pieces', id, { id, title: title.trim() || 'Untitled piece', format, stage: 'queued', scriptStyle: t.scriptStyle, hasShotList: t.shotList, findIds: [], createdBy: 'user' });
+        tx.put('scripts', id, { pieceId: id, version: 1, blocks: [] });
+        for (const platform of t.platforms) {
+          const oid = newId('out');
+          tx.put('outputs', oid, { id: oid, pieceId: id, platform, kind: 'main', label: PLATFORM_NAMES[platform], status: 'draft' });
+        }
+      });
+      return id;
+    },
+    moveOutput: (id: ID, to: ISODateTime | null) =>
+      w((tx) => {
+        const fx = outputMoveEffects(tx.db, id, to);
+        tx.update('outputs', id, fx.outputPatch);
+        if (fx.piece && fx.piecePatch) tx.update('pieces', fx.piece.id, fx.piecePatch);
+      }),
+    moveBlock: (id: ID, date: ISODate) => w((tx) => tx.update('blocks', id, { date })),
 
     /** Typing in a block marks it user-edited for good: from then on the agent can only suggest. */
     updateScriptBlock: (pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>) =>

@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 
 type CaretKind = 'changed' | 'suggested';
@@ -32,12 +32,25 @@ export interface ReceiptProps {
   undone?: boolean;
   onUndo?: () => void;
   onOpen?: () => void;
+  /** Highlighted because its caret was clicked. */
+  selected?: boolean;
+  id?: string;
 }
 
 /** What the agent did: caret, title, mono tool and detail, then Undo or Open. */
-export function Receipt({ title, tool, detail, undone, onUndo, onOpen }: ReceiptProps) {
+export function Receipt({ title, tool, detail, undone, onUndo, onOpen, selected, id }: ReceiptProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const undoing = useRef(false);
+  // The Undo button disappears once undone; keep keyboard focus on the receipt instead of losing it.
+  useEffect(() => {
+    if (undone && undoing.current) ref.current?.focus();
+    undoing.current = false;
+  }, [undone]);
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
   return (
-    <div className="flex items-start gap-2 rounded-control bg-bg px-2 py-2">
+    <div ref={ref} id={id} tabIndex={-1} className={`flex items-start gap-2 rounded-control bg-bg px-2 py-2 ${selected ? 'shadow-selected' : ''}`}>
       {undone ? <span className="size-4 shrink-0" /> : <AgentCaret />}
       <div className="flex min-w-0 flex-1 flex-col">
         <span className={`text-small ${undone ? 'text-ink-3' : 'text-ink'}`}>{title}</span>
@@ -50,7 +63,14 @@ export function Receipt({ title, tool, detail, undone, onUndo, onOpen }: Receipt
       ) : (
         <div className="flex gap-1">
           {onOpen && <Button size="sm" variant="ghost" onClick={onOpen}>Open</Button>}
-          {onUndo && <Button size="sm" variant="ghost" onClick={onUndo}>Undo</Button>}
+          {onUndo && (
+            <Button size="sm" variant="ghost" onClick={() => {
+              undoing.current = true;
+              onUndo();
+            }}>
+              Undo
+            </Button>
+          )}
         </div>
       )}
     </div>

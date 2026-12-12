@@ -125,7 +125,7 @@ describe('agent tools', () => {
 
   test('a slip changes nothing until an option is picked', () => {
     const store = createStore();
-    const c = resolveSlip(store, 'task-mr-broll', 'move', '2026-12-14');
+    const c = resolveSlip(store, 'task-mr-broll', 'move');
     const db = store.read();
     expect(db.outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-20T19:00');
     expect(db.outputs['out-mr-teaser']?.scheduledAt).toBe('2026-12-19T08:30');

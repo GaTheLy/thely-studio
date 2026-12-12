@@ -2,6 +2,7 @@ import { PageHeader } from '../../ui';
 import { KitAgent } from './KitAgent';
 import { KitBasics } from './KitBasics';
 import { KitForms } from './KitForms';
+import { KitSchedule } from './KitSchedule';
 
 /** Living style guide: every src/ui component in every state. */
 export function KitScreen() {
@@ -11,6 +12,7 @@ export function KitScreen() {
       <KitBasics />
       <KitForms />
       <KitAgent />
+      <KitSchedule />
     </div>
   );
 }

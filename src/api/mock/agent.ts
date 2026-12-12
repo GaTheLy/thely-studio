@@ -1,27 +1,81 @@
-// The scripted agent. Deterministic. Intents are added milestone by milestone
-// (board and calendar in M3, Ideas in M4, pieces in M5); until then it answers honestly.
-import { fmtDay } from '../../domain/dates';
+// The scripted agent. Deterministic. Intents are added milestone by milestone:
+// board and calendar now (M3), Ideas in M4, pieces in M5. Otherwise it answers honestly.
+import { fmtDay, datePart, timePart } from '../../domain/dates';
+import { linkOrderProblems } from '../../domain/links';
 import { slips } from '../../domain/slips';
-import type { ID, ISODate } from '../../domain/types';
+import type { ID, ISODate, ISODateTime } from '../../domain/types';
 import { mockNow } from './clock';
+import { isNo, isYes, parseMove } from './intents';
 import { newId, type Store } from './store';
+import { DayOffError, reschedule } from './tools';
 
 export const FALLBACK_REPLY = "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Plan next week'.";
 
-export function createAgent(store: Store, opts: { think: () => Promise<void>; today: ISODate }) {
+const MOVE_HELP: Record<'piece' | 'date' | 'unscheduled', string> = {
+  piece: 'I couldn\'t tell which piece you mean. Try "Move the morning routine to Sat 19".',
+  date: 'I couldn\'t read the day. Try "Friday", "Sat 19" or "19 Dec at 10:00".',
+  unscheduled: "That post has no date yet. Drag it from the unscheduled tray on the calendar, or tell me the day and I'll set it.",
+};
+
+export function createAgent(store: Store, opts: { think: () => Promise<void>; chunk: () => Promise<void>; today: ISODate }) {
+  /** Waiting for a yes or no before moving onto a day off. One per thread. */
+  const pending = new Map<string, { outputId: ID; to: ISODateTime }>();
+
   // Chat messages are conversation, not data changes, so they carry no receipt of their own.
-  const post = (thread: string, text: string, changeIds: ID[] = []) =>
-    store.write((tx) => {
-      const id = newId('msg');
-      tx.put('messages', id, { id, thread, role: 'agent', text, changeIds, at: mockNow() });
-    });
+  async function say(thread: string, text: string, changeIds: ID[] = []) {
+    const parts = text.match(/[^.?]+[.?]?\s*/g) ?? [text];
+    const id = newId('msg');
+    let sofar = '';
+    for (const [i, part] of parts.entries()) {
+      sofar += part;
+      const t = sofar.trim();
+      store.write((tx) => tx.put('messages', id, { id, thread, role: 'agent', text: t, changeIds, at: mockNow() }));
+      if (i < parts.length - 1) await opts.chunk();
+    }
+  }
+
+  async function move(thread: string, outputId: ID, to: ISODateTime, allowDayOff = false) {
+    try {
+      const change = reschedule(store, { kind: 'output', id: outputId, to }, { allowDayOff });
+      const db = store.read();
+      const output = db.outputs[outputId];
+      const title = output ? db.pieces[output.pieceId]?.title : undefined;
+      let text = `Moved "${title}" to ${fmtDay(datePart(to), true)} at ${timePart(to)}.`;
+      const problem = linkOrderProblems(Object.values(db.outputs), Object.values(db.tasks)).find((p) => p.targetId === outputId);
+      const early = problem && db.outputs[problem.outputId];
+      if (problem && early?.scheduledAt) {
+        text += ` The ${early.label} still goes out before it, on ${fmtDay(datePart(early.scheduledAt))}. I can reword it to say "${problem.reword}", or move it. I haven't changed it.`;
+      }
+      await say(thread, text, [change.id]);
+    } catch (err) {
+      if (!(err instanceof DayOffError)) throw err;
+      pending.set(thread, { outputId, to });
+      await say(thread, `${err.message.replace('.', '')}, so I haven't moved anything. Move it there anyway?`);
+    }
+  }
 
   return {
-    async reply(thread: string) {
+    async reply(thread: string, text: string) {
       store.emit({ type: 'agent', thread, state: 'working' });
-      await opts.think();
-      post(thread, FALLBACK_REPLY);
-      store.emit({ type: 'agent', thread, state: 'idle' });
+      try {
+        await opts.think();
+        const wait = pending.get(thread);
+        if (wait && (isYes(text) || isNo(text))) {
+          pending.delete(thread);
+          if (isYes(text)) await move(thread, wait.outputId, wait.to, true);
+          else await say(thread, 'Okay. Nothing moved.');
+          return;
+        }
+        pending.delete(thread);
+        const intent = thread === 'board' ? parseMove(text, store.read(), opts.today) : null;
+        if (!intent) return await say(thread, FALLBACK_REPLY);
+        if (!intent.ok) return await say(thread, MOVE_HELP[intent.reason]);
+        await move(thread, intent.outputId, intent.to);
+      } catch (err) {
+        await say(thread, `That didn't work: ${err instanceof Error ? err.message : 'something went wrong'}. Nothing changed.`);
+      } finally {
+        store.emit({ type: 'agent', thread, state: 'idle' });
+      }
     },
 
     /** Once per mock morning: raise slips on the piece's thread and the board. Changes nothing else. */
@@ -32,7 +86,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; to
       store.write((tx) => {
         for (const slip of found) {
           const title = tx.db.pieces[slip.pieceId]?.title ?? 'A piece';
-          const text = `"${slip.title}" is overdue, and it blocks ${fmtDay(slip.blockDate)} for "${title}". I've listed your options. Nothing changes until you pick one.`;
+          const text = `"${slip.title}" is overdue, and it blocks ${fmtDay(slip.blockDate)} for "${title}". I've listed your options on its Edit tab. Nothing changes until you pick one.`;
           for (const thread of [`piece:${slip.pieceId}`, 'board']) {
             const id = newId('msg');
             tx.put('messages', id, { id, thread, role: 'agent', text, changeIds: [], at: mockNow() });

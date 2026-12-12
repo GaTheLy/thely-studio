@@ -1,0 +1,118 @@
+# CDE, Content Development Environment
+
+CDE is a desktop app for content creators. It runs the creator's own Claude Code (their own Claude plan) as an agent inside a workspace built for content: ideas and research, a board, a calendar, scripts, shot lists, editing prep, publishing kits and results. The agent changes the creator's data through named tools, and every change it makes is visible and can be undone.
+
+It is niche-agnostic. A baker, a fitness coach and a tech reviewer should all feel at home.
+
+## Current phase: frontend with a mock backend
+
+We are building the frontend first, running in the browser, against a fake backend that lives in memory. The goal is to get every flow right before any real backend, AI or desktop packaging exists.
+
+In this phase:
+- No Electron, no SQLite, no real Claude Code, no network calls. Everything runs in the browser.
+- The mock backend sits behind the same typed interface the real backend will implement later (see Architecture).
+- The mock agent is scripted. It calls the same named tools the real agent will call, so the UI is exercised exactly as it will be later.
+
+Read `docs/ROADMAP.md` for the build order. Work one milestone at a time.
+
+## Stack
+
+- Vite, React, TypeScript (strict), React Router, TanStack Query, Tailwind CSS.
+- Vitest for unit tests of `src/domain` and the mock backend.
+- Fonts: Geist and Geist Mono, self-hosted through Fontsource.
+- Pin exact versions in `package.json`. Choose current stable releases, not betas.
+- Add a dependency only when it clearly saves work (for example dnd-kit for drag and drop). Ask before adding anything large.
+
+## Commands
+
+Keep these working at all times:
+- `npm run dev`: start the app
+- `npm run build`: production build
+- `npm run typecheck`: `tsc --noEmit`
+- `npm test`: Vitest
+- `npm run lint`: ESLint
+
+## Architecture
+
+```
+src/
+  domain/      types and pure rules: planner, capacity, calendar derivation, validation. No React, no I/O. Unit tested.
+  api/
+    types.ts   the CdeApi interface. The only way the UI reads or changes data.
+    mock/      the phase 1 implementation: in-memory db, seed data, tools, scripted agent
+    index.ts   exports the active implementation (mock for now)
+  hooks/       TanStack Query hooks wrapping CdeApi, one place for query keys and invalidation
+  ui/          the component kit. Every screen is built from these.
+  shell/       app frame: sidebar, status bar, agent panel
+  screens/     one folder per screen
+  mobile/      phone screens, served at /m/* in a phone-width layout
+```
+
+Rules:
+- Screens never import from `api/mock`. They use hooks, and hooks use `CdeApi`.
+- Business rules (capacity, days off, what goes on the calendar, the rule that a teaser can't go out before what it links to) live in `src/domain` as pure functions with tests. The mock backend and the UI both call them. They must not be duplicated inside components.
+- Every write through `CdeApi` that the agent makes produces an `AgentChange` record with an undo patch. User writes don't create receipts.
+- The mock db persists to localStorage and has a "Reset demo data" action (in Workspace > Advanced, and on `?reset=1`).
+- Mock calls wait 150 to 400 ms, so loading states are real.
+- "Today" in the mock is fixed at Saturday 12 December 2026 (`MOCK_TODAY` in `api/mock/clock.ts`), so seed data always lines up. Domain code takes "today" as an argument and never reads the system clock.
+
+The full data model, tool list and seed data are in `docs/DOMAIN.md`.
+
+## Design system: follow it exactly
+
+The mockups drifted because each screen was styled by hand. The fix is that nobody styles by hand: tokens live in one place and screens are built only from `src/ui`.
+
+- Use only the tokens defined in `src/styles/tokens.css` (one Tailwind v4 `@theme` block; there is no `tailwind.config`), listed in `docs/DESIGN.md`. Tailwind's default palette, radii, shadows and type scale are cleared, so only tokens exist. No raw hex values, no arbitrary Tailwind values like `p-[13px]`. `npm run lint` fails on both anywhere in `src`.
+- Build screens only from `src/ui` components. If a screen needs something new, add it to `src/ui` first and document it in `docs/DESIGN.md`.
+- The accent (vermilion, `accent`) means one thing: the agent changed or suggested this. It is never used for buttons, links, focus rings or decoration.
+- Format colours (video blue, article green, photo amber) mark a format's identity, as a dot, a tinted calendar item or a chip. They are never used for chrome.
+- Primary buttons are near-black. One primary action per area.
+- Sentence case everywhere. No emoji. No gradients. No coloured left-border cards. No glassmorphism.
+- 4 px spacing grid. Geist for text; Geist Mono for times, dates, counts and tool names.
+- Light theme only in phase 1, but every colour goes through a token so dark mode can be added later.
+
+## Product rules: never break these
+
+These came out of two rounds of review with a working creator. Each one fixed a real problem.
+
+1. Everything the agent writes, the user can edit by hand: scripts, timestamps, shot lists, captions, plans, dates.
+2. The agent suggests, it never overwrites. If the user has edited a block, the agent can only attach a suggestion to it, which the user accepts or dismisses.
+3. Every agent change shows a receipt (tool name plus a short summary) with Undo, in the agent panel and next to the thing it changed (the accent caret).
+4. Nothing reaches the board without the user approving it. Approving a plan is the only path from Ideas onto the board.
+5. One piece has many outputs (posts). A video can go to YouTube, with a vertical cut posted to TikTok, Reels and Shorts, plus a LinkedIn teaser. Board cards show the piece. The calendar shows every output.
+6. The planner respects the creator's weekly hours, days off and how long each format takes them. It says so when a request would overload the week, and offers choices, including "add it anyway".
+7. The calendar is derived from the same data as the publish kit and the plan. Posts, shoot days, edit days, B-roll and export deadlines all appear. Nothing is entered twice.
+8. CDE does not post for the creator. A scheduled time means a reminder on their phone, with the caption ready to copy. A post counts as out only after they tap "I posted it".
+9. An output that links to another output can't be scheduled before the one it links to goes live. The agent catches this and offers to reword it or move it.
+10. The agent shows only reasons it can back up with data CDE actually has: the creator's research topics, public counts on a source, numbers they typed into Results. It never claims to have read comments or analytics it doesn't have.
+11. Anything learned from history (times per format, brand voice, what's working) starts as a labelled guess for new creators: "Starting guess, adjusts after your first 3 pieces".
+12. Script style is per piece and switchable at any time without losing text: Doc, Two columns, or Timed. The shot list is optional.
+13. When a plan slips (a task past its date that endangers a deadline), the agent raises it and offers options. It changes nothing until the user picks.
+14. Developer details (terminal, MCP, tool counts) are hidden behind Workspace > Advanced. Copy is written for creators.
+
+## Conventions
+
+- TypeScript strict. No `any`. No non-null assertions to silence errors.
+- Components stay small. If a file passes about 250 lines, split it.
+- Dates are ISO strings (`2026-12-18`, `2026-12-18T19:00`), local time, no time zones in phase 1.
+- IDs are short readable strings in seed data (`piece-morning-routine`), random elsewhere.
+- Accessibility: real `<button>`, `<a>` and labelled inputs, visible focus, keyboard support for tabs, menus and the board.
+- Copy: plain English, short sentences, no hype, no exclamation marks. Say what happened and what the user can do.
+
+## Definition of done for a screen
+
+- `typecheck`, `lint` and `test` pass.
+- Built only from `src/ui` and tokens.
+- Works with the seed data and with an empty state (Workspace > Advanced > "Start empty").
+- Every agent change on it shows a receipt and can be undone.
+- Meets its checklist in `docs/PRODUCT.md`.
+- You opened it in the browser and checked it at 1440 × 900 and at 1280 × 800.
+
+## Reference
+
+- `docs/PRODUCT.md`: screens, flows and the checklist for each
+- `docs/DOMAIN.md`: data model, derived rules, agent tools, seed data, mock agent behaviour
+- `docs/DESIGN.md`: tokens, type, components, patterns, copy
+- `docs/ROADMAP.md`: milestones for phase 1, and what comes after
+
+If the mockups and these docs disagree, the docs win.

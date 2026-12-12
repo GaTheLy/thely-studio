@@ -63,11 +63,13 @@ A single column (max 720 px), chat-first, with a sticky plan tray above the comp
 - [ ] Clicking a card opens the piece on the tab that matches its stage.
 
 ### 4. Calendar (`/calendar`)
-- [ ] Month view (week view can be a stub). Today marked. Previous and next month.
+- [ ] Month and week views, chosen in the URL. Today marked. Previous and next, and Today.
+- [ ] Month: equal squares filling the height; what doesn't fit becomes "N more", which opens that day's list.
+- [ ] Week: an all-day row (untimed work, days off) and an hour grid; posts at their time, work for its hours; drag or Alt + arrows to change the day or the time.
 - [ ] One item per output: time, platform and title, tinted by format.
 - [ ] Work blocks (shoot, edit, B-roll, export due, target) are outlined, not filled.
 - [ ] Days off are hatched and labelled "Day off". Nothing auto-planned may land on them.
-- [ ] Unscheduled tray above the grid. Drag onto a day to schedule.
+- [ ] Unscheduled tray above the grid, one row of fixed height that scrolls sideways, so the grid never moves. Drag onto a day (or a time in week view) to schedule.
 - [ ] Footer note: "Times are reminders. CDE does not post for you yet."
 - [ ] Moving an item here moves it everywhere (publish kit, board meta, Next 7 days).
 

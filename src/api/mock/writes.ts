@@ -39,7 +39,7 @@ export function userWrites(store: Store) {
         tx.update('outputs', id, fx.outputPatch);
         if (fx.piece && fx.piecePatch) tx.update('pieces', fx.piece.id, fx.piecePatch);
       }),
-    moveBlock: (id: ID, date: ISODate) => w((tx) => tx.update('blocks', id, { date })),
+    moveBlock: (id: ID, date: ISODate, time?: string | null) => w((tx) => tx.update('blocks', id, time === undefined ? { date } : { date, time: time ?? undefined })),
 
     /** Typing in a block marks it user-edited for good: from then on the agent can only suggest. */
     updateScriptBlock: (pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>) =>

@@ -90,7 +90,9 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Kbd`.
 - `Message` (a chat message: the user's in a `raised` bubble on the right, the agent's as plain text with receipts under it), `MessageTime` ("Today, 16:42", centred mono, where a day starts) and `Composer` (one box: "Message the agent", then the mono context line and a black Send button; Enter sends, Shift+Enter adds a line).
 - `DropZone` (anything you can drop a card or calendar item on; the selection ring shows while dragging over) and `startDrag` / `readDrag` for what's being dragged.
-- `DayCell` (one day, and a drop zone). `cell`: a square in the month grid, whose hairlines come from the grid (`gap-px` over `line`); today's number in an `ink` circle; days outside the month on `bg`. `column`: a day in the Next 7 days strip, under a mono header with a hairline, or a 2 px `ink` line and "· today". Days off are hatched with "Day off" in both.
+- `DayNumber` (a day's number; today's in an `ink` circle; grows for "1 Dec").
+- `Popover` (a small panel by the thing that opened it, like a day's full list from "+N more"; native popover, so Escape and a click outside close it; focus moves into it).
+- `DayCell` (one day, and a drop zone). `cell`: a square in the month grid, whose hairlines come from the grid (`gap-px` over `line`); all squares are the same size and clip what doesn't fit; days outside the month on `bg`. `column`: a day in the Next 7 days strip, under a mono header with a hairline, or a 2 px `ink` line and "· today". Days off are hatched with "Day off" in both.
 - `Toast` (a short note after something the user did, usually with Undo; bottom centre, closes after 8 s but never while hovered or focused). User actions get a toast, never a receipt.
 
 Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.75 on desktop, 20 px on phone, always next to a text label or with `aria-label`.
@@ -98,11 +100,12 @@ Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.7
 ## Patterns
 
 - **Agent changed something:** an `AgentCaret` next to the thing, and a `Receipt` in the agent panel. Both link to each other: the caret selects its receipt (`?change=<id>`), the receipt's Open goes to the thing. Undo restores the previous state exactly. Carets show for changes made today that haven't been undone.
-- **User moved something:** a `Toast` with Undo. Drag with the mouse, or focus the item and press Alt with an arrow (board cards: ← → between stages; calendar items: ← → a day, ↑ ↓ a week; tray items: ↓ for tomorrow).
+- **User moved something:** a `Toast` with Undo. Drag with the mouse, or focus the item and press Alt with an arrow (board cards: ← → between stages; calendar items: ← → a day, ↑ ↓ a week in month view or 30 minutes in week view; tray items: ↓ for tomorrow).
 - **Agent wants to change user content:** a `Suggestion` under the block. Nothing else moves.
 - **Pending agent rewrite:** a review bar above the script ("The agent rewrote 4 lines and cut 2 in v3 · 16:51") with Compare with v2, Reject and Accept all; the changed lines are shown as `TrackedChange`.
 - **The agent asks the user to decide:** `DecisionCard`s with consequences, a primary "Do this", and a secondary "Ask me tonight" or "Add it anyway".
 - **Format identity:** a tinted item or a dot. Outlined items (inset ring in the family colour, or `line-strong` for neutral work) mean work blocks or targets, not posts.
+- **Calendar:** month and week, like a familiar calendar app. Month: equal squares that fill the height, one-line items (marker, time, title), then "N more" opening that day's list. Week: day headers, an all-day row for untimed work and days off, then a 24-hour grid that opens at 07:00 (48 px an hour); posts take 30 minutes, work its hours; overlapping items share the width; drops snap to 15 minutes. Unscheduled posts sit in one fixed-height row above, which scrolls sideways.
 - **Days off:** a diagonal hatch (`bg` and `raised` stripes, 6 px; the `hatch` utility in `tokens.css`) with the label "Day off".
 - **Loading:** skeleton rows in `raised`. No spinners on whole pages.
 

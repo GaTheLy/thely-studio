@@ -23,3 +23,4 @@ export * from './drag';
 export * from './DropZone';
 export * from './Message';
 export * from './Toast';
+export * from './Popover';

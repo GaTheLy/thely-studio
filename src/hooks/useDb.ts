@@ -62,10 +62,10 @@ export const useMoveOutput = () =>
 
 export const useMoveBlock = () =>
   useOptimistic(
-    (v: { id: ID; date: ISODate }) => api.moveBlock(v.id, v.date),
+    (v: { id: ID; date: ISODate; time?: string | null }) => api.moveBlock(v.id, v.date, v.time),
     (db, v) => {
       const b = db.blocks[v.id];
-      if (b) db.blocks[v.id] = { ...b, date: v.date };
+      if (b) db.blocks[v.id] = { ...b, date: v.date, ...(v.time === undefined ? {} : { time: v.time ?? undefined }) };
     },
   );
 

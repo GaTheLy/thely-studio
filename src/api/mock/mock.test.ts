@@ -141,3 +141,13 @@ describe('agent tools', () => {
     expect(thread.at(-1)).toMatchObject({ role: 'agent', text: expect.stringContaining('In the demo I can') });
   });
 });
+
+test('a work block can get a time on the week grid and lose it again on undo', async () => {
+  const api = createMockApi({ storage: memory(), latency: [0, 0] });
+  await api.moveBlock('wb-mr-edit-1', '2026-12-15', '10:00');
+  expect((await api.getSnapshot()).blocks['wb-mr-edit-1']).toMatchObject({ date: '2026-12-15', time: '10:00' });
+  await api.moveBlock('wb-mr-edit-1', '2026-12-14', null);
+  const b = (await api.getSnapshot()).blocks['wb-mr-edit-1'];
+  expect(b?.date).toBe('2026-12-14');
+  expect(b?.time).toBeUndefined();
+});

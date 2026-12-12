@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Button, Composer, DayCell, FormatLegend, FormatMarker, FormatTint, Message, MessageTime, Receipt, ReceiptList, Section, Text, Toast, TrayChip } from '../../ui';
+import { Button, Composer, DayCell, DayNumber, Popover, FormatLegend, FormatMarker, FormatTint, Message, MessageTime, Receipt, ReceiptList, Section, Text, Toast, TrayChip } from '../../ui';
 import { Demo } from './Demo';
 
 export function KitSchedule() {
   const [dropped, setDropped] = useState<string>();
   const [toast, setToast] = useState(true);
   const [sent, setSent] = useState<string[]>([]);
+  const [pop, setPop] = useState<HTMLElement | null>(null);
 
   return (
     <>
@@ -34,6 +35,16 @@ export function KitSchedule() {
           <FormatMarker family="video" /> <FormatMarker family="article" hollow /> <FormatMarker family="neutral" hollow />
           <FormatLegend note="Filled: a post, one per platform. Outline: shoot, edit or target" />
           <TrayChip family="article" draggable onDragStart={() => undefined}>Notion vs Obsidian</TrayChip>
+        </Demo>
+        <Demo label="DayNumber, Popover">
+          <DayNumber>7</DayNumber><DayNumber today>12</DayNumber><DayNumber muted>30</DayNumber><DayNumber>1 Dec</DayNumber>
+          <Button size="sm" onClick={(e) => setPop(e.currentTarget)}>3 more</Button>
+          {pop && (
+            <Popover anchor={pop} title="Fri 4 Dec" onClose={() => setPop(null)}>
+              <FormatTint family="video" dense>12:00 · TikTok</FormatTint>
+              <FormatTint family="video" dense>18:00 · Shorts</FormatTint>
+            </Popover>
+          )}
         </Demo>
         {dropped && <Text variant="small" tone="muted">Dropped {dropped}.</Text>}
       </Section>

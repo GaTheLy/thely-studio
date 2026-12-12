@@ -228,7 +228,7 @@ interface CdeApi {
   updateOutput(id: ID, patch: Partial<Output>): Promise<void>;
   createPiece(input: { title: string; format: Format }): Promise<ID>;  // the user's own "New piece", in Queued
   moveOutput(id: ID, to: ISODateTime | null): Promise<void>;           // calendar drag; null = back to the tray
-  moveBlock(id: ID, date: ISODate): Promise<void>;
+  moveBlock(id: ID, date: ISODate, time?: string | null): Promise<void>;  // time: dropped at an hour; null: untimed again
   updateScriptBlock(pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>): Promise<void>;  // sets userEdited
   insertScriptBlock(pieceId: ID, afterId: ID | null, block?: Partial<ScriptBlock>): Promise<ID>;
   deleteScriptBlock(pieceId: ID, blockId: ID): Promise<void>;

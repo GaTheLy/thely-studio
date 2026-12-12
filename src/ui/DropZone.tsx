@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type DragEvent, type ReactNode } from 'react';
 import { isCdeDrag, readDrag, type DragItem } from './drag';
 
 /** Something you can drop a card or calendar item on. Shows the selection ring while over. */
-export function DropZone({ onDropItem, label, children, fill = false }: { onDropItem: (item: DragItem) => void; label: string; children: ReactNode; fill?: boolean }) {
+/** `onDropItem` also gets the drop event, so a time grid can read where it landed. */
+export function DropZone({ onDropItem, label, children, fill = false }: { onDropItem: (item: DragItem, e: DragEvent<HTMLDivElement>) => void; label: string; children: ReactNode; fill?: boolean }) {
   const [over, setOver] = useState(false);
   return (
     <div
@@ -20,9 +21,9 @@ export function DropZone({ onDropItem, label, children, fill = false }: { onDrop
         e.preventDefault();
         setOver(false);
         const item = readDrag(e);
-        if (item) onDropItem(item);
+        if (item) onDropItem(item, e);
       }}
-      className={`flex flex-col gap-2 rounded-card ${fill ? 'min-h-0 flex-1' : ''} ${over ? 'shadow-selected' : ''}`}
+      className={`relative flex flex-col gap-2 rounded-card ${fill ? 'min-h-0 flex-1' : ''} ${over ? 'shadow-selected' : ''}`}
     >
       {children}
     </div>

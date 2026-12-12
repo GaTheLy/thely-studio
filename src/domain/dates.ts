@@ -31,3 +31,14 @@ export const fmtDay = (d: ISODate, withMonth = false) => {
 
 /** Mon 21 → Wed 23 as "Mon 21 to Wed 23"; a single day as "Mon 21". */
 export const fmtRange = (from: ISODate, to: ISODate) => (from === to ? fmtDay(from) : `${fmtDay(from)} to ${fmtDay(to)}`);
+
+/** "07:30" → 450 */
+export const toMinutes = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+/** 450 → "07:30", clamped to the day. */
+export const fromMinutes = (n: number) => {
+  const c = Math.max(0, Math.min(23 * 60 + 59, Math.round(n)));
+  return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`;
+};

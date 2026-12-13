@@ -76,7 +76,7 @@ function Welcome({ settings, hasPosts }: { settings: Settings; hasPosts: boolean
             <Text variant="small">Days off</Text>
             <TagEditor type="date" items={daysOff} label="Add a day off" addLabel="Add days off" show={(d) => fmtDay(d, true)} onChange={setDaysOff} />
           </div>
-          <Text variant="small" tone="muted">How long things take. These are starting guesses, a little slow on purpose, so your first plans aren't too full.</Text>
+          <Text variant="small" tone="muted">How long things take. These are starting guesses, a little slow on purpose, so your first weeks aren't too full.</Text>
           <DurationsTable durations={durations} onChange={setDurations} />
         </Section>
 

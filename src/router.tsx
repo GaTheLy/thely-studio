@@ -46,6 +46,9 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/ideas" replace /> },
       { path: 'ideas', handle: agentPanel, element: <IdeaBankScreen /> },
       { path: 'ideas/finds', handle: agentPanel, element: <FindsScreen /> },
+      // Old addresses: plans are gone (ideas are made with Make it), and the inbox is Finds.
+      { path: 'ideas/plans/*', element: <Navigate to="/ideas" replace /> },
+      { path: 'ideas/inbox', element: <Navigate to="/ideas/finds" replace /> },
       { path: 'ideas/:ideaId', handle: agentPanel, element: <IdeaScreen /> },
       { path: 'board', handle: agentPanel, element: <BoardScreen /> },
       { path: 'calendar', handle: agentPanel, element: <CalendarScreen /> },

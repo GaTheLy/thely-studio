@@ -147,7 +147,7 @@ interface ProposalRow extends Omit<PlanSlot, 'id'> {
 }
 
 type ChatChoice =
-  | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed' }
+  | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed'; made?: number }  // made: pieces actually made (stale rows are left)
   | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; madeBefore: number; resolved?: string }; // resolved = option id or 'dismissed'
 
 interface Task {
@@ -245,7 +245,8 @@ interface IdeaList { id; name; description?; createdBy; createdAt }
 - `planWeek(db, today)`: next Monday, or the one after when next week already has less than half the weekly hours free (and says why).
 - `proposePlan({ weekStart, ideas, taken?, ignoreCapacity? }, db, today)` (ideas carry their `findIds`; `taken` = slots already in the plan; `ignoreCapacity` = "Add it anyway"): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day and leaves out an idea that won't fit (a note says why) before trying the next; only long pieces may go out after the week. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move (`notes`, for the reply) and the week's facts alone (`weekNotes`: days off and existing commitments, for the proposal card). Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
 - Ideas (`src/domain/ideas.ts`): `FORMAT_PLATFORMS` (where each format can go), `defaultPlatforms(db, format)` (the template's platforms that the format allows, else the first allowed one), `piecesOf(db, idea)` (by `piece.ideaId`, in the order made), `isMade(db, idea)` (something was made from it), `toMake(db)` (ideas with nothing made, newest reason first), `planOrder` (newest reason first), `toPlanIdea(idea, format, platforms)`, `siblings` ("1 of 3 from …"), and the handoff's parts: `prepTasks` (open reading 3 days before, open Needs 2 days before) and `firstToBoard(db, idea)` (prep goes with the idea's first piece only).
-- Placement (`src/domain/placement.ts`): `placePiece(req, db, today, taken?)` suggests the first date a piece fits; `placeAt(req, date, db, today)` takes a date picked by hand and puts its work days before it (a day off is flagged with `dayOff`); `checkPlacement(...)` says whether the week holds it and, if not, offers the next date that fits, a short instead, and "Make it anyway".
+- Item changes (`src/domain/items.ts`): `applyItemOp(items, op)` with `op` add (with `at`, for Undo) / edit / remove, and `applyResearchChange(brief, change)` for an idea's four research lists (a sequel angle's text is its id). Hand edits are sent as one change each and applied to the data as it is now, in the mock and optimistically in the cache, so quick edits and Undo never overwrite each other.
+- Placement (`src/domain/placement.ts`): `placePiece(req, db, today, taken?)` suggests the first date a piece fits; `placeAt(req, date, db, today)` takes a date picked by hand and puts its work days before it (a day off is flagged with `dayOff`); `checkPlacement(...)` says whether the week holds it (with `load`, the week's whole load: work already there plus this) and, if not, offers the next date that fits, a short instead, and "Make it anyway"; each consequence reads as the week's load against the weekly hours ("26 h of your 17 h that week.").
 - The handoff (`src/api/mock/handoff.ts`): `startPiece(tx, { ideaId, title?, format, platforms, extraOutputs?, publishDate?, findIds, createdBy })` makes one piece of an idea in Queued, with an empty script (the first draft is one request on the Script tab), its posts dated at each platform's default time, and the idea's prep tasks when it's the first piece. `makePieces(tx, ideaId, rows, createdBy)` runs `startPiece` per row and puts each row's work on the calendar as WorkBlocks (shoots at 07:00, exports due at 18:00). The user's `makeIt` and the agent's `make_pieces` both use it.
 - `reworkSlot(slot, weekStart, db, today)`: for a date picked by hand (`placeAt`), its work goes on the open days before the publish date.
 - `linkOrderProblems(outputs, tasks)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time. A problem with that task already open counts as handled.
@@ -307,7 +308,11 @@ interface CdeApi {
   // ideas (user writes)
   createIdea({ title, pillarId?, notes?, fromFindId?, findIds?, suggestedFormat? }): Promise<ID>;  // fromFindId fills why now
   updateIdea(id, { title?, pillarId?, patternId?, notes?, suggestedFormat? }): Promise<void>;
-  toggleBriefItem(ideaId, 'learnFrom' | 'needs', itemId): Promise<void>;  // the idea's shared research
+  editResearch(ideaId, change: ResearchChange): Promise<void>;  // one line of the idea's research added, edited, ticked or removed, applied to the research as it is now
+  setIdeaLists(ideaId, listIds): Promise<void>;
+  createList(name): Promise<ID>;
+  removeList(id): Promise<RemovedRows>;            // takes the list off its ideas; the ideas stay
+  editThumbnails(outputId, op: ItemOp<Concept>): Promise<void>;  // one thumbnail concept added, edited or removed by hand
   makeIt({ ideaId, pieces: { format, platforms, publishDate }[] }): Promise<ID[]>;  // Make it: placeAt per row, then makePieces; refuses no pieces, no platforms, or a platform outside FORMAT_PLATFORMS ("An article can't go to TikTok.")
   removePieces(ids: ID[]): Promise<RemovedRows>;   // pieces plus their outputs, blocks, tasks, scripts, shots, results; refused if a post is already out
   removeIdea(id: ID): Promise<RemovedRows>;        // only while nothing is made from it

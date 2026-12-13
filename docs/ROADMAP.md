@@ -28,13 +28,13 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - Done when: moving the morning routine video on the calendar updates the board and Next 7 days, and Undo puts it back.
 
 ### M4. Ideas
-- Finds with reasons, chat, Research progress, then a brief, then the plan tray, capacity, edit rows, the overload choice, approve, then queued, with Undo.
-- Done when: the six-step flow works with the scripted agent, and approving creates the 4 pieces, 7 posts and the shoot and edit blocks on the calendar, with nothing on 25 or 31 Dec.
+- Finds with reasons, chat, Research progress, then a brief, then "Fill my week": the agent's proposal card (capacity, rows you can change, the overload choice), Make, then queued, with Undo.
+- Done when: the flow works with the scripted agent, and "Fill my week" → Make 4 creates 4 pieces, 7 posts and the shoot and edit blocks on the calendar, with nothing on 25 or 31 Dec, and Undo removes it all.
 
 ### M4b. Ideas workspace
 - Strategy (pillars, guardrails, patterns) in Workspace > Strategy.
-- Idea bank with lists, filters and the Inbox and Plans tabs; idea pages with their formats, shared research and their own agent thread (research); the plan page with calendar table and prep checklist.
-- Done when: asking for ideas creates a list; one idea gets sources and a reading list through its thread; a plan built from ideas approves into pieces with starter scripts, with prep tasks on the calendar, and Undo removes it all.
+- Idea list with lists, filters and the Finds tab; idea pages with notes, research and their own agent thread (research).
+- Done when: asking for ideas creates a list; one idea gets sources and a reading list through its thread; making ideas creates pieces with prep tasks on the calendar, and Undo removes it all.
 
 ### M5. Piece: script and shot list
 - Piece header and tabs (by format). Script in Doc, Two columns and Timed styles; editable blocks, sections, estimated and pinned times, tracked changes and review, suggestions on user-edited blocks, comments sent to the agent, hook options, versions.
@@ -51,6 +51,17 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - All six Workspace tabs, Advanced (terminal toggle, tool count, reset, start empty).
 - First run on an empty db, with starting guesses labelled.
 - Done when: "Start empty" puts you on first run, and choices there change the template defaults.
+
+### M7b. One flow
+- Ideas to the board through one door, Make it (by hand, or an agent proposal you approve); no plans and no New piece; everything the agent adds can be changed by hand. Design: `docs/superpowers/specs/2026-12-13-one-flow-design.md`.
+- Done when:
+  - an idea goes New idea → notes → Make it (short + carousel, dates suggested inside the week's hours) → two pieces in Queued with posts, blocks and prep tasks, and Undo removes all of it;
+  - "Fill my week" shows a proposal card; changing a row's date, unticking one row and pressing Make creates the rest with one receipt, and Undo removes them;
+  - a request that overloads the week offers choices including "make it anyway", and changes nothing until one is picked;
+  - research, lists and thumbnail concepts the agent added can be edited, added to and removed by hand, with Undo;
+  - no route, button or copy mentions a plan as a thing; there is no New piece button; the sidebar counts ideas;
+  - with "Start empty", the flow works without the agent from New idea to a published post;
+  - typecheck, lint and tests pass; checked at 1440 × 900 and 1280 × 800.
 
 ### M8. Phone routes
 - `/m/capture`, `/m/share`, `/m/shoot` (today's shoot), `/m/shoot/:pieceId`, `/m/today` at 390 px, using the same mock db.

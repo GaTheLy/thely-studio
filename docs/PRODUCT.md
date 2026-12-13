@@ -8,8 +8,8 @@ Solo creators and small teams who make short and long video, articles (LinkedIn,
 
 ## The core loop
 
-1. **Ideas decides what.** Overnight, CDE checks the creator's research topics and shows what's new, each with a reason it fits. The creator chats with the agent, asks it to research a question, and asks for a plan. The plan sits in a tray. Approving it is the only way work reaches the board.
-2. **Board shows how far along.** Every approved piece moves through Queued, Writing, Production, Editing, Scheduled, Published.
+1. **Ideas decides what.** Overnight, CDE checks the creator's research topics and shows what's new, each with a reason it fits. The creator keeps ideas (their own, or ones the agent suggests), adds notes and research, and makes an idea into pieces with Make it, one at a time or a week at once through an agent proposal they approve. Make it is the only way work reaches the board.
+2. **Board shows how far along.** Every piece moves through Queued, Writing, Production, Editing, Scheduled, Published.
 3. **Calendar shows when.** Every post, shoot day, edit day and deadline, derived from the same data.
 4. **A piece is where the work happens:** script, shot list, edit prep, publish kit, research, results.
 5. **Results feed back into Ideas.** The creator types in numbers 48 hours after posting. "What's working" ranks future finds.
@@ -17,7 +17,7 @@ Solo creators and small teams who make short and long video, articles (LinkedIn,
 ## Layout
 
 - Both side panels can be hidden and brought back; the choice is remembered.
-- Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with the inbox count), Board (with count), Calendar. Workspace is pinned to the bottom.
+- Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with the count of ideas not made yet), Board (with count), Calendar. Workspace is pinned to the bottom.
 - Right agent panel (360 px) on Ideas, Board, Calendar and piece screens. It's hidden on Workspace.
 - Status bar (28 px, light, monospaced) across the bottom. Left: agent connection ("Claude Code · your plan", green dot), "Research checked 07:00". Right: "N agent changes today" (opens the change log), "Saved on this Mac · phone synced HH:MM".
 
@@ -41,43 +41,41 @@ Shown when the db is empty.
 - [ ] One research topic field with "Suggest sources".
 - [ ] "Start with Ideas" and "Skip for now".
 
-### 2. Ideas (`/ideas`, `/ideas/:ideaId`, `/ideas/plans/:planId`)
-Ideas is a structured workspace, not one long chat. The agent panel sits on the right, as on the board. The idea bank and plans share one conversation; each idea has its own (the "zoom in").
+### 2. Ideas (`/ideas`, `/ideas/:ideaId`, `/ideas/finds`)
+Ideas is for thinking; the board is for making. There is one way between them: **Make it**. The agent panel sits on the right, as on the board. The idea list and Finds share one conversation; each idea has its own (the "zoom in").
 
-**An idea is the story; its formats are the ways you tell it.** "Eating out with friends" can be a short (TikTok, Reels, Shorts), a carousel (Instagram) and an article (LinkedIn). The idea holds what's true whatever the format: title, pillar, pattern, why now, finds, and its research (sources, reading, needs, sequels). Each format holds only where it goes. The writing (script, captions) happens on the piece, not on the idea. Each format becomes its own piece on the board, with its own stages, script, shoot and edit. Posts that reuse the same work stay inside the piece: the same short on three platforms, a long video's vertical cut, a teaser, a cross-post.
+**The flow:** capture (New idea, from anywhere, or ideas the agent suggests) → develop (the idea page: your notes and the research) → Make it (formats, where each goes, a date that fits your week) → make (the board and the piece) → publish → learn (Results, then "Make a follow-up" back to Ideas). With or without the agent, every step ends in the same place.
 
-**The handoff (a format becomes a piece)** happens when a plan is approved, or when the user makes the piece on the board (New piece). Both carry over the same things: the idea's title, finds and research (shown on the piece's Research tab); its reading and needs become prep tasks, once per idea; the format's platforms become the main posts. A plan approval also gives each piece a starter script written by the agent (a hook in the idea's pattern, the format's sections with [brackets] where only the creator knows the answer, a close), with the caret. A piece the user makes from New piece starts with an empty script and "Write a first draft" in its thread, which only works while the script is empty. Undoing the approval puts the formats back to not planned.
+**An idea is the story.** It holds what's true whatever the format: title, pillar, pattern, why now, finds, your notes, and its research (sources, reading, needs, sequel angles). It has no formats until it's made: you pick them at Make it. Each format you make becomes its own piece on the board, with its own stages, script, shoot and edit. Posts that reuse the same work stay inside the piece: the same short on three platforms, a long video's vertical cut, a teaser, a cross-post. An idea can be made again later as another format ("Make another format").
 
-**Idea bank (`/ideas`)**, with tabs Ideas · Inbox · Plans
+**Make it (a format becomes a piece).** One sheet, from the idea page, an idea's row, New idea ("Make it now") or "Make another format". Tick one or more formats (the agent's suggested format is ticked for an idea with nothing made). For each: where it goes (only platforms the format can go to) and the publish date, suggested by the planner (your hours, days off, one main post a day, how long the format takes you) and changeable. Each week touched shows its load ("Week of Mon 21 Dec: 8 h of your 17 h with this"). A week that runs over says so and offers the next date that fits or a short instead; the button then reads "Make it anyway". Making puts each piece in Queued with an empty script, its main posts dated at each platform's time, its shoot and edit days on the calendar, and the idea's open reading and needs as prep tasks (with its first piece only). A toast confirms it, with Undo.
+
+**Fill my week (the agent, several Make its at once).** In the Ideas conversation ("Fill my week", "Plan next week"), the agent proposes pieces for the week the planner picks: ideas with nothing made yet, newest reason first, each in its suggested format. The proposal is a card in the panel: the week and its notes (days off, work already there), then one row per piece with a tick, its format, its publish date (both changeable by hand) and its hours, a capacity meter, "Make N" and "Not now". Nothing is made until Make. Making runs `make_pieces`: the same result as Make it for each ticked row, as one receipt with Undo. A row whose idea was made by hand or removed since is skipped and said so. "Add a desk tour video on Wednesday" adds the idea and proposes it the same way; if it would overload the week, the card offers the choices instead (the next date that fits, a short instead, make it anyway).
+
+**Idea list (`/ideas`)**, with tabs Ideas · Finds
 - [ ] A strategy strip on top: each pillar and the number of guardrails, linking to Workspace > Strategy.
-- [ ] Lists the agent made ("This week's bangers") as filter chips, plus All. A filter for pillar.
-- [ ] A table of ideas with something still to plan: working title, pillar, engagement pattern, why now (the find's source and date, never invented), and each format with where it stands ("Short · not planned", "in a plan", "writing"). A row opens the idea.
-- [ ] "Made into pieces (N)", folded: ideas whose formats are all on the board, each with its pieces and their stages.
-- [ ] "New idea" (the user's own). Asking the agent ("Give me ideas from this morning's finds") creates a list with a receipt and Undo.
-- [ ] When a draft plan exists, a line above the table: week, ideas, hours, and Open plan.
-- [ ] Inbox tab: every find and brief, with "Make it an idea" and "Talk about this".
-- [ ] Plans tab: drafts and approved plans.
+- [ ] Lists ("This week's bangers", the agent's or your own) as filter chips, plus All. With a list chosen, "Remove list" (its ideas stay; Undo). A filter for pillar.
+- [ ] A table of ideas with nothing made yet: working title, pillar and pattern, why now (the find's source and date, never invented), and Make it with the suggested format. A row opens the idea; Make it opens the sheet.
+- [ ] "Made into pieces (N)", folded: ideas something was made from, each with its pieces and their stages.
+- [ ] "New idea": title, pillar, notes, and "Make it now". Asking the agent ("Give me ideas from this morning's finds") creates a list with a receipt and Undo.
+- [ ] Finds tab: every find and research brief, with "Make it an idea" (New idea with the find filled in) and "Talk about this".
 - [ ] Engagement patterns are general advice from the agent, labelled "General pattern" until Results back them.
+- [ ] The sidebar counts ideas with nothing made yet.
 
 **Idea page (`/ideas/:ideaId`)**
-- [ ] Header: breadcrumb, editable title, pillar and pattern; why now with its source.
-- [ ] Formats: each with its platforms and where it stands (Not planned yet / In the plan for Mon 21 / On the board · Writing / Posted) and its next step (Add to plan / Open the plan / Open the piece). "Add format" adds another; a format still in the bank can be removed.
-- [ ] The idea's research, shared by its formats: Sources (from research), Learn from (an ordered reading list, each with why, ticked off), Needs (things to get or make first, ticked off), and sequel angles.
-- [ ] The idea's own thread, one for all its formats, for research: "Research this" (progress, then sources and a reading list added to the idea). Asked for a hook, script or caption, it says those are written on the piece. Each change is a receipt with Undo.
-
-**Plan page (`/ideas/plans/:planId`)**, the content plan as a live page
-- [ ] Header: week, version, capacity meter, and "Approve and queue N" (primary). A line names days off and existing commitments.
-- [ ] Calendar table: date, pillar, post (links to its idea), format, hours, status. Before approval the status is Planned; after, it follows the piece and its posts.
-- [ ] Edit plan: rows with drag handle, date, format, title, hours, remove; "Add an idea" (one of its formats; two formats of one idea can be in one plan), "Add an empty slot" (it starts a new idea when approved).
-- [ ] Prep checklist: each idea's open Needs and reading, due a few days before its post. A preview before approval; real tasks (on the calendar, ticked off here) after.
-- [ ] A request that overloads the week isn't applied: the agent previews it in the panel with choices (a short instead, swap, add anyway). The meter turns accent only in that preview.
-- [ ] Approving runs `queue_plan`: pieces in Queued, posts dated, shoot and edit blocks avoiding days off, prep tasks created, and each piece given a starter script (hook, the format's sections, close). Then "N pieces queued, M posts" with Undo and "See them on the board".
+- [ ] Header: breadcrumb, editable title, pillar and pattern, why now with its source, the lists it's filed under (removable; add to a list or a new one), and **Make it** (primary).
+- [ ] Notes: the creator's own, saved when you leave the field. The agent never writes here. They show on every piece made from the idea.
+- [ ] Made as (once something is made): each piece with its format, platforms and stage, linking to it, and "Make another format".
+- [ ] The idea's research, shared by everything made from it: Learn from (an ordered reading list, each with why, ticked off), Needs (things to get or make first, ticked off), Sources, and sequel angles. Every line can be edited, ticked, removed (with Undo) or added by hand; the agent fills them too.
+- [ ] Remove idea, only while nothing is made from it, with Undo.
+- [ ] The idea's own thread, for research: "Research this" (progress, then sources and a reading list added to the idea). Asked for a hook, script or caption, it says those are written on the piece. Each change is a receipt with Undo.
 
 ### 3. Board (`/board`)
-- [ ] Header: "N pieces · M posts", format filter (All, Video, Article, Photo, with counts), "New piece": from which idea (one with a format still to make, or a new idea with this title), the format (one of the idea's still to make, or another), and where it goes (only platforms that format can go to).
+- [ ] Header: "N pieces · M posts", format filter (All, Video, Article, Photo, with counts), and "New idea" (the same sheet as in Ideas, with "Make it now"). Every piece comes from an idea, so there is no separate New piece.
+- [ ] Empty: "Nothing on the board yet. Add a new idea and make it, or open one in Ideas and press Make it."
 - [ ] A card whose idea has other pieces says so: "1 of 2 from this idea".
 - [ ] "Next 7 days" strip: one column per day, today marked, with items for posts, shoots, B-roll and export deadlines (filled for posts, outlined for work). Each item is two short lines (time or work, then the title); at most 3 per day, then "+N more" to the calendar. It can be hidden, so the columns come first.
-- [ ] Six columns, each with a one-line description: Queued ("Approved plans. Open one to start writing"), Writing ("Scripting, outline, drafting"), Production ("Shot list and shooting"), Editing ("Cutting, captions and exports"), Scheduled ("Ready. Reminders set on your phone"), Published ("Out. Add numbers after 48 hours"). All six share the width: no horizontal scroll. Hide the side panels for more room.
+- [ ] Six columns, each with a one-line description: Queued ("Made from an idea, not started yet"), Writing ("Scripting, outline, drafting"), Production ("Shot list and shooting"), Editing ("Cutting, captions and exports"), Scheduled ("Ready. Reminders set on your phone"), Published ("Out. Add numbers after 48 hours"). All six share the width: no horizontal scroll. Hide the side panels for more room.
 - [ ] A card shows: format icon and name, title, output chips (YouTube, TikTok, Reels, Shorts, LinkedIn teaser…), a mono meta line (stage detail or date), an accent caret if the agent changed it, and due after-posting tasks on Published cards.
 - [ ] Drag a card between columns, by mouse and keyboard.
 - [ ] Clicking a card opens the piece on the tab that matches its stage.
@@ -94,13 +92,14 @@ Ideas is a structured workspace, not one long chat. The agent panel sits on the 
 - [ ] Moving an item here moves it everywhere (publish kit, board meta, Next 7 days).
 
 ### 5. Piece (`/pieces/:id/:tab`)
-Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs and key date with a **Posts** button, "From the idea …" with its other formats and their stages, then the stages as a waterfall (Idea, Queued, Writing, Production, Editing, Scheduled, Published) with one primary button for the next step ("Start writing", "Start production", "Ready to schedule"). A done step can be clicked to go back; nothing is lost going back. Stages a format has no work for are skipped (an article has no Production or Editing).
+Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs and key date with a **Posts** button and **Remove piece** (with Undo; refused once a post is out), "From the idea …" with its other formats and their stages, then the stages as a waterfall (Idea, Queued, Writing, Production, Editing, Scheduled, Published) with one primary button for the next step ("Start writing", "Start production", "Ready to schedule"). A done step can be clicked to go back; nothing is lost going back. Stages a format has no work for are skipped (an article has no Production or Editing).
 
 **Posts** (a sheet, at any stage): every post the piece has, with when it goes out (editable) and Remove (not the last main post, not one another post links to, not one already out; Undo puts it back). "Add a post": another platform, a vertical cut (long videos), a teaser, or a cross-post (articles). A teaser goes out the day before and links to the main post; a vertical cut the day after; a cross-post two days after. Platforms are only the ones the format can go to (a short: TikTok, Reels, Shorts, LinkedIn).
 
-Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only if on), Edit (video only), Publish kit, Results. A photo post is photos and a caption, so photo pieces get Research, Photos, Publish kit and Results. Each opens at its stage (Script at Writing, Shot list at Production, Edit at Editing, Publish kit at Scheduled, Results at Published) and stays open after; later tabs show locked, with when they open. The board moves pieces one stage forward at a time, and back freely.
+Tabs depend on the piece: Research (your notes on the idea first, then its finds, reading and sources), Script (Draft for articles), Shot list (only if on), Edit (video only), Publish kit, Results. A photo post is photos and a caption, so photo pieces get Research, Photos, Publish kit and Results. Each opens at its stage (Script at Writing, Shot list at Production, Edit at Editing, Publish kit at Scheduled, Results at Published) and stays open after; later tabs show locked, with when they open. The board moves pieces one stage forward at a time, and back freely.
 
 **Script tab**
+- [ ] An empty script (every piece starts empty): "Write it yourself, or ask the agent for a first draft.", with Start writing and "Write a first draft" (the agent writes a starter for the format, with [brackets] for what only you know, as a receipt with Undo; it never writes over lines that are there).
 - [ ] Style switcher (Doc / Two columns / Timed), formatting buttons (heading, list, comment; bold and italic wait for a rich-text editor after phase 1), word count and read-aloud estimate.
 - [ ] **Doc:** a page. Headings and paragraphs, freely typed. Optional grey filming notes (inline tags). "Make a shot list" turns the notes into shots.
 - [ ] **Two columns:** Audio and Visual per row, both editable.
@@ -138,7 +137,7 @@ Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only
 
 **Publish kit tab**
 - [ ] A banner: "CDE doesn't post for you yet. At each time your phone gets a reminder with the video and caption ready to copy."
-- [ ] YouTube: title options with character counts, thumbnail concepts as sketches with a reason each, description with chapters built from script times, tags.
+- [ ] YouTube: title options with character counts, thumbnail concepts as sketches with a reason each (each editable and removable, with Undo, and you can add your own), description with chapters built from script times, tags.
 - [ ] Vertical cut: one card per platform (TikTok, Reels, Shorts), each with time, caption or title, cover text, hashtags and Copy. Captions differ by platform.
 - [ ] LinkedIn: headline options and a "What people see in the feed" preview with the cut line, cover and paste format. Medium: title, subtitle, up to 5 tags, copy as HTML, link back to the original.
 - [ ] Teaser rule: if an output links to one that isn't live yet, show the problem and the fix (reword as "out Friday at 7pm", plus a task to add the link later).
@@ -148,7 +147,8 @@ Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only
 
 **Results tab**
 - [ ] 48-hour numbers per output: views, likes, saves, comments, follows. Typed in, or pasted as a screenshot (in phase 1 the screenshot is simulated: show an "agent read these numbers" receipt).
-- [ ] "What's working": insights over the last 30 days, each naming the post count it's based on, with a small bar comparison and an action ("Plan more desk posts", "Schedule LinkedIn at 08:30").
+- [ ] "What's working": insights over the last 30 days, each naming the post count it's based on, with a small bar comparison and an action ("Make more desk posts", "Schedule LinkedIn at 08:30").
+- [ ] "Make a follow-up": New idea with the idea's first sequel angle (or "‹title›, part 2"), its pillar and the piece's finds.
 
 ### 6. Workspace (`/workspace/:tab`)
 Tabs: Agent, Strategy, Research topics, Brand voice, Planning, Templates, Phone and footage.

@@ -25,7 +25,7 @@ export function KitBasics() {
       </Section>
 
       <Section title="Button">
-        <Demo label="md"><Button>Default</Button><Button variant="primary">Primary</Button><Button variant="ghost">Ghost</Button><Button icon={Plus}>New piece</Button><Button icon={Trash2} aria-label="Delete" /></Demo>
+        <Demo label="md"><Button>Default</Button><Button variant="primary">Primary</Button><Button variant="ghost">Ghost</Button><Button icon={Plus}>New idea</Button><Button icon={Trash2} aria-label="Delete" /></Demo>
         <Demo label="sm"><Button size="sm">Default</Button><Button size="sm" variant="primary">Primary</Button><Button size="sm" variant="ghost">Ghost</Button><Button size="sm" icon={Trash2} aria-label="Delete" variant="ghost" /></Demo>
         <Demo label="disabled"><Button disabled>Default</Button><Button disabled variant="primary">Primary</Button><Button disabled variant="ghost">Ghost</Button></Demo>
         <Demo label="LinkButton"><LinkButton to="/board">See them on the board</LinkButton><LinkButton to="/calendar" variant="ghost" size="sm">Open calendar</LinkButton></Demo>
@@ -62,7 +62,7 @@ export function KitBasics() {
           <Card><Text variant="card">The morning routine that finally stuck</Text><Text variant="caption" tone="muted" mono>Editing · Fri 18</Text></Card>
           <Card selected><Text variant="card">Selected card</Text><Text variant="caption" tone="muted">1.5 px ink ring</Text></Card>
         </Demo>
-        <Demo label="Panel"><Panel><Text>Plan tray, trays and grouped tools.</Text></Panel></Demo>
+        <Demo label="Panel"><Panel><Text>Trays and grouped tools.</Text></Panel></Demo>
         <Demo label="ListGroup">
           <div className="w-100">
             <ListGroup>

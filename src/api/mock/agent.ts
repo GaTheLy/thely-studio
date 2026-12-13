@@ -12,6 +12,9 @@ import { isNo, isYes, parseMove } from './intents';
 import { newId, type Store } from './store';
 import { DayOffError, reschedule } from './tools';
 
+/** "That didn't work: <why>. Nothing changed." The message's own period is dropped, so there's one. */
+const failed = (err: unknown) => `That didn't work: ${(err instanceof Error ? err.message : 'something went wrong').replace(/\.$/, '')}. Nothing changed.`;
+
 export const FALLBACK_REPLY = "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Fill my week'.";
 
 const MOVE_HELP: Record<'piece' | 'date' | 'unscheduled', string> = {
@@ -102,7 +105,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         if (!intent.ok) return await say(thread, MOVE_HELP[intent.reason]);
         await move(thread, intent.outputId, intent.to);
       } catch (err) {
-        await say(thread, `That didn't work: ${err instanceof Error ? err.message : 'something went wrong'}. Nothing changed.`);
+        await say(thread, failed(err));
       } finally {
         store.emit({ type: 'agent', thread, state: 'idle' });
       }
@@ -116,7 +119,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         await opts.think();
         await answer(ideas, messageId, optionId);
       } catch (err) {
-        await say(thread, `That didn't work: ${err instanceof Error ? err.message : 'something went wrong'}. Nothing changed.`);
+        await say(thread, failed(err));
       } finally {
         store.emit({ type: 'agent', thread, state: 'idle' });
       }
@@ -130,7 +133,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         await opts.think();
         await replyComment(ideas, pieceId, blockId, commentId);
       } catch (err) {
-        await say(thread, `That didn't work: ${err instanceof Error ? err.message : 'something went wrong'}. Nothing changed.`);
+        await say(thread, failed(err));
       } finally {
         store.emit({ type: 'agent', thread, state: 'idle' });
       }

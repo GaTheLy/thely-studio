@@ -103,12 +103,16 @@ function splitWhen(text: string, today: ISODate): { what: string; day?: ISODate 
   return day && when ? { what: text.slice(0, -when.length), day } : { what: text };
 }
 
-/** "Add a desk tour video on Wednesday" → { title: "Desk tour", format: "long-video", day: "2026-12-16" }. `null` if it isn't an add. */
+/**
+ * "Add a desk tour video on Wednesday" → { title: "Desk tour", format: "long-video", day: "2026-12-16" }.
+ * `null` if it isn't an add. It needs a format word, so a reply like "Add it anyway" isn't a new idea.
+ */
 export function parseAdd(text: string, today: ISODate): { title: string; format: PlanIdea['format']; day?: ISODate } | null {
   const m = /^\s*(?:please\s+)?(?:can you\s+)?(?:also\s+)?add\b\s*(.*?)\s*[.!?]?\s*$/i.exec(text);
   if (!m) return null;
   const { what, day } = splitWhen(m[1] ?? '', today);
-  const format = FORMAT_WORDS.find(([re]) => re.test(what))?.[1] ?? 'article';
+  const format = FORMAT_WORDS.find(([re]) => re.test(what))?.[1];
+  if (!format) return null;
   const title = what
     .replace(/\b(an?|another|one more|the)\b/gi, ' ')
     .replace(/\b(long video|youtube video|video|short|reel|tiktok|carousel|photo|picture|article|linkedin post|post)\b/gi, ' ')

@@ -1,10 +1,12 @@
-import { Link, Navigate, useParams } from 'react-router';
-import { defaultTab, outputsLabel, pieceTabs, STAGE_NAMES, type PieceTab } from '../../domain/board';
+import { ArrowRight } from 'lucide-react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { defaultTab, nextStage, outputsLabel, pieceTabs, STAGE_NAMES, stageFlow, TAB_OPENS, tabOpen, type PieceTab } from '../../domain/board';
 import { datePart, fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES } from '../../domain/format';
-import { STAGES, type Db, type Piece, type Stage } from '../../domain/types';
+import type { Db, Piece, Stage } from '../../domain/types';
 import { useDb, useMoveStage, useUpdatePiece } from '../../hooks/useDb';
-import { EditableText, EmptyState, Select, Skeleton, Tabs, Text } from '../../ui';
+import { useToast } from '../../shell/Toasts';
+import { Button, EditableText, EmptyState, Skeleton, StageSteps, Tabs, Text } from '../../ui';
 import { ResearchTab } from './ResearchTab';
 import { ScriptTab } from './ScriptTab';
 import { ShotListTab } from './ShotListTab';
@@ -22,20 +24,43 @@ function subtitle(piece: Piece, db: Db) {
   return [FORMAT_NAMES[piece.format], outputsLabel(outputs), date && `out ${fmtDay(date, true)}`].filter(Boolean).join(' · ');
 }
 
-/** One piece: header, then tabs by format (Script or Draft, Shot list, Edit, Publish kit, Research, Results). */
+/** The button that moves a piece on, by where it's going. */
+const NEXT_LABEL: Record<Stage, string> = {
+  queued: 'Queue it', writing: 'Start writing', production: 'Start production', editing: 'Start editing', scheduled: 'Ready to schedule', published: 'Mark as published',
+};
+
+/**
+ * One piece: header with its stages as a waterfall, then tabs. Tabs open as the piece moves
+ * on (Research, then Script, Shot list, Edit, Publish kit, Results) and stay open after.
+ */
 export function PieceScreen() {
   const { id = '', tab } = useParams();
   const db = useDb();
   const update = useUpdatePiece();
   const move = useMoveStage();
+  const navigate = useNavigate();
+  const toast = useToast();
 
   if (!db.data) return <Skeleton rows={8} label="Loading the piece" />;
   const data = db.data;
   const piece = data.pieces[id];
   if (!piece) return <EmptyState>This piece doesn't exist any more. It may have been undone.</EmptyState>;
   const tabs = pieceTabs(piece);
-  if (!tab || !tabs.includes(tab as PieceTab)) return <Navigate to={`/pieces/${id}/${defaultTab(piece)}`} replace />;
+  if (!tab || !tabs.includes(tab as PieceTab) || !tabOpen(piece, tab as PieceTab)) return <Navigate to={`/pieces/${id}/${defaultTab(piece)}`} replace />;
   const current = tab as PieceTab;
+  const next = nextStage(piece);
+  const setStage = (stage: Stage, open?: PieceTab) => {
+    const prev = piece.stage;
+    move.mutate({ id, stage }, { onError: (e) => toast({ text: e.message }) });
+    if (open) navigate(`/pieces/${id}/${open}`);
+    toast({ text: `"${piece.title}" is in ${STAGE_NAMES[stage]}.`, undo: () => move.mutate({ id, stage: prev }) });
+  };
+  // Going forward opens the tab that stage adds, so the next job is right there.
+  const opens = (stage: Stage) => tabs.find((t) => TAB_OPENS[t] === stage);
+  const steps = [
+    ...(piece.ideaId && data.ideas[piece.ideaId] ? [{ id: 'idea', label: 'Idea', to: `/ideas/${piece.ideaId}` }] : []),
+    ...stageFlow(piece).map((st) => ({ id: st, label: STAGE_NAMES[st] })),
+  ];
 
   return (
     <div className="flex flex-col gap-6 pb-12">
@@ -46,14 +71,17 @@ export function PieceScreen() {
             <EditableText key={piece.title} label="Title" value={piece.title} size="page" onCommit={(title) => title.trim() && update.mutate({ id, patch: { title } })} />
             <Text tone="muted">{subtitle(piece, data)}</Text>
           </div>
-          <div className="w-36">
-            <Select aria-label="Stage" value={piece.stage} onChange={(e) => move.mutate({ id, stage: e.target.value as Stage })}>
-              {STAGES.map((s) => <option key={s} value={s}>{STAGE_NAMES[s]}</option>)}
-            </Select>
-          </div>
         </div>
       </div>
-      <Tabs label="Piece" items={tabs.map((t) => ({ id: t, label: TAB_LABELS[t], to: `/pieces/${id}/${t}` }))} />
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <StageSteps steps={steps} current={piece.stage} onBack={(st) => setStage(st as Stage)} />
+          {next && next !== 'published' ? (
+            <Button variant="primary" icon={ArrowRight} disabled={move.isPending} onClick={() => setStage(next, opens(next))}>{NEXT_LABEL[next]}</Button>
+          ) : next === 'published' ? (
+            <Text as="span" variant="caption" tone="muted">Published once its main post is out. Tap "I posted it" in the Publish kit.</Text>
+          ) : null}
+        </div>
+      <Tabs label="Piece" items={tabs.map((t) => ({ id: t, label: TAB_LABELS[t], to: `/pieces/${id}/${t}`, locked: tabOpen(piece, t) ? undefined : `Opens at ${STAGE_NAMES[TAB_OPENS[t]]}` }))} />
       {(current === 'script' || current === 'draft') && <ScriptTab db={data} piece={piece} />}
       {current === 'shots' && <ShotListTab db={data} piece={piece} />}
       {current === 'research' && <ResearchTab db={data} piece={piece} />}

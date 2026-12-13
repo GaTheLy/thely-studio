@@ -67,23 +67,26 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 
 - `Button` (default, primary, ghost; sizes md and sm; icon-only needs `aria-label`). `LinkButton` uses the same styles on `<a>`.
 - `Segmented` (pressed state: a white segment with a ring, on a `sunken` track).
-- `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End.
+- `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label; a `locked` page tab is `ink-4` with a lock and says when it opens). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End.
 - `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`; long labels end in … and show in full on hover; `onRemove` adds a small × for removable tags like days off, sources and words to avoid) and `TrayChip` (an outlined white pill with a format dot; an unscheduled post you can drag).
 - `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, a format icon, or a tinted container). `FormatIcon` is `ink-3` next to its format name; `coloured` tints it. `FormatTint outlined` is a work block (white with a family ring); `FormatTint dense` is the short version for the Next 7 days strip; `family="neutral"` is B-roll and export deadlines.
 - `FormatMarker` (the mark that starts a calendar item: a filled dot for a post, a hollow one for work) and `FormatLegend` (Video, Article, Photo dots, plus an optional note on filled vs outline).
 - `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines). `Card compact` (12 px padding) is the board card.
 - `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Radio`, `Toggle` (all labelled).
-- `Table` (hairline rows, 12 px `ink-3` headers, editable cells via `EditableText`).
+- `Table` (hairline rows, 12 px `ink-3` headers, editable cells via `EditableText`; `cols` fixes column widths so long text wraps instead of moving columns; `Tr selected` is `raised`).
 - `EditableText` (contentEditable, plain text only; sizes from caption up to `page` for editable titles; `tone` muted for secondary text; hover shows a `bg` fill; focus shows a 2 px `rgba(23,23,23,.14)` ring; calls `onCommit` on blur or Enter). `onEnterAtEnd` makes Enter at the end of the text start the next line (scripts). `change="insert"` underlines it in accent (a line the agent added, still editable); `change="delete"` strikes it in accent and makes it read-only until reviewed.
 - `TimeField` (mono, 52 px; estimated values in `ink-4`, pinned values in `ink`, weight 500).
 - `AgentCaret` (the 12 px accent up chevron, with `aria-label` "Changed by the agent" or "Suggested by the agent"). It also sits before "N agent changes today" in the status bar.
 - `Receipt` and `ReceiptList` (the caret, a 14 px medium title, mono tool + detail, Open and Undo on the right; receipts sit together in one white card divided by hairlines).
 - `Suggestion` (accent-underlined proposed text with Accept and Dismiss).
 - `TrackedChange` (deleted text struck in accent; inserted text underlined in accent, offset 4–5 px).
-- `ReviewBar` (a `raised` bar with the caret: what the agent's pending rewrite did, then Compare, Reject and Accept all).
+- `ReviewBar` (a `raised` bar with the caret: what the agent's pending rewrite did, then Compare, Reject all and Accept all).
+- `DiffText` (a pending rewrite as one sentence, like suggestion mode: removed words struck in accent, added words underlined in accent; when little is shared, the old line struck whole, then the new one).
+- `ScriptLine` (a Doc-style line: a 64 px gutter for its tools, then the line; `raised` when selected) and `SelectionBar` (sticky: "3 lines selected", then Comment, Delete, clear).
+- `StageSteps` (a piece's stages as a waterfall: done steps ticked and clickable to go back, the current one on `raised`, later ones in `ink-4`; an Idea step links to the idea).
 - `FilmingNote` (a grey inline tag under a Doc-style line, "Film" plus the editable note).
 - `ScriptComment` (a comment on a line in a `raised` box: its text, "Send to agent" until sent, then "Sent to the agent", and Resolve).
-- `DragHandle` (a grip button: drag to reorder a row, or focus it and press Alt with up or down) and `RowTools` (row actions that show while the row, marked `group`, is hovered or has focus).
+- `DragHandle` (a grip button: drag to reorder a row, or Alt with up or down; where rows can be selected, click or Space selects, Shift for a range, and other keys pass to the screen: arrows between rows, Delete, Escape) and `RowTools` (row actions that show while the row, marked `group`, is hovered or has focus, or always when `show`).
 - `FramingIcon` (a 24 × 16 diagram: how much of a person fills the frame, a hand insert, or a screen) and `FramingSelect` (the framing dropdown with its diagram).
 - `CopyButton` (copies text; reads "Copied" for a moment; disabled when there's nothing to copy).
 - `ThumbnailSketch` (a thumbnail concept: a 16:9 `raised` frame, a face placeholder and the cover words).
@@ -111,7 +114,7 @@ Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.7
 - **Agent changed something:** an `AgentCaret` next to the thing, and a `Receipt` in the agent panel. Both link to each other: the caret selects its receipt (`?change=<id>`), the receipt's Open goes to the thing. Undo restores the previous state exactly. Carets show for changes made today that haven't been undone.
 - **User moved something:** a `Toast` with Undo. Drag with the mouse, or focus the item and press Alt with an arrow (board cards: ← → between stages; calendar items: ← → a day, ↑ ↓ a week in month view or 30 minutes in week view; tray items: ↓ for tomorrow).
 - **Agent wants to change user content:** a `Suggestion` under the block. Nothing else moves.
-- **Pending agent rewrite:** a review bar above the script ("The agent rewrote 4 lines and cut 2 in v3 · 16:51") with Compare with v2, Reject and Accept all; the changed lines are shown as `TrackedChange`.
+- **Pending agent rewrite:** a review bar above the script ("The agent rewrote 4 lines and cut 2 in v3 · 16:51") with Compare with v2, Reject all and Accept all. Each changed line reads as one sentence (`DiffText`) with its own Accept and Reject.
 - **The agent asks the user to decide:** `DecisionCard`s with consequences, a primary "Do this", and a secondary "Ask me tonight" or "Add it anyway".
 - **Format identity:** a tinted item or a dot. Outlined items (inset ring in the family colour, or `line-strong` for neutral work) mean work blocks or targets, not posts.
 - **Calendar:** month and week, like a familiar calendar app. Month: equal squares that fill the height, one-line items (marker, time, title), then "N more" opening that day's list. Week: day headers, an all-day row for untimed work and days off, then a 24-hour grid that opens at 07:00 (48 px an hour); posts take 30 minutes, work its hours; overlapping items share the width; drops snap to 15 minutes. Unscheduled posts sit in one fixed-height row above, which scrolls sideways.

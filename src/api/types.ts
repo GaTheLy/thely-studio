@@ -54,12 +54,15 @@ export interface CdeApi {
   deleteScriptBlock(pieceId: ID, blockId: ID): Promise<void>;
   setScriptStyle(pieceId: ID, style: Piece['scriptStyle']): Promise<void>;
   reorderScriptBlocks(pieceId: ID, ids: ID[]): Promise<void>;
-  addComment(pieceId: ID, blockId: ID, text: string): Promise<ID>;
+  addComment(pieceId: ID, blockId: ID, text: string, lines?: ID[]): Promise<ID>;
   removeComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;
   /** Picking one of the agent's hook options writes it into the hook line as the user's text. */
   pickScriptHook(pieceId: ID, optionId: ID): Promise<void>;
   resolveSuggestion(kind: 'script' | 'shot', id: ID, accept: boolean): Promise<void>;
-  reviewChanges(pieceId: ID, accept: boolean): Promise<void>;
+  /** All pending changes, or only `ids` (one line's rewrite). */
+  reviewChanges(pieceId: ID, accept: boolean, ids?: ID[]): Promise<void>;
+  replaceScriptBlocks(pieceId: ID, blocks: ScriptBlock[]): Promise<void>;
+  restoreVersion(pieceId: ID, version: number): Promise<void>;
   upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
   reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
   deleteShot(id: ID): Promise<void>;

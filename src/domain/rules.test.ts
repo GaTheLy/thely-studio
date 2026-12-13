@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { WEEK_IDEAS } from '../api/mock/planIdeas';
 import { emptyDb, seedDb } from '../api/mock/seed';
-import { boardColumns, outputsLabel, pieceTabs, defaultTab } from './board';
+import { boardColumns, canMoveStage, defaultTab, nextStage, openTabs, outputsLabel, pieceTabs, stageFlow } from './board';
 import { calendarItems } from './calendar';
 import { availableHours, committedHours } from './capacity';
 import { insights } from './insights';
@@ -115,11 +115,45 @@ test('labels and tabs', () => {
     if (!x) throw new Error(id);
     return x;
   };
-  expect(pieceTabs(p('piece-morning-routine'))).toEqual(['script', 'shots', 'edit', 'publish', 'research']);
-  expect(pieceTabs(p('piece-year-daily'))).toEqual(['draft', 'publish', 'research']);
-  expect(pieceTabs(p('piece-desk-tour'))).toEqual(['publish', 'research', 'results']);
+  expect(pieceTabs(p('piece-morning-routine'))).toEqual(['research', 'script', 'shots', 'edit', 'publish', 'results']);
+  expect(pieceTabs(p('piece-year-daily'))).toEqual(['research', 'draft', 'publish', 'results']);
+  expect(pieceTabs(p('piece-desk-tour'))).toEqual(['research', 'shots', 'publish', 'results'].filter((t) => t !== 'shots' || p('piece-desk-tour').hasShotList));
   expect(defaultTab(p('piece-morning-routine'))).toBe('edit');
   expect(defaultTab(p('piece-shortcut'))).toBe('shots');
+  expect(defaultTab(p('piece-three-tab'))).toBe('research');
+});
+
+test('stages flow like a waterfall, and tabs open as the piece moves on', () => {
+  const p = (id: string) => {
+    const x = db.pieces[id];
+    if (!x) throw new Error(id);
+    return x;
+  };
+  expect(stageFlow(p('piece-morning-routine'))).toEqual(['queued', 'writing', 'production', 'editing', 'scheduled', 'published']);
+  expect(stageFlow(p('piece-year-daily'))).toEqual(['queued', 'writing', 'scheduled', 'published']);
+  expect(stageFlow(p('piece-desk-setup'))).toEqual(['queued', 'production', 'scheduled', 'published']);
+  const queued = p('piece-three-tab');
+  expect(openTabs(queued)).toEqual(['research']);
+  expect(canMoveStage(queued, 'writing')).toBe(true);
+  expect(canMoveStage(queued, 'production')).toBe(false);
+  const editing = p('piece-morning-routine');
+  expect(openTabs(editing)).toEqual(['research', 'script', 'shots', 'edit']);
+  expect(canMoveStage(editing, 'queued')).toBe(true);
+  expect(canMoveStage(editing, 'published')).toBe(false);
+  expect(nextStage(p('piece-year-daily'))).toBe('scheduled');
+});
+
+test('a rewrite reads as one sentence with struck and added words', async () => {
+  const { wordDiff, scriptRows } = await import('./script');
+  expect(wordDiff('The first one was honestly pretty disappointing.', 'The first one was disappointing.')).toEqual([
+    { kind: 'same', text: 'The first one was ' },
+    { kind: 'del', text: 'honestly pretty ' },
+    { kind: 'same', text: 'disappointing.' },
+  ]);
+  expect(wordDiff('Here is what I found out about each one of them.', 'Only one of them is still on my laptop.').map((d) => d.kind)).toEqual(['del', 'same', 'ins']);
+  const rows = scriptRows(db.scripts['piece-note-takers']?.blocks ?? []);
+  expect(rows.filter((r) => r.kind === 'rewrite')).toHaveLength(4);
+  expect(rows.filter((r) => r.kind === 'cut')).toHaveLength(2);
 });
 
 test('card meta lines', async () => {

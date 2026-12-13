@@ -90,22 +90,24 @@ Ideas is a structured workspace, not one long chat. The agent panel sits on the 
 - [ ] Moving an item here moves it everywhere (publish kit, board meta, Next 7 days).
 
 ### 5. Piece (`/pieces/:id/:tab`)
-Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs and key date, and actions on the right.
+Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs and key date, then the stages as a waterfall (Idea, Queued, Writing, Production, Editing, Scheduled, Published) with one primary button for the next step ("Start writing", "Start production", "Ready to schedule"). A done step can be clicked to go back; nothing is lost going back. Stages a format has no work for are skipped (an article has no Production or Editing).
 
-Tabs depend on the piece: Script, Shot list (only if on), Edit (video only), Publish kit, Research, Results (after publishing). Articles get Draft, Publish kit, Research, Results.
+Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only if on), Edit (video only), Publish kit, Results. Each opens at its stage (Script at Writing, Shot list at Production, Edit at Editing, Publish kit at Scheduled, Results at Published) and stays open after; later tabs show locked, with when they open. The board moves pieces one stage forward at a time, and back freely.
 
 **Script tab**
 - [ ] Style switcher (Doc / Two columns / Timed), formatting buttons (heading, list, comment; bold and italic wait for a rich-text editor after phase 1), word count and read-aloud estimate.
 - [ ] **Doc:** a page. Headings and paragraphs, freely typed. Optional grey filming notes (inline tags). "Make a shot list" turns the notes into shots.
 - [ ] **Two columns:** Audio and Visual per row, both editable.
 - [ ] **Timed:** adds a time per row. Grey times are estimated from reading speed (words per second, set in Planning). Typing a time pins it (shown dark). Toggle: Estimated / Set by hand.
-- [ ] Add row, add section, reorder rows, delete rows. Enter at the end of a line makes a new row.
+- [ ] Add row, add section, reorder rows, delete rows. Enter at the end of a line makes a new row; Backspace in an empty one deletes it.
+- [ ] Select lines with their handles (click, Shift-click for a range, or Space and Shift with arrows) to comment on them together or delete them (Delete key), with Undo.
+- [ ] Doc is full width, like the other styles. In Two columns and Timed the columns keep their widths, whatever the text.
 - [ ] Switching style keeps every word. Visual text is kept when moving to Doc, as filming notes.
-- [ ] Agent rewrites on blocks the user hasn't touched appear as tracked changes (struck-out old text, accent-underlined new text), with an "Agent rewrote 4 lines and cut 2 in v3" bar offering Compare, Reject and Accept all.
+- [ ] Agent rewrites on blocks the user hasn't touched appear as one sentence per line, like suggestion mode (removed words struck, new words underlined, in accent), each with Accept and Reject, plus an "Agent rewrote 4 lines and cut 2 in v3" bar offering Compare, Reject all and Accept all.
 - [ ] On blocks the user has touched, the agent can only attach a suggestion (Accept / Dismiss).
 - [ ] Hook options: the agent can propose alternatives inline as radios under the hook.
 - [ ] Comments on a line. A comment can be sent to the agent, and its reply is a suggested edit.
-- [ ] Versions: v1, v2, v3… with Compare.
+- [ ] Versions: v1, v2, v3… with Compare. In Compare, bring back a single line, or restore the whole version as a new one (the current one is kept).
 
 **Shot list tab** (optional; "Delete shot list" is in a menu)
 - [ ] Table: #, framing (a dropdown drawn as a small diagram), the line with the shot description and where stacked in one cell (so it fits beside the agent panel), clip, done. Every text cell is editable.

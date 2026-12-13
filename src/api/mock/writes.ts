@@ -1,7 +1,7 @@
 // User writes. They go through the same store but record no AgentChange.
 import { outputMoveEffects } from '../../domain/moves';
 import type { Format, ID, ISODate, ISODateTime, Output, OutputField, Piece, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage, Topic } from '../../domain/types';
-import { PLATFORM_NAMES } from '../../domain/board';
+import { canMoveStage, nextStage, PLATFORM_NAMES, STAGE_NAMES } from '../../domain/board';
 import { addDays } from '../../domain/dates';
 import { reworkSlot } from '../../domain/planner';
 import { hookBlock } from '../../domain/script';
@@ -33,7 +33,16 @@ export function userWrites(store: Store) {
   };
   return {
     updatePiece: (id: ID, patch: Partial<Piece>) => w((tx) => tx.update('pieces', id, patch)),
-    moveStage: (id: ID, stage: Stage) => w((tx) => tx.update('pieces', id, { stage })),
+    /** Stages flow like a waterfall: forward one step at a time, back to any earlier one. */
+    moveStage: (id: ID, stage: Stage) =>
+      w((tx) => {
+        const piece = tx.must('pieces', id);
+        if (!canMoveStage(piece, stage)) {
+          const next = nextStage(piece);
+          throw new Error(next ? `"${piece.title}" goes to ${STAGE_NAMES[next]} next.` : `"${piece.title}" is already out.`);
+        }
+        tx.update('pieces', id, { stage });
+      }),
     /** Typing in a post's text field makes that field the user's: from then on the agent only suggests. */
     updateOutput: (id: ID, patch: Partial<Output>) =>
       w((tx) => {
@@ -90,6 +99,21 @@ export function userWrites(store: Store) {
       return id;
     },
     deleteScriptBlock: (pieceId: ID, blockId: ID) => w((tx) => setBlocks(tx, pieceId, (bs) => bs.filter((b) => b.id !== blockId))),
+    /** The whole list at once: deleting several lines, and the Undo that puts them back. */
+    replaceScriptBlocks: (pieceId: ID, blocks: ScriptBlock[]) => w((tx) => setBlocks(tx, pieceId, () => blocks)),
+    /** Brings back an earlier version as a new one. The current version is kept, so nothing is lost. */
+    restoreVersion: (pieceId: ID, version: number) =>
+      w((tx) => {
+        const s = script(tx, pieceId);
+        const old = s.versions?.find((v) => v.version === version);
+        if (!old) throw new Error(`v${version} isn't kept any more.`);
+        tx.put('scripts', pieceId, {
+          ...s,
+          version: s.version + 1,
+          blocks: old.blocks.map((b) => ({ ...b, change: undefined, suggestion: undefined })),
+          versions: [...(s.versions ?? []), { version: s.version, at: mockNow(), blocks: s.blocks }],
+        });
+      }),
     reorderScriptBlocks: (pieceId: ID, ids: ID[]) =>
       w((tx) =>
         setBlocks(tx, pieceId, (bs) => {
@@ -97,9 +121,10 @@ export function userWrites(store: Store) {
           return [...ids.flatMap((i) => byId.get(i) ?? []), ...bs.filter((b) => !ids.includes(b.id))];
         }),
       ),
-    addComment(pieceId: ID, blockId: ID, text: string): ID {
+    /** A comment sits on its first line; `lines` lists every line it covers when several were selected. */
+    addComment(pieceId: ID, blockId: ID, text: string, lines?: ID[]): ID {
       const id = newId('cm');
-      w((tx) => setBlocks(tx, pieceId, (bs) => bs.map((b) => (b.id === blockId ? { ...b, comments: [...(b.comments ?? []), { id, author: 'user', text, sentToAgent: false }] } : b))));
+      w((tx) => setBlocks(tx, pieceId, (bs) => bs.map((b) => (b.id === blockId ? { ...b, comments: [...(b.comments ?? []), { id, author: 'user', text, sentToAgent: false, ...(lines && lines.length > 1 ? { lines } : {}) }] } : b))));
       return id;
     },
     removeComment: (pieceId: ID, blockId: ID, commentId: ID) =>
@@ -136,12 +161,12 @@ export function userWrites(store: Store) {
         );
       }),
 
-    /** Accept or reject every pending tracked change in a script. */
-    reviewChanges: (pieceId: ID, accept: boolean) =>
+    /** Accept or reject pending tracked changes: all of them, or only the blocks in `ids` (one line's rewrite). */
+    reviewChanges: (pieceId: ID, accept: boolean, ids?: ID[]) =>
       w((tx) =>
         setBlocks(tx, pieceId, (bs) =>
           bs.flatMap((b) => {
-            if (!b.change) return [b];
+            if (!b.change || (ids && !ids.includes(b.id))) return [b];
             const keep = (b.change.kind === 'insert') === accept;
             return keep ? [{ ...b, change: undefined }] : [];
           }),
@@ -208,7 +233,8 @@ export function userWrites(store: Store) {
         for (const o of Object.values(tx.db.outputs)) {
           if (o.pieceId === pieceId && o.scheduledAt && (o.status === 'draft' || o.status === 'ready')) tx.update('outputs', o.id, { status: 'reminder-set' });
         }
-        tx.update('pieces', pieceId, { stage: 'scheduled' });
+        // Reminders don't move a piece backwards; one that's already out stays Published.
+        if (tx.must('pieces', pieceId).stage !== 'published') tx.update('pieces', pieceId, { stage: 'scheduled' });
       }),
     /** "I posted it". A post counts as out only now. The piece is published once its main post is out. */
     markPosted: (outputId: ID) =>

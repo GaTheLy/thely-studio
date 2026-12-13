@@ -21,29 +21,52 @@ export function boardColumns(pieces: Piece[], outputs: Output[], today: ISODate)
 
 export type PieceTab = 'script' | 'draft' | 'shots' | 'edit' | 'publish' | 'research' | 'results';
 
+/** Every tab this piece's format can have, in order. Which ones are open depends on its stage. */
 export function pieceTabs(piece: Piece): PieceTab[] {
-  const tabs: PieceTab[] = [];
+  const tabs: PieceTab[] = ['research'];
   if (piece.format === 'article') tabs.push('draft');
   else if (piece.scriptStyle !== 'none') tabs.push('script');
   if (piece.hasShotList && piece.format !== 'article') tabs.push('shots');
   if (familyOf(piece.format) === 'video') tabs.push('edit');
-  tabs.push('publish', 'research');
-  if (piece.stage === 'published') tabs.push('results');
+  tabs.push('publish', 'results');
   return tabs;
 }
 
-/** The tab a board card opens on, matching the piece's stage. */
-export function defaultTab(piece: Piece): PieceTab {
+/** The stage a tab opens at. Earlier tabs stay open after the piece moves on. */
+export const TAB_OPENS: Record<PieceTab, Stage> = {
+  research: 'queued', script: 'writing', draft: 'writing', shots: 'production', edit: 'editing', publish: 'scheduled', results: 'published',
+};
+
+/**
+ * The piece's stages, like a waterfall. Each format skips stages it has no work for:
+ * no script, no Writing; no shot list, no Production; not a video, no Editing.
+ */
+export function stageFlow(piece: Piece): Stage[] {
   const tabs = pieceTabs(piece);
-  const want: Record<Stage, PieceTab[]> = {
-    queued: ['script', 'draft', 'shots'],
-    writing: ['script', 'draft', 'shots'],
-    production: ['shots', 'script', 'draft'],
-    editing: ['edit', 'publish'],
-    scheduled: ['publish'],
-    published: ['results'],
-  };
-  return want[piece.stage].find((t) => tabs.includes(t)) ?? tabs[0] ?? 'publish';
+  return STAGES.filter((s) => s === 'queued' || s === 'scheduled' || s === 'published' || tabs.some((t) => TAB_OPENS[t] === s));
+}
+
+const rank = (s: Stage) => STAGES.indexOf(s);
+
+/** The next stage in this piece's flow, if any. */
+export const nextStage = (piece: Piece): Stage | undefined => {
+  const flow = stageFlow(piece);
+  return flow[flow.indexOf(piece.stage) + 1];
+};
+
+/** Forward one step at a time; back to any earlier stage (nothing is lost going back). */
+export function canMoveStage(piece: Piece, to: Stage): boolean {
+  const flow = stageFlow(piece);
+  if (!flow.includes(to) || to === piece.stage) return false;
+  return rank(to) < rank(piece.stage) || to === nextStage(piece);
+}
+
+export const tabOpen = (piece: Piece, tab: PieceTab) => rank(TAB_OPENS[tab]) <= rank(piece.stage);
+export const openTabs = (piece: Piece) => pieceTabs(piece).filter((t) => tabOpen(piece, t));
+
+/** The tab a board card opens on: the newest one its stage opened. */
+export function defaultTab(piece: Piece): PieceTab {
+  return openTabs(piece).at(-1) ?? 'research';
 }
 
 export const PLATFORM_NAMES: Record<Platform, string> = {

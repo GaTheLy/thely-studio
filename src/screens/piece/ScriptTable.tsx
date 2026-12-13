@@ -1,86 +1,94 @@
 import { MessageSquare, Trash2 } from 'lucide-react';
-import { isHeading } from '../../domain/script';
-import { Button, DragHandle, EditableText, isCdeDrag, readDrag, Table, Td, Th, TimeField, Tr } from '../../ui';
+import { isHeading, rowBlockIds } from '../../domain/script';
+import { Button, DragHandle, EditableText, isCdeDrag, readDrag, Table, Td, Text, Th, TimeField, Tr } from '../../ui';
 import { BlockExtras } from './BlockExtras';
-import { lineId, type LinesProps } from './useScriptOps';
+import { ReviewButtons, RowText } from './RowText';
+import { handleId, type LinesProps } from './useScriptOps';
 
 /**
- * Two columns (Audio and Visual per row) and Timed (adds a time per row). Grey times are
- * estimated from reading speed; typing one pins it. "Set by hand" hides the estimates.
+ * Two columns (Audio and Visual per row) and Timed (adds a time per row). Column widths are
+ * fixed, so long lines wrap instead of moving the columns. Grey times are estimated from
+ * reading speed; typing one pins it. "Set by hand" hides the estimates.
  */
 export function ScriptTable({ timed, times, byHand, ...p }: LinesProps & { timed: boolean; times: Map<string, { value: string; pinned: boolean }>; byHand: boolean }) {
-  const { script, ops } = p;
+  const { script, ops, selection } = p;
   const cols = timed ? 5 : 4;
-  const drop = (i: number) => ({
-    onDragOver: (e: React.DragEvent) => isCdeDrag(e) && e.preventDefault(),
-    onDrop: (e: React.DragEvent) => {
-      const item = readDrag(e);
-      if (item?.kind === 'row') ops.drop(item.id, i);
-    },
-  });
   return (
     <Table
       label="Script"
-      head={<><Th><span className="sr-only">Order</span></Th>{timed && <Th>Time</Th>}<Th>Audio</Th><Th>Visual</Th><Th><span className="sr-only">Actions</span></Th></>}
+      cols={timed ? ['w-10', 'w-16', '', 'w-1/4', 'w-18'] : ['w-10', '', 'w-1/4', 'w-18']}
+      head={<><Th><span className="sr-only">Select or move</span></Th>{timed && <Th>Time</Th>}<Th>Audio</Th><Th>Visual</Th><Th><span className="sr-only">Actions</span></Th></>}
     >
-      {script.blocks.flatMap((b, i) => {
-        const label = isHeading(b) ? `Heading ${b.section ?? ''}` : `Row ${i + 1}`;
+      {p.rows.map((row) => {
+        const b = row.block;
+        const heading = row.kind === 'line' && isHeading(b);
+        const label = heading ? `Heading ${b.section ?? ''}` : `Line ${p.lineNumber(b.id)}`;
+        const at = script.blocks.findIndex((x) => x.id === rowBlockIds(row)[0]);
+        const selected = selection.selected.has(row.id);
+        const pending = row.kind !== 'line';
+        const drop = {
+          onDragOver: (e: React.DragEvent) => isCdeDrag(e) && e.preventDefault(),
+          onDrop: (e: React.DragEvent) => {
+            const item = readDrag(e);
+            if (item?.kind === 'row') ops.drop(item.id, at);
+          },
+        };
+        const handle = <Td><DragHandle id={b.id} domId={handleId(row.id)} label={label} selected={selected} onToggle={(range) => selection.toggle(row.id, range)} onMove={(d) => ops.move(b.id, d)} onKeyDown={(e) => p.onHandleKey(e, row)} /></Td>;
         const tools = (
           <Td>
-            <span className="flex">
-              {!isHeading(b) && <Button size="sm" variant="ghost" icon={MessageSquare} aria-label={`Comment on ${label}`} onClick={() => p.setCommenting(b.id)} />}
-              <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete ${label}`} onClick={() => ops.remove(b.id)} />
-            </span>
+            {pending ? <ReviewButtons row={row} p={p} /> : (
+              <span className="flex">
+                {!heading && <Button size="sm" variant="ghost" icon={MessageSquare} aria-label={`Comment on ${label}`} onClick={() => p.setCommenting({ blockId: b.id, lines: [b.id] })} />}
+                <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete ${label}`} onClick={() => ops.removeRows([row])} />
+              </span>
+            )}
           </Td>
         );
-        const handle = <Td><DragHandle id={b.id} label={label} onMove={(d) => ops.move(b.id, d)} /></Td>;
-        if (isHeading(b)) {
-          return [
-            <Tr key={b.id} {...drop(i)} onFocus={() => p.setActive(b.id)}>
+        if (heading) {
+          return (
+            <Tr key={row.id} selected={selected} {...drop} onFocus={() => p.setActive(b.id)}>
               {handle}
-              <Td colSpan={cols - 2}>
-                <EditableText id={lineId(b.id)} label="Heading" size="card" value={b.section ?? ''} onCommit={(t) => ops.set(b.id, { section: t })} onEnterAtEnd={() => ops.addAfter(b.id)} />
-              </Td>
+              <Td colSpan={cols - 2}><RowText row={row} p={p} size="reading" inlineReview={false} /></Td>
               {tools}
-            </Tr>,
-          ];
+            </Tr>
+          );
         }
         const t = times.get(b.id);
-        const extras = (
-          <BlockExtras
-            pieceId={p.pieceId}
-            script={script}
-            block={b}
-            isHook={b.id === p.hookId}
-            task={p.tasks.get(b.id)}
-            taskChanged={p.changedTasks.has(p.tasks.get(b.id)?.id ?? '')}
-            commenting={p.commenting === b.id}
-            onDoneCommenting={() => p.setCommenting(undefined)}
-          />
-        );
-        return [
-          <Tr key={b.id} {...drop(i)} onFocus={() => p.setActive(b.id)}>
+        return (
+          <Tr key={row.id} selected={selected} {...drop} onFocus={() => p.setActive(b.id)}>
             {handle}
             {timed && (
               <Td>
-                {b.change?.kind !== 'delete' && (
-                  <TimeField label={`Time for row ${i + 1}`} value={t && (t.pinned || !byHand) ? t.value : ''} pinned={!!t?.pinned} onCommit={(value) => ops.set(b.id, { time: { value, pinned: true } })} />
+                {row.kind !== 'cut' && (
+                  <TimeField label={`Time for line ${p.lineNumber(b.id)}`} value={t && (t.pinned || !byHand) ? t.value : ''} pinned={!!t?.pinned} onCommit={(value) => ops.set(b.id, { time: { value, pinned: true } })} />
                 )}
               </Td>
             )}
             <Td>
-              <EditableText id={lineId(b.id)} label={`Audio, row ${i + 1}`} size="reading" value={b.audio} change={b.change?.kind} onCommit={(v) => ops.set(b.id, { audio: v })} onEnterAtEnd={() => ops.addAfter(b.id)} />
-              {extras}
+              <RowText row={row} p={p} size="reading" inlineReview={false} />
+              <BlockExtras
+                pieceId={p.pieceId}
+                script={script}
+                block={b}
+                isHook={b.id === p.hookId}
+                task={p.tasks.get(b.id)}
+                taskChanged={p.changedTasks.has(p.tasks.get(b.id)?.id ?? '')}
+                commenting={p.commenting?.blockId === b.id}
+                commentLines={p.commenting?.lines}
+                onDoneCommenting={() => p.setCommenting(undefined)}
+                lineNumber={p.lineNumber}
+              />
             </Td>
             <Td>
-              {/* A line the agent wants cut has nothing to add a visual to. */}
-              {(b.change?.kind !== 'delete' || b.visual) && (
-                <EditableText label={`Visual, row ${i + 1}`} size="small" tone="muted" value={b.visual ?? ''} placeholder="What we see" change={b.visual ? b.change?.kind : undefined} onCommit={(v) => ops.set(b.id, { visual: v })} />
+              {pending ? (
+                b.visual && <Text variant="small" tone="muted">{b.visual}</Text>
+              ) : (
+                <EditableText label={`Visual, line ${p.lineNumber(b.id)}`} size="small" tone="muted" value={b.visual ?? ''} placeholder="What we see" onCommit={(v) => ops.set(b.id, { visual: v })} />
               )}
             </Td>
             {tools}
-          </Tr>,
-        ];
+          </Tr>
+        );
       })}
     </Table>
   );

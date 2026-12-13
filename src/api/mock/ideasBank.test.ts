@@ -235,3 +235,29 @@ test('an overload whose idea was removed meanwhile says so plainly and closes', 
   expect(thread.at(-1)?.text).toContain('is no longer in your ideas, so I left it.');
   expect(thread.find((m) => m.id === id)?.choice?.resolved).toBe('dismissed');
 });
+
+test('research the agent added can be edited, added to and removed by hand', async () => {
+  const api = fast();
+  const idea = (await api.getSnapshot()).ideas['idea-desk-300'];
+  if (!idea) throw new Error('idea');
+  await api.updateResearch(idea.id, { ...idea.brief, needs: [...idea.brief.needs, { id: 'n-mine', text: 'Borrow a tripod', done: false }], learnFrom: idea.brief.learnFrom.slice(1) });
+  const after = (await api.getSnapshot()).ideas['idea-desk-300']?.brief;
+  expect(after?.needs.at(-1)?.text).toBe('Borrow a tripod');
+  expect(after?.learnFrom).toHaveLength(idea.brief.learnFrom.length - 1);
+});
+
+test("lists: the user files ideas, makes lists and removes the agent's", async () => {
+  const api = fast();
+  const mine = await api.createList('Maybe in January');
+  await api.setIdeaLists('idea-phone-room', [mine]);
+  const rows = await api.removeList('list-bangers');
+  let db = await api.getSnapshot();
+  expect(db.ideaLists['list-bangers']).toBeUndefined();
+  expect(Object.values(db.ideas).some((i) => i.listIds.includes('list-bangers'))).toBe(false);
+  expect(db.ideas['idea-phone-room']?.listIds).toEqual([mine]);
+  await api.restoreRows(rows);
+  db = await api.getSnapshot();
+  expect(db.ideas['idea-desk-300']?.listIds).toContain('list-bangers');
+  // Ideas filed since keep their other lists when the removed one comes back.
+  expect(db.ideas['idea-phone-room']?.listIds).toEqual([mine]);
+});

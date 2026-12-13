@@ -1,11 +1,11 @@
-import { ArrowRight, Pencil } from 'lucide-react';
+import { ArrowRight, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { defaultTab, nextStage, outputsLabel, pieceTabs, STAGE_NAMES, stageFlow, TAB_OPENS, tabOpen, type PieceTab } from '../../domain/board';
 import { datePart, fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES } from '../../domain/format';
 import type { Db, Piece, Stage } from '../../domain/types';
-import { useDb, useMoveStage, useUpdatePiece } from '../../hooks/useDb';
+import { useDb, useMoveStage, useRemovePieces, useRestoreRows, useUpdatePiece } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
 import { Button, EditableText, EmptyState, Skeleton, StageSteps, Tabs, Text } from '../../ui';
 import { ResearchTab } from './ResearchTab';
@@ -42,6 +42,8 @@ export function PieceScreen() {
   const db = useDb();
   const update = useUpdatePiece();
   const move = useMoveStage();
+  const remove = useRemovePieces();
+  const restore = useRestoreRows();
   const navigate = useNavigate();
   const toast = useToast();
   const [postsOpen, setPostsOpen] = useState(false);
@@ -78,6 +80,23 @@ export function PieceScreen() {
             <div className="flex flex-wrap items-center gap-2">
               <Text tone="muted">{subtitle(piece, data)}</Text>
               <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setPostsOpen(true)}>Posts</Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={Trash2}
+                disabled={remove.isPending}
+                onClick={() =>
+                  remove.mutate([piece.id], {
+                    onSuccess: (rows) => {
+                      navigate('/board');
+                      toast({ text: `Removed "${piece.title}".`, undo: () => void restore.mutateAsync(rows).catch((e: Error) => toast({ text: e.message })) });
+                    },
+                    onError: (e) => toast({ text: e.message }),
+                  })
+                }
+              >
+                Remove piece
+              </Button>
             </div>
             {family.idea && (
               <Text variant="small" tone="muted">

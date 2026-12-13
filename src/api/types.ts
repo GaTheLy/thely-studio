@@ -1,5 +1,5 @@
 import type {
-  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
+  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaBrief, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
 } from '../domain/types';
 import type { ScriptChoice } from '../domain/workspace';
 
@@ -109,6 +109,13 @@ export interface CdeApi {
   /** Only an idea nothing has been made from. */
   removeIdea(id: ID): Promise<RemovedRows>;
   restoreRows(rows: RemovedRows): Promise<void>;
+  /** The idea's research as the user edited it: sources, reading, needs and sequel angles, added, changed or removed by hand. */
+  updateResearch(ideaId: ID, research: IdeaBrief): Promise<void>;
+  /** Which lists the idea is filed under (lists that no longer exist are dropped). */
+  setIdeaLists(ideaId: ID, listIds: ID[]): Promise<void>;
+  createList(name: string): Promise<ID>;
+  /** Removes a list (the agent's or the user's) and takes it off its ideas; the ideas stay. */
+  removeList(id: ID): Promise<RemovedRows>;
 
   // the user decides, the agent's tool does the work (these return the receipt)
   resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;

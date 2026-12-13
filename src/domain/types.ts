@@ -36,8 +36,6 @@ export interface Piece {
   footage?: FootageFile[];
   /** Shot list: what to bring on the shoot day. */
   shootKit?: string;
-  /** Edit tab checklist; the default list until the user changes it. */
-  editChecklist?: { id: ID; text: string; done: boolean }[];
   /** Edit tab export slots: a file dropped or a link typed, by name only. */
   exports?: Partial<Record<ExportSlot, { name: string; at: ISODateTime }>>;
 }

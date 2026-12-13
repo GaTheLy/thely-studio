@@ -33,7 +33,6 @@ interface Piece {
   ideaId?: ID;               // the idea it grew from
   shootKit?: string;         // shot list: what to bring on the shoot day
   footage?: { name; kind: 'video' | 'photo'; durationSec?; at }[];  // files in the footage folder, linked by name and never copied (seeded in phase 1, or listed from a folder the user picks; the desktop app reads it from disk)
-  editChecklist?: { id; text; done }[];                            // Edit tab; defaultChecklist until changed
   exports?: Partial<Record<'cut' | 'master' | 'vertical', { name; at }>>;  // a dropped file's name or a typed link
 }
 
@@ -250,8 +249,9 @@ Brief fields by format: long video = hook, main content, thumbnail, B-roll ideas
 - `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
 - Stages (`src/domain/board.ts`): `stageFlow(piece)` (the waterfall for its format: no script, no Writing; no shot list, no Production; not a video, no Editing), `nextStage`, `canMoveStage` (one step forward, any step back; the mock's `moveStage` refuses anything else), `TAB_OPENS` and `openTabs` (each tab opens at a stage and stays open), `defaultTab` (the newest open tab).
 - Scripts (`src/domain/script.ts`): `wordDiff` (removed and added words, or the old line whole then the new when they share little), `scriptRows` (a cut line followed by its replacement is one row, a rewrite),  `hookBlock` (the first line under a "Hook" heading, else the first line), `tighten` (the scripted agent's rewrite: cuts filler words and soft openers; null when there's nothing to cut), `promiseTask` (a line promising something after posting, like "in the pinned comment", names its task), `shotsFromNotes` (one shot per filming note without a shot, with a framing and group read from the note), `reviewSummary` ("rewrote 4 and cut 2 in v3"), `beforeChanges` and `afterChanges` (the script without the pending rewrite, and with it accepted). Switching style never changes blocks; each style only shows them differently.
+- Posts (`src/domain/outputs.ts`): `addableKinds` (by format), `platformsFor`, `outputLabel`, `newOutput` (named and dated from the main post: a teaser the day before and linked, a vertical cut the day after, a cross-post two days after), `cantRemove` (one another post links to, the last main post, one already out).
 - Footage (`src/domain/footage.ts`): `unlinkedFiles` (folder files no shot links to yet), `shotNumberIn` (SC03_T2.mov → 3), `matchFiles` (videos by name; photos fill empty frames in the order taken), `folderSummary`, `fileKind` (video or photo by extension). A take is a link to one of these files.
-- Edit (`src/domain/edit.ts`): `brollRows` (the B-roll group's shots, else all, with where each goes from its line's time and the kept take), `exportSlots` (latest cut, 16:9 master for YouTube, 9:16 cut for vertical posts), `defaultChecklist` (rough cut, B-roll, missing shots, captions, sound, colour, an export per slot) and `brollCsv` (the hand-off: the B-roll list as a CSV).
+- Edit (`src/domain/edit.ts`): `brollRows` (the B-roll group's shots, else all, with where each goes from its line's time and the kept take), `exportSlots` (latest cut, 16:9 master for YouTube, 9:16 cut for vertical posts) and `brollCsv` (the hand-off: the B-roll list as a CSV).
 - Publish (`src/domain/publish.ts`): `chapters` (YouTube chapters from script headings and times, the first at 00:00), `feedPreview` (LinkedIn's cut at about 210 characters, on a word), `mediumHtml`, `afterPostingTasks` (reply for the first hour at the main post's time, 48-hour numbers two days later; not added twice), `draftCaption` (the scripted agent's caption per platform), `thumbnailIdeas` and `simulatedResult` (deterministic numbers for the simulated screenshot).
 - Workspace (`src/domain/workspace.ts`): `applyScriptChoice` (first run's "How do you write scripts?" sets the long-video and short templates; articles and photos keep theirs), `suggestSources` (scripted public sources by topic, with an honest fallback), `shortNameOf`, `voiceFromAnswers` (three words become a rule; a pasted sample sets sentence length; the creator's own), `AGENT_TOOLS` (the tool names; the status bar and the cde-mcp row count them).
 - `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
@@ -273,7 +273,9 @@ interface CdeApi {
   updateOutput(id: ID, patch: Partial<Output>): Promise<void>;     // text fields typed in become userEdited
   resolveOutputSuggestion(outputId: ID, accept: boolean): Promise<void>;
   addTask(pieceId: ID, title: string, due?: ISODateTime): Promise<ID>;
-  createPiece(input: { title: string; format: Format }): Promise<ID>;  // the user's own "New piece", in Queued
+  createPiece(input: { title: string; format: Format; platforms?: Platform[] }): Promise<ID>;
+  addOutput(pieceId: ID, output: Partial<Output> & { platform; kind }): Promise<ID>;   // the user's own add_output
+  removeOutput(id: ID): Promise<void>;                                                 // refused when cantRemove says why  // the user's own "New piece", in Queued
   moveOutput(id: ID, to: ISODateTime | null): Promise<void>;           // calendar drag; null = back to the tray
   moveBlock(id: ID, date: ISODate, time?: string | null): Promise<void>;  // time: dropped at an hour; null: untimed again
   updateScriptBlock(pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>): Promise<void>;  // sets userEdited

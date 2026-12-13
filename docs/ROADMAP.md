@@ -42,7 +42,7 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - Done when: switching style back and forth loses nothing, and an agent rewrite never changes a block the user typed in.
 
 ### M6. Edit, publish kit, results
-- Edit tab: B-roll from shots, checklist, the hand-off (B-roll list as CSV or print), export slots, footage, and the slip banner with options.
+- Edit tab: B-roll from shots, the hand-off (B-roll list as CSV or print), export slots, footage, and the slip banner with options.
 - Publish kit for video and for articles, the teaser link-order fix, after-posting tasks, "Set N reminders".
 - Results entry and insights with their basis.
 - Done when: the morning routine piece goes from Editing to Published using only the UI, and its posts move from reminder-set to posted.

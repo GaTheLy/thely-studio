@@ -90,7 +90,9 @@ Ideas is a structured workspace, not one long chat. The agent panel sits on the 
 - [ ] Moving an item here moves it everywhere (publish kit, board meta, Next 7 days).
 
 ### 5. Piece (`/pieces/:id/:tab`)
-Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs and key date, then the stages as a waterfall (Idea, Queued, Writing, Production, Editing, Scheduled, Published) with one primary button for the next step ("Start writing", "Start production", "Ready to schedule"). A done step can be clicked to go back; nothing is lost going back. Stages a format has no work for are skipped (an article has no Production or Editing).
+Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs and key date with a **Posts** button, then the stages as a waterfall (Idea, Queued, Writing, Production, Editing, Scheduled, Published) with one primary button for the next step ("Start writing", "Start production", "Ready to schedule"). A done step can be clicked to go back; nothing is lost going back. Stages a format has no work for are skipped (an article has no Production or Editing).
+
+**Posts** (a sheet, at any stage): every post the piece has, with when it goes out (editable) and Remove (not the last main post, not one another post links to, not one already out; Undo puts it back). "Add a post": another platform, a vertical cut (long videos), a teaser, or a cross-post (articles). A teaser goes out the day before and links to the main post; a vertical cut the day after; a cross-post two days after. New piece lets you pick its platforms, starting from the template.
 
 Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only if on), Edit (video only), Publish kit, Results. A photo post is photos and a caption, so photo pieces get Research, Photos, Publish kit and Results. Each opens at its stage (Script at Writing, Shot list at Production, Edit at Editing, Publish kit at Scheduled, Results at Published) and stays open after; later tabs show locked, with when they open. The board moves pieces one stage forward at a time, and back freely.
 
@@ -125,7 +127,6 @@ Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only
 
 **Edit tab** (video)
 - [ ] B-roll list built from the shot list: #, shot, where it goes (time), clip with kept take, or "Not shot yet".
-- [ ] Edit checklist (editable): rough cut, B-roll, film missing shots, captions, sound, colour, export each output.
 - [ ] Hand-off: "Download the B-roll list" (CSV) and "Print", for whoever edits. Timelines for CapCut, Premiere, Final Cut and Resolve come once CDE can read the footage (phase 4).
 - [ ] Exports: latest cut, plus a slot per output format (16:9 master, 9:16 cut). Drop a file or link one.
 - [ ] The footage folder row, as on the shot list.

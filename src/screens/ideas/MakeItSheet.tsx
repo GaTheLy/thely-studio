@@ -52,7 +52,8 @@ function MakeItBody({ db, idea, onDone }: { db: Db; idea: Idea; onDone: () => vo
         make.mutate({ ideaId: idea.id, pieces: toPieces(rows) }, {
           onSuccess: (ids) => {
             onDone();
-            toast({ text: madeText(idea.title, rows), undo: () => remove.mutate(ids, { onError: (err) => toast({ text: err.message }) }) });
+            // The sheet is closed by the time Undo is pressed, so the error comes back through the promise.
+            toast({ text: madeText(idea.title, rows), undo: () => void remove.mutateAsync(ids).catch((err: Error) => toast({ text: err.message })) });
           },
           onError: (err) => toast({ text: err.message }),
         });

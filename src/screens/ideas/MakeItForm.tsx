@@ -1,5 +1,4 @@
 import { PLATFORM_NAMES, STAGE_NAMES } from '../../domain/board';
-import { committedHours } from '../../domain/capacity';
 import { addDays, fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES, type Format } from '../../domain/format';
 import { defaultPlatforms, FORMAT_PLATFORMS } from '../../domain/ideas';
@@ -50,7 +49,7 @@ export function MakeItForm({ db, made, value, rows, today, onChange }: {
 function FormatRow({ db, row, today, canBeShort, onChange }: { db: Db; row: MakeItRow; today: ISODate; canBeShort: boolean; onChange: (patch: Partial<MakeItPick>) => void }) {
   const { placement, check } = row;
   const weekly = db.settings.weeklyHours;
-  const load = committedHours(placement.weekStart, db) + check.planned;
+  const { load } = check;
   return (
     <div className="flex flex-col gap-3 pl-6">
       <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Where the ${FORMAT_NAMES[row.format].toLowerCase()} goes`}>

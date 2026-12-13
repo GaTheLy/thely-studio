@@ -29,6 +29,8 @@ test('a date picked in a full week is flagged with the next date that fits, and 
   const r = req('carousel');
   const c = checkPlacement(placeAt(r, '2026-12-16', db, T), r, db, T);
   expect(c.ok).toBe(false);
+  // The week already holds 24 h of work; the carousel adds 2.
+  expect(c.load).toBe(26);
   expect(c.options.map((o) => o.id)).toEqual(['date', 'anyway']);
   expect(c.options[0]?.placement.publishDate).toBe('2026-12-13');
 });

@@ -62,7 +62,8 @@ export function IdeaScreen() {
         <div className="pt-2"><Button variant="primary" onClick={() => setMaking(true)}>Make it</Button></div>
       </div>
 
-      <IdeaNotes key={idea.id} idea={idea} />
+      {/* Keyed by the saved notes too, so an Undo or reset shows in the field. */}
+      <IdeaNotes key={`${idea.id}:${idea.notes}`} idea={idea} />
       {pieces.length > 0 && <MadeAs db={data} ideaTitle={idea.title} pieces={pieces} onMakeAnother={() => setMaking(true)} />}
       <BriefLists idea={idea} />
 
@@ -76,7 +77,7 @@ export function IdeaScreen() {
               remove.mutate(idea.id, {
                 onSuccess: (rows) => {
                   navigate('/ideas');
-                  toast({ text: `Removed "${idea.title}".`, undo: () => restore.mutate(rows) });
+                  toast({ text: `Removed "${idea.title}".`, undo: () => void restore.mutateAsync(rows).catch((err: Error) => toast({ text: err.message })) });
                 },
                 onError: (err) => toast({ text: err.message }),
               })

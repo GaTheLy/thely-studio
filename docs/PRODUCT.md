@@ -162,8 +162,8 @@ Tabs: Agent, Strategy, Research topics, Brand voice, Planning, Templates, Phone 
 
 ### 7. Phone (`/m/*`, phone-width layout)
 In phase 1 these are routes rendered at 390 px wide, sharing the same mock db.
-- [ ] Capture: hold to talk (simulated), type an idea, recent captures with their state ("In your Inbox", "Waiting for your Mac").
-- [ ] Share target (simulated): link preview, note, "Save to Inbox", and an honest note when the Mac is asleep.
+- [ ] Capture: hold to talk (simulated), type an idea, recent captures with their state ("In your ideas", "Waiting for your Mac"). A capture is a new idea.
+- [ ] Share target (simulated): link preview, note, "Save to Finds", and an honest note when the Mac is asleep.
 - [ ] Shoot day: current shot card ("Filming now · 03, new clips go to this shot"), takes with Keep, Another take, Next shot. Then the shot list grouped by camera and screen recordings, showing kept takes. Tap any shot to film it next.
 - [ ] Today / post reminder: platform, time, video saved, caption with Copy, cover text, "Open Instagram", "I posted it", "Remind me in 30 minutes".
 - [ ] Shoot tab (`/m/shoot`): today's shoot, or the next one, opening `/m/shoot/:pieceId`; an empty state when nothing is scheduled to film.

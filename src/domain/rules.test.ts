@@ -204,7 +204,7 @@ describe('planning helpers', () => {
     expect(planWeek(db, TODAY)).toEqual({ weekStart: '2026-12-21', skipped: { weekStart: '2026-12-14', committed: 24 } });
   });
 
-  test('adding to a plan counts what is already there, and "add it anyway" ignores capacity', () => {
+  test('placing next to what is already there counts it, and "make it anyway" ignores capacity', () => {
     const plan = proposePlan({ weekStart: '2026-12-21', ideas: WEEK_IDEAS }, db, TODAY);
     const extra = { title: 'Desk tour 2', format: 'article' as const, platforms: ['linkedin' as const], findIds: [] };
     const refused = proposePlan({ weekStart: '2026-12-21', ideas: [extra], taken: plan.slots }, db, TODAY);

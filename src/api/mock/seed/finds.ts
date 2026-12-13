@@ -39,7 +39,7 @@ const today: Row[] = [
   ['topic-tools', 'The Verge', 'Note apps add meeting transcription'],
 ];
 
-// 37 older finds still in the inbox.
+// 37 older finds still in Finds.
 const older: Row[] = [
   ['topic-remote', 'r/WorkFromHome', 'Standing meetings, but remote'],
   ['topic-remote', 'Remote Weekly', 'Writing a team handbook in a week'],

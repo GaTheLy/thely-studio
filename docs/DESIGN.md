@@ -99,7 +99,7 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `DecisionCard` (a radio card: title plus consequence text; used for slips, overload choices, script style on first run), inside a `DecisionGroup` (a fieldset with the question as its legend).
 - `EmptyState` (one plain sentence about what will appear and when; no illustration; an optional action).
 - `Skeleton` (grey rows in `raised` while data loads; announced as a status).
-- `Sheet` (a right-side drawer for Inbox, Past sessions, change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener.
+- `Sheet` (a right-side drawer: New idea, Make it, Posts, the change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener.
 - `Kbd`.
 - `Message` (a chat message: the user's in a `raised` bubble on the right, the agent's as plain text with receipts under it), `MessageTime` ("Today, 16:42", centred mono, where a day starts) and `Composer` (`initialText` starts it filled, e.g. "Research: "; one box: "Message the agent", then the mono context line and a black Send button; Enter sends, Shift+Enter adds a line).
 - `DropZone` (anything you can drop a card or calendar item on; the selection ring shows while dragging over) and `startDrag` / `readDrag` for what's being dragged.

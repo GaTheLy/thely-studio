@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 
 /**
- * Right-side drawer (Inbox, Past sessions, change log). Native <dialog>:
+ * Right-side drawer (New idea, Make it, Posts, the change log). Native <dialog>:
  * focus is trapped, Escape closes, the page behind is inert.
  */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {

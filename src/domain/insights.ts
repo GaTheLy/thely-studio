@@ -55,7 +55,7 @@ function topicSaves(db: Db, rows: Pair[]): Insight | undefined {
         { label: t.shortName, value: round(avg(inTopic)), strong: true },
         { label: 'Others', value: round(avg(others)), strong: false },
       ],
-      action: { label: `Plan more ${name} posts`, to: '/ideas' },
+      action: { label: `Make more ${name} posts`, to: '/ideas' },
     };
   }
   return best;

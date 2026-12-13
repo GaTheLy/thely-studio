@@ -75,19 +75,19 @@ The mockups drifted because each screen was styled by hand. The fix is that nobo
 
 These came out of two rounds of review with a working creator. Each one fixed a real problem.
 
-1. Everything the agent writes, the user can edit by hand: scripts, timestamps, shot lists, captions, plans, dates.
+1. Everything the agent writes, the user can edit by hand: scripts, timestamps, shot lists, captions, research, dates. Anything the agent adds or proposes can be changed, added to or removed by hand where it's shown, including a proposal before it's approved. Asking the agent again is never the only way to change something.
 2. The agent suggests, it never overwrites. If the user has edited a block, the agent can only attach a suggestion to it, which the user accepts or dismisses.
 3. Every agent change shows a receipt (tool name plus a short summary) with Undo, in the agent panel and next to the thing it changed (the accent caret).
-4. Nothing reaches the board without the user approving it. The agent's ideas reach the board only through a plan the user approves, or when the user makes a piece from an idea themselves (Board > New piece). Every piece belongs to an idea.
+4. Nothing reaches the board without the user approving it. Every piece is made from an idea through Make it, by the user or through an agent proposal the user approves (one idea or a whole week).
 5. One piece has many outputs (posts). A video can go to YouTube, with a vertical cut posted to TikTok, Reels and Shorts, plus a LinkedIn teaser. Board cards show the piece. The calendar shows every output.
 6. The planner respects the creator's weekly hours, days off and how long each format takes them. It says so when a request would overload the week, and offers choices, including "add it anyway".
-7. The calendar is derived from the same data as the publish kit and the plan. Posts, shoot days, edit days, B-roll and export deadlines all appear. Nothing is entered twice.
+7. The calendar is derived from the same data as the publish kit and the piece's work days. Posts, shoot days, edit days, B-roll and export deadlines all appear. Nothing is entered twice.
 8. CDE does not post for the creator. A scheduled time means a reminder on their phone, with the caption ready to copy. A post counts as out only after they tap "I posted it".
 9. An output that links to another output can't be scheduled before the one it links to goes live. The agent catches this and offers to reword it or move it.
 10. The agent shows only reasons it can back up with data CDE actually has: the creator's research topics, public counts on a source, numbers they typed into Results. It never claims to have read comments or analytics it doesn't have.
 11. Anything learned from history (times per format, brand voice, what's working) starts as a labelled guess for new creators: "Starting guess, adjusts after your first 3 pieces".
 12. Script style is per piece and switchable at any time without losing text: Doc, Two columns, or Timed. The shot list is optional.
-13. When a plan slips (a task past its date that endangers a deadline), the agent raises it and offers options. It changes nothing until the user picks.
+13. When a piece slips (a task past its date that endangers a deadline), the agent raises it and offers options. It changes nothing until the user picks.
 14. Developer details (terminal, MCP, tool counts) are hidden behind Workspace > Advanced. Copy is written for creators.
 
 ## Conventions

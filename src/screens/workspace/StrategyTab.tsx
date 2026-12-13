@@ -24,7 +24,7 @@ function SentenceList({ label, items, onChange, addLabel }: { label: string; ite
   );
 }
 
-/** Pillars, guardrails and patterns: what the agent plans and writes by. */
+/** Pillars, guardrails and patterns: what the agent suggests and writes by. */
 export function StrategyTab() {
   const db = useDb();
   const update = useUpdateSettings();

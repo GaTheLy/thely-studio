@@ -80,7 +80,7 @@ These came out of two rounds of review with a working creator. Each one fixed a 
 3. Every agent change shows a receipt (tool name plus a short summary) with Undo, in the agent panel and next to the thing it changed (the accent caret).
 4. Nothing reaches the board without the user approving it. Every piece is made from an idea through Make it, by the user or through an agent proposal the user approves (one idea or a whole week).
 5. One piece has many outputs (posts). A video can go to YouTube, with a vertical cut posted to TikTok, Reels and Shorts, plus a LinkedIn teaser. Board cards show the piece. The calendar shows every output.
-6. The planner respects the creator's weekly hours, days off and how long each format takes them. It says so when a request would overload the week, and offers choices, including "add it anyway".
+6. The planner respects the creator's weekly hours, days off and how long each format takes them. It says so when a request would overload the week, and offers choices, including "make it anyway".
 7. The calendar is derived from the same data as the publish kit and the piece's work days. Posts, shoot days, edit days, B-roll and export deadlines all appear. Nothing is entered twice.
 8. CDE does not post for the creator. A scheduled time means a reminder on their phone, with the caption ready to copy. A post counts as out only after they tap "I posted it".
 9. An output that links to another output can't be scheduled before the one it links to goes live. The agent catches this and offers to reword it or move it.

@@ -51,7 +51,7 @@ export function workItems(format: Format, hours: number, spreadDays: number): { 
  * one main post per day, pushes long pieces past the week when there isn't time,
  * and leaves out ideas that won't fit (with a note), trying the next. Every move gets a plain note.
  * `taken`: slots already in the plan (when adding to it); their days and hours count.
- * `ignoreCapacity`: the user chose "Add it anyway".
+ * `ignoreCapacity`: the user chose "Make it anyway".
  */
 export function proposePlan(
   req: { weekStart: ISODate; ideas: PlanIdea[]; taken?: Omit<PlanSlot, 'id'>[]; ignoreCapacity?: boolean },

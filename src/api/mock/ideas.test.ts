@@ -1,19 +1,27 @@
 import { describe, expect, test } from 'vitest';
 import { createMockApi } from '.';
 import type { DbEvent } from '../types';
-import { createAgent, PLANNING_LATER } from './agent';
+import { createAgent } from './agent';
 import { MOCK_TODAY } from './clock';
-import { parseAdd } from './intents';
+import { parseAdd, parseMake } from './intents';
 import { createStore } from './store';
 
 const fast = () => createMockApi({ latency: [0, 0], agentDelay: [0, 0] });
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const lastMsg = async (api: ReturnType<typeof fast>) => (await api.getThread('ideas')).at(-1);
 
-test('parseAdd reads what to add', () => {
-  expect(parseAdd('Add a desk tour video too')).toEqual({ title: 'Desk tour', format: 'long-video' });
-  expect(parseAdd('also add an article on cable trays')).toEqual({ title: 'On cable trays', format: 'article' });
-  expect(parseAdd('what should I post?')).toBeNull();
+test('parseAdd reads what to add, and a day when one is named', () => {
+  expect(parseAdd('Add a desk tour video too', MOCK_TODAY)).toEqual({ title: 'Desk tour', format: 'long-video' });
+  expect(parseAdd('also add an article on cable trays', MOCK_TODAY)).toEqual({ title: 'On cable trays', format: 'article' });
+  expect(parseAdd('Add a desk tour video on Wednesday', MOCK_TODAY)).toEqual({ title: 'Desk tour', format: 'long-video', day: '2026-12-16' });
+  expect(parseAdd('Add an article on 5 habits', MOCK_TODAY)).toEqual({ title: 'On 5 habits', format: 'article' });
+  expect(parseAdd('what should I post?', MOCK_TODAY)).toBeNull();
+});
+
+test('parseMake reads which idea, as what, and when', () => {
+  expect(parseMake('Make "A desk under $300" a short for Thursday', MOCK_TODAY)).toEqual({ title: 'A desk under $300', format: 'short', day: '2026-12-17' });
+  expect(parseMake('make "Calendar apps" as an article', MOCK_TODAY)).toEqual({ title: 'Calendar apps', format: 'article' });
+  expect(parseMake('Make "Calendar apps" better', MOCK_TODAY)).toBeNull();
 });
 
 describe('research', () => {
@@ -48,19 +56,7 @@ describe('research', () => {
   });
 });
 
-describe('planning and talking', () => {
-  test('asking to plan or add gets a plain reply and changes nothing, for now', async () => {
-    const api = fast();
-    const before = await api.getSnapshot();
-    for (const text of ['Plan next week', 'Add a desk tour video too']) {
-      await api.sendMessage('ideas', text);
-      await settle();
-      expect((await lastMsg(api))?.text).toBe(PLANNING_LATER);
-    }
-    const after = await api.getSnapshot();
-    expect([Object.keys(after.pieces).length, Object.keys(after.changes).length]).toEqual([Object.keys(before.pieces).length, Object.keys(before.changes).length]);
-  });
-
+describe('talking', () => {
   test('Talk about this only says what CDE has', async () => {
     const api = fast();
     await api.sendMessage('ideas', 'Tell me about "People who tried a four-day week, and what changed"');

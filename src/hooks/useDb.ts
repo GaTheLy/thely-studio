@@ -100,7 +100,9 @@ export function useResearchProgress(thread: string) {
   return useQuery({ queryKey: keys.progress(thread), queryFn: () => null as ResearchProgress | null, initialData: null, staleTime: Infinity });
 }
 
-export const useChooseOption = () => useMutation({ mutationFn: (v: { messageId: ID; optionId: string }) => api.chooseOption(v.messageId, v.optionId) });
+export const useChooseOption = () => useMutation({ mutationFn: (v: { messageId: ID; optionId: Parameters<typeof api.chooseOption>[1] }) => api.chooseOption(v.messageId, v.optionId) });
+export const useUpdateProposalRow = () =>
+  useMutation({ mutationFn: (v: { messageId: ID; rowId: ID; patch: Parameters<typeof api.updateProposalRow>[2] }) => api.updateProposalRow(v.messageId, v.rowId, v.patch) });
 export const useStopAgent = () => useMutation({ mutationFn: (thread: string) => api.stopAgent(thread) });
 
 // Ideas (M4b) and Make it

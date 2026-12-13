@@ -137,6 +137,19 @@ interface PlanSlot {          // a slot the planner proposes; never stored (ther
   extraOutputs?: { platform: Platform; kind: Output['kind']; label: string }[];
 }
 
+// An agent proposal lives in its chat message, not in a table. Nothing is made until the user approves.
+interface ProposalRow extends Omit<PlanSlot, 'id'> {
+  id: ID;
+  ideaId: ID;
+  ticked: boolean;           // unticked rows aren't made
+  madeBefore: number;        // pieces the idea had when proposed; more at approval = made meanwhile, so skipped
+  dayOff: boolean;           // the publish date is a day off (only when picked by hand)
+}
+
+type ChatChoice =
+  | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed' }
+  | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; resolved?: string }; // resolved = option id or 'dismissed'
+
 interface Task {
   id: ID;
   pieceId: ID;
@@ -198,7 +211,7 @@ interface ChatMessage {
   text: string;
   changeIds: ID[];
   attachments?: { kind: 'brief' | 'progress'; id: ID }[];
-  choice?: ChatChoice;       // a decision put to the user (overload); nothing changes until they pick
+  choice?: ChatChoice;       // a card put to the user (a proposal or an overload); nothing changes until they pick
   at: ISODateTime;
 }
 ```
@@ -230,9 +243,8 @@ interface IdeaList { id; name; description?; createdBy; createdAt }
 - `availableHours(weekStart, db)` = `settings.weeklyHours - committedHours`.
 - `capacityLabel(planned, available)` returns "11 h planned · 12 h available". Over capacity is flagged so the meter can show the accent.
 - `planWeek(db, today)`: next Monday, or the one after when next week already has less than half the weekly hours free (and says why).
-- `proposePlan({ weekStart, ideas, taken?, ignoreCapacity? }, db, today)` (ideas carry their `findIds`; `taken` = slots already in the plan; `ignoreCapacity` = "Add it anyway"): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day and leaves out an idea that won't fit (a note says why) before trying the next; only long pieces may go out after the week. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move (`notes`, for the reply) and the week's facts alone (`weekNotes`: days off and existing commitments, for the tray). Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
-- `checkOverload({ weekStart, slots }, change, db, today)`: returns `{ ok, added, plannedAfter, available, options }`. `added` is what the idea adds this week as the planner would place it (a long video mostly lands next week). Options are the ones that fit (a short instead, swapping out the last idea) plus always "Add it anyway".
-- Ideas (`src/domain/ideas.ts`): `FORMAT_PLATFORMS` (where each format can go), `platformsFor(db, format)` (the template's platforms that the format allows, else the first allowed one), `piecesOf(db, idea)` (by `piece.ideaId`, in the order made), `isMade(db, idea)` (something was made from it), `toMake(db)` (ideas with nothing made, newest reason first), `planOrder` (newest reason first), `toPlanIdea(idea, format, platforms)`, `siblings` ("1 of 3 from …"), and the handoff's parts: `prepTasks` (open reading 3 days before, open Needs 2 days before) and `firstToBoard(db, idea)` (prep goes with the idea's first piece only).
+- `proposePlan({ weekStart, ideas, taken?, ignoreCapacity? }, db, today)` (ideas carry their `findIds`; `taken` = slots already in the plan; `ignoreCapacity` = "Add it anyway"): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day and leaves out an idea that won't fit (a note says why) before trying the next; only long pieces may go out after the week. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move (`notes`, for the reply) and the week's facts alone (`weekNotes`: days off and existing commitments, for the proposal card). Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
+- Ideas (`src/domain/ideas.ts`): `FORMAT_PLATFORMS` (where each format can go), `defaultPlatforms(db, format)` (the template's platforms that the format allows, else the first allowed one), `piecesOf(db, idea)` (by `piece.ideaId`, in the order made), `isMade(db, idea)` (something was made from it), `toMake(db)` (ideas with nothing made, newest reason first), `planOrder` (newest reason first), `toPlanIdea(idea, format, platforms)`, `siblings` ("1 of 3 from …"), and the handoff's parts: `prepTasks` (open reading 3 days before, open Needs 2 days before) and `firstToBoard(db, idea)` (prep goes with the idea's first piece only).
 - Placement (`src/domain/placement.ts`): `placePiece(req, db, today, taken?)` suggests the first date a piece fits; `placeAt(req, date, db, today)` takes a date picked by hand and puts its work days before it (a day off is flagged with `dayOff`); `checkPlacement(...)` says whether the week holds it and, if not, offers the next date that fits, a short instead, and "Make it anyway".
 - The handoff (`src/api/mock/handoff.ts`): `startPiece(tx, { ideaId, title?, format, platforms, extraOutputs?, publishDate?, findIds, createdBy })` makes one piece of an idea in Queued, with an empty script (the first draft is one request on the Script tab), its posts dated at each platform's default time, and the idea's prep tasks when it's the first piece. `makePieces(tx, ideaId, rows, createdBy)` runs `startPiece` per row and puts each row's work on the calendar as WorkBlocks (shoots at 07:00, exports due at 18:00). The user's `makeIt` and the agent's `make_pieces` both use it.
 - `reworkSlot(slot, weekStart, db, today)`: for a date picked by hand (`placeAt`), its work goes on the open days before the publish date.
@@ -296,7 +308,7 @@ interface CdeApi {
   createIdea({ title, pillarId?, notes?, fromFindId?, findIds?, suggestedFormat? }): Promise<ID>;  // fromFindId fills why now
   updateIdea(id, { title?, pillarId?, patternId?, notes?, suggestedFormat? }): Promise<void>;
   toggleBriefItem(ideaId, 'learnFrom' | 'needs', itemId): Promise<void>;  // the idea's shared research
-  makeIt({ ideaId, pieces: { format, platforms, publishDate }[] }): Promise<ID[]>;  // Make it: placeAt per row, then makePieces; refuses no pieces or no platforms
+  makeIt({ ideaId, pieces: { format, platforms, publishDate }[] }): Promise<ID[]>;  // Make it: placeAt per row, then makePieces; refuses no pieces, no platforms, or a platform outside FORMAT_PLATFORMS ("An article can't go to TikTok.")
   removePieces(ids: ID[]): Promise<RemovedRows>;   // pieces plus their outputs, blocks, tasks, scripts, shots, results; refused if a post is already out
   removeIdea(id: ID): Promise<RemovedRows>;        // only while nothing is made from it
   restoreRows(rows: RemovedRows): Promise<void>;   // the Undo for a removal
@@ -311,7 +323,8 @@ interface CdeApi {
   finishFirstRun(answers: FirstRunAnswers | null): Promise<void>;  // one write: templates, voice, hours, days off, durations, a topic; null = Skip for now
   // agent
   sendMessage(thread: string, text: string): Promise<void>;   // the reply arrives via subscribe
-  chooseOption(messageId: ID, optionId: string): Promise<void>; // answer a ChatChoice ("dismissed" = Not now)
+  chooseOption(messageId: ID, optionId: 'make' | 'dismissed' | PlacementOption['id']): Promise<void>; // answer a card: a proposal's "make", an overload's option, or "dismissed" (Not now)
+  updateProposalRow(messageId: ID, rowId: ID, patch: { ticked?; publishDate?; format? }): Promise<void>;  // user write, no receipt; refused once the card is answered
   stopAgent(thread: string): Promise<void>;                     // Stop during research; nothing half-done is saved
   undoChange(id: ID): Promise<void>;
   subscribe(listener: (event: DbEvent) => void): () => void;  // hooks invalidate queries on events
@@ -330,8 +343,9 @@ Each one mutates the db, records an `AgentChange` with undo patches, and returns
 |---|---|
 | `research_topic` | Creates a brief (Find kind brief) with findings and source counts |
 | `save_find` | Adds a find to the inbox |
+| `propose_plan` | Writes nothing and records no receipt: proposes pieces (a week from Fill my week, or one idea) as a card in the chat message, for the user to edit and approve |
 | `make_pieces` | Only after the user approves the agent's proposal: each row (one piece of an idea) goes through the handoff (`makePieces`): a Piece in Queued linked to its idea, an empty script, posts dated, prep tasks once per idea, its WorkBlocks. One receipt for all of them |
-| `suggest_ideas` | Turns this morning's finds into an idea list, each with why now, a pillar where one fits, a general pattern, a suggested format and empty notes |
+| `suggest_ideas` | Turns this morning's finds into an idea list, each with why now, a pillar where one fits, a general pattern, a suggested format and empty notes. Also adds one idea the user asked for ("Add a desk tour video"; summary "1 idea") |
 | `write_brief` | Adds sources, reading and needs to the idea's research |
 | `create_content` | Creates a Piece (the agent can create pieces only from a proposal the user approved or an explicit user request) |
 | `add_output` | Adds an Output to a piece (a teaser, a vertical cut, a cross-post) |
@@ -351,7 +365,11 @@ Scripted and deterministic. It replies after 600 to 1200 ms and streams text in 
 
 - Ideas, "research:" prefix: emits progress events (pages read, sources ticking; never stored), then `research_topic` and a short answer with the brief attached. Stop ends it with "Stopped after N pages. Nothing was saved." Briefs are scripted per topic (four-day week, desks) with an honest general fallback.
 - Ideas, "Tell me about \"<find>\"" (Talk about this): says only what CDE has (source, topic, public count) and offers research.
-- Ideas, a request to plan a week ("Plan next week") or to add a piece ("Add a desk tour video too"): for now, one line, "Planning a week is coming back in a moment. You can make any idea from its page with Make it." Nothing changes.
+- Ideas, "Fill my week" / "Plan next week" / "Plan my week" / "What should I post": runs the planner (`proposePlan`) over the ideas with nothing made yet (`toMake`, each with its suggested format, else a short, and `defaultPlatforms`) for the week `planWeek` picks, and replies with a proposal card and no receipt: "This is for the week of Mon 21 Dec. 4 pieces and 7 posts, 11 h of the 12 h you have left. ‹notes, left-out ideas folded into one› Untick or change anything, then Make 4." The card's `notes` are the week's facts (days off, existing commitments). With an empty bank it says so and offers ideas from finds. "Plan … around this" (a brief's button) does the same with the newest brief added to the first row's finds.
+- Ideas, "Add a desk tour video [on Wednesday]": `suggest_ideas` makes the idea (receipt, "1 idea"), then one piece of it is placed: on the day named (`placeAt`), else the first date that fits (`placePiece`). If `checkPlacement` says the week can't hold it, the card is an overload with its choices (the next date that fits, a short instead, make it anyway) and nothing is made until one is picked; otherwise a one-row proposal.
+- Ideas, 'Make "‹idea title›" a short [for Thursday]': the same one-row proposal (or overload) for an idea already in the bank. No receipt; nothing is made yet.
+- Proposal card, row edits (`updateProposalRow`): untick or tick, a new date (work days redone with `placeAt`, hours counted in the card's week), a new format (platforms reset with `defaultPlatforms`). User writes, no receipt.
+- Proposal card, Make: `make_pieces` on the ticked rows, one receipt: "Made 4 pieces and 7 posts." A row whose idea was made by hand meanwhile (more pieces than `madeBefore`) or removed is skipped and said so ('"…" was already made, so I left it.'). Nothing ticked: "Tick at least one piece, or choose Not now." and the card stays open. Not now: "Okay. Nothing was made." Overload card: the option's placement goes through `make_pieces`.
 - Piece, "tighten" / "rewrite": `save_draft` on non-user-edited blocks (old line struck, new line added, in a new version; the previous version is kept), `suggest_edit` on user-edited ones. Shots covering a rewritten line get a suggestion. While a rewrite waits for review it doesn't start another.
 - Piece, "hook": `propose_variations`, options under the hook line with the current one first and picked.
 - Piece, "don't rewrite" / "just read": `suggest_edit` only, at most one suggestion, with a reply saying nothing else changed.
@@ -361,7 +379,7 @@ Scripted and deterministic. It replies after 600 to 1200 ms and streams text in 
 - Piece, "thumbnail" / "caption": `propose_variations` (three concepts on the YouTube post) / `save_draft` on outputs (captions that differ by platform; a field the user typed in gets a suggestion instead).
 - Agent changes started from a button (resolving a slip, Make a shot list, the teaser fix, reading a screenshot) post a short message with the receipt in the piece's conversation.
 - Board or Calendar, "move … to …": `reschedule`. If the target day is off, ask first.
-- Anything else: a short honest reply: "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Plan next week'."
+- Anything else: a short honest reply: "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Fill my week'."
 
 Each morning (on app load, when the mock date's morning hasn't been processed yet) the agent runs `slips()` and posts any slip to the relevant piece thread and to the board thread.
 
@@ -376,7 +394,7 @@ Templates (each piece can still switch):
 | long-video | timed | on | estimated | youtube |
 | short | doc | on | estimated | tiktok, reels, shorts |
 | article | doc | off | off | linkedin |
-| carousel | doc | off | off | instagram |
+| carousel | doc | off | off | instagram, linkedin |
 | photo | none | on (frames) | off | instagram |
 
 Topics: Remote work habits; Desks on a budget; Focus and attention; Calendar and note tools.
@@ -400,7 +418,7 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 ## Phase 1 implementation notes
 
 - `CdeApi.today()` gives screens the date to treat as today (fixed at Sat 12 Dec in the mock). Screens never read the system clock.
-- Undo restores each touched row exactly. It refuses while a later, not-undone change touched the same rows, and names that change.
+- Undo restores each touched row exactly. It refuses while a later, not-undone change touched the same rows, and names that change. It also refuses when a row the change modified has since been removed by the user ("Something this changed has since been removed, so it can't be undone."), so it never half-restores a removed piece or idea.
 - Chat messages are conversation, not data, so they carry no AgentChange of their own; the changes they mention do.
 - A failed write rolls back every row it touched.
 - Long video `spreadDays` is 5 (the "5 to 7 days" in the seed is a range; the planner needs one number).

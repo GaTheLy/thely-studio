@@ -1,5 +1,6 @@
-// Agent tools for the Ideas flow: research_topic, suggest_ideas and write_brief.
-import type { AgentChange, Format, ID, ISODate } from '../../domain/types';
+// Agent tools for the Ideas flow: research_topic, suggest_ideas (a list, or one idea) and write_brief.
+import { emptyBrief } from '../../domain/ideas';
+import type { AgentChange, Format, ID, Idea, ISODate } from '../../domain/types';
 import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store } from './store';
 
@@ -58,6 +59,14 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
     { tool: 'suggest_ideas', summary: `${fresh.length} ideas from this morning's finds`, detail: 'Ideas from this morning', target: { kind: 'idea', id: listId } },
   );
   return { listId, count: fresh.length, change: must(change) };
+}
+
+/** suggest_ideas for one idea the user asked for ("Add a desk tour video"). It lands in Ideas; nothing is made yet. */
+export function addIdea(store: Store, title: string, suggestedFormat: Format) {
+  const id = newId('idea');
+  const idea: Idea = { id, title, notes: '', suggestedFormat, listIds: [], findIds: [], brief: emptyBrief(), createdBy: 'agent', createdAt: mockNow() };
+  const { change } = store.write((tx) => tx.put('ideas', id, idea), { tool: 'suggest_ideas', summary: '1 idea', detail: title, target: { kind: 'idea', id } });
+  return { idea, change: must(change) };
 }
 
 export interface BriefWrite {

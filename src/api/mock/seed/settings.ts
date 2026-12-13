@@ -5,7 +5,7 @@ const templates: Settings['templates'] = {
   'long-video': { scriptStyle: 'timed', shotList: true, times: 'estimated', platforms: ['youtube'] },
   short: { scriptStyle: 'doc', shotList: true, times: 'estimated', platforms: ['tiktok', 'reels', 'shorts'] },
   article: { scriptStyle: 'doc', shotList: false, times: 'off', platforms: ['linkedin'] },
-  carousel: { scriptStyle: 'doc', shotList: false, times: 'off', platforms: ['instagram'] },
+  carousel: { scriptStyle: 'doc', shotList: false, times: 'off', platforms: ['instagram', 'linkedin'] },
   photo: { scriptStyle: 'none', shotList: true, times: 'off', platforms: ['instagram'] },
 };
 

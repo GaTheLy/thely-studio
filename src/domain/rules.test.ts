@@ -6,7 +6,7 @@ import { calendarItems } from './calendar';
 import { availableHours, committedHours } from './capacity';
 import { insights } from './insights';
 import { linkOrderProblems } from './links';
-import { checkOverload, proposePlan } from './planner';
+import { proposePlan } from './planner';
 import { estimateTimes } from './script';
 import { slips } from './slips';
 import type { ScriptBlock } from './types';
@@ -45,13 +45,6 @@ describe('planner', () => {
 
   test('the week before is already full', () => {
     expect(availableHours('2026-12-14', db)).toBeLessThan(0);
-  });
-
-  test('checkOverload refuses to apply and offers choices', () => {
-    const r = checkOverload({ weekStart: '2026-12-21', slots: plan.slots.map((s, i) => ({ ...s, id: `s${i}` })) }, { add: { title: 'Desk tour 2', format: 'article', platforms: ['linkedin'], findIds: [] } }, db, TODAY);
-    expect(r.ok).toBe(false);
-    expect(r.plannedAfter).toBe(13);
-    expect(r.options.map((o) => o.id)).toContain('anyway');
   });
 });
 
@@ -247,14 +240,14 @@ describe('ideas', () => {
   });
 
   test('what an idea became comes from its pieces; the rest are still to make, newest reason first', async () => {
-    const { isMade, piecesOf, platformsFor, toMake } = await import('./ideas');
+    const { defaultPlatforms, isMade, piecesOf, toMake } = await import('./ideas');
     const made = db.ideas['idea-morning-routine'];
     if (!made) throw new Error('idea-morning-routine');
     expect(piecesOf(db, made).map((p) => p.id)).toEqual(['piece-morning-routine']);
     expect(isMade(db, made)).toBe(true);
     expect(toMake(db).map((i) => i.id)).toEqual(['idea-four-day', 'idea-calendar-article', 'idea-desk-300', 'idea-calendar-video', 'idea-monitor-arm', 'idea-phone-room']);
-    expect(platformsFor(db, 'short')).toEqual(['tiktok', 'reels', 'shorts']);
+    expect(defaultPlatforms(db, 'short')).toEqual(['tiktok', 'reels', 'shorts']);
     const odd = { ...db, settings: { ...db.settings, templates: { ...db.settings.templates, article: { ...db.settings.templates.article, platforms: ['youtube' as const] } } } };
-    expect(platformsFor(odd, 'article')).toEqual(['linkedin']);
+    expect(defaultPlatforms(odd, 'article')).toEqual(['linkedin']);
   });
 });

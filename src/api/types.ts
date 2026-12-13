@@ -1,5 +1,5 @@
 import type {
-  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, ISODate, ISODateTime, Output, Piece, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
+  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
 } from '../domain/types';
 import type { ScriptChoice } from '../domain/workspace';
 
@@ -122,8 +122,16 @@ export interface CdeApi {
 
   // agent
   sendMessage(thread: string, text: string): Promise<void>; // the reply arrives via subscribe
-  /** Answer a choice the agent offered in a message ("dismissed" for Not now). The agent acts on it. */
-  chooseOption(messageId: ID, optionId: string): Promise<void>;
+  /**
+   * Answer a card the agent offered in a message. A proposal: "make" (the ticked rows) or "dismissed"
+   * (Not now). An overload: a `PlacementOption` id or "dismissed". The agent acts on it.
+   */
+  chooseOption(messageId: ID, optionId: 'make' | 'dismissed' | PlacementOption['id']): Promise<void>;
+  /**
+   * The user edits a row of a proposal card before approving it (no receipt). A new date or format
+   * redoes its work days; a new format also resets where it goes. Refused once the card is answered.
+   */
+  updateProposalRow(messageId: ID, rowId: ID, patch: { ticked?: boolean; publishDate?: ISODate; format?: Format }): Promise<void>;
   /** Stop what the agent is doing in a thread (research). Nothing half-done is saved. */
   stopAgent(thread: string): Promise<void>;
   undoChange(id: ID): Promise<void>;

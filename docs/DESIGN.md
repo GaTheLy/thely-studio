@@ -120,6 +120,7 @@ Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.7
 - **Calendar:** month and week, like a familiar calendar app. Month: equal squares that fill the height, one-line items (marker, time, title), then "N more" opening that day's list. Week: day headers, an all-day row for untimed work and days off, then a 24-hour grid that opens at 07:00 (48 px an hour); posts take 30 minutes, work its hours; overlapping items share the width; drops snap to 15 minutes. Unscheduled posts sit in one fixed-height row above, which scrolls sideways.
 - **Days off:** a diagonal hatch (`bg` and `raised` stripes, 6 px; the `hatch` utility in `tokens.css`) with the label "Day off".
 - **Loading:** skeleton rows in `raised`. No spinners on whole pages.
+- **A screen fails:** an error panel in place of the screen, inside the shell so the sidebar still works (the whole window only if the shell itself fails). It says nothing is lost, then Reload (primary), Go to the board, and Reset demo data, with "Details for a developer" folded away. A missing page offers Go to the board.
 
 ## Copy
 

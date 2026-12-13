@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from './shell/AppShell';
+import { ErrorScreen } from './shell/ErrorScreen';
 import { PhoneShell } from './mobile/PhoneShell';
 import { EmptyState } from './ui/EmptyState';
 import { KitScreen } from './screens/kit/KitScreen';
@@ -20,10 +21,11 @@ const soon = (text: string) => <EmptyState>{text}</EmptyState>;
 const agentPanel = { agentPanel: true };
 
 export const router = createBrowserRouter([
-  { path: '/welcome', element: <WelcomeScreen /> },
+  { path: '/welcome', element: <WelcomeScreen />, errorElement: <ErrorScreen fullPage /> },
   {
     path: '/m',
     element: <PhoneShell />,
+    errorElement: <ErrorScreen fullPage />,
     children: [
       { index: true, element: <Navigate to="capture" replace /> },
       { path: 'capture', element: soon('Capture, for voice and typed ideas, is coming in M8.') },
@@ -36,7 +38,13 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <AppShell />,
+    // If the shell itself fails, the whole window shows the error screen.
+    errorElement: <ErrorScreen fullPage />,
     children: [
+      {
+        // A screen that fails shows the error screen inside the shell, so the sidebar still works.
+        errorElement: <ErrorScreen />,
+        children: [
       { index: true, element: <Navigate to="/ideas" replace /> },
       { path: 'ideas', handle: agentPanel, element: <IdeaBankScreen /> },
       { path: 'ideas/inbox', handle: agentPanel, element: <InboxScreen /> },
@@ -51,6 +59,8 @@ export const router = createBrowserRouter([
       { path: 'kit', element: <KitScreen /> },
       { path: 'debug', element: <DebugScreen /> },
       { path: '*', element: soon("This page doesn't exist. Use the sidebar to go back.") },
+        ],
+      },
     ],
   },
 ]);

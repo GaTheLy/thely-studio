@@ -51,12 +51,26 @@ function applyPatches(db: Db, patches: Patch[]) {
 export type ChangeMeta = Pick<AgentChange, 'tool' | 'summary' | 'detail' | 'target'>;
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
+/**
+ * Saved data with the right version number but an older shape (saved while the app was being
+ * changed) would crash a screen. A quick look at the parts that changed most; if they don't
+ * match, the seed is used instead.
+ */
+function looksCurrent(db: Db) {
+  return (
+    !!db.settings?.voice && !!db.settings.phone?.features &&
+    Object.values(db.ideas ?? {}).every((i) => Array.isArray(i.formats)) &&
+    Object.values(db.pieces ?? {}).every((p) => !!p.ideaId) &&
+    Object.values(db.scripts ?? {}).every((sc) => Array.isArray(sc.blocks))
+  );
+}
+
 export function createStore(storage?: Storage) {
   const load = (): Db | undefined => {
     try {
       const raw = storage?.getItem(KEY);
       const db = raw ? (JSON.parse(raw) as Db) : undefined;
-      return db?.meta?.version === 7 ? db : undefined;
+      return db?.meta?.version === 7 && looksCurrent(db) ? db : undefined;
     } catch {
       return undefined;
     }

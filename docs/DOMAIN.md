@@ -180,7 +180,11 @@ interface Settings {
   templates: Record<Format, { scriptStyle: Piece['scriptStyle']; shotList: boolean; times: 'estimated' | 'off'; platforms: Platform[] }>;
   editorExport: 'capcut' | 'premiere' | 'fcp' | 'resolve' | 'list';
   advanced: { showTerminal: boolean; showToolCount: boolean };
-  phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
+  phone: { paired: boolean; name?: string; lastSync?: ISODateTime; features: { share: boolean; voiceNotes: boolean; shootLists: boolean } };
+  agent: { mode: 'plan' | 'api-key'; signedIn: boolean };   // CDE never sees the login; Claude Code handles it
+  voice: { audience: string; rules: string[]; avoid: string[]; author: Author; basedOn: number | null };  // drafted from N posts, or null from first run
+  researchEvery: 'morning' | 'twice' | 'weekly';
+  firstRunDone: boolean;              // false on "Start empty"; the app opens first run until it's done or skipped
   footageFolder: string;
 }
 
@@ -247,6 +251,7 @@ Brief fields by format: long video = hook, main content, thumbnail, B-roll ideas
 - Scripts (`src/domain/script.ts`): `hookBlock` (the first line under a "Hook" heading, else the first line), `tighten` (the scripted agent's rewrite: cuts filler words and soft openers; null when there's nothing to cut), `promiseTask` (a line promising something after posting, like "in the pinned comment", names its task), `shotsFromNotes` (one shot per filming note without a shot, with a framing and group read from the note), `reviewSummary` ("rewrote 4 and cut 2 in v3"), `beforeChanges` and `afterChanges` (the script without the pending rewrite, and with it accepted). Switching style never changes blocks; each style only shows them differently.
 - Edit (`src/domain/edit.ts`): `brollRows` (the B-roll group's shots, else all, with where each goes from its line's time and the kept take), `exportSlots` (latest cut, 16:9 master for YouTube, 9:16 cut for vertical posts), `defaultChecklist` (rough cut, B-roll, missing shots, captions, sound, colour, an export per slot) and `editorFile` (CSV, a CapCut rename list, and placeholder XML, FCPXML and EDL listing the clips in script order).
 - Publish (`src/domain/publish.ts`): `chapters` (YouTube chapters from script headings and times, the first at 00:00), `feedPreview` (LinkedIn's cut at about 210 characters, on a word), `mediumHtml`, `afterPostingTasks` (reply for the first hour at the main post's time, 48-hour numbers two days later; not added twice), `draftCaption` (the scripted agent's caption per platform), `thumbnailIdeas` and `simulatedResult` (deterministic numbers for the simulated screenshot).
+- Workspace (`src/domain/workspace.ts`): `applyScriptChoice` (first run's "How do you write scripts?" sets the long-video and short templates; articles and photos keep theirs), `suggestSources` (scripted public sources by topic, with an honest fallback), `shortNameOf`, `voiceFromAnswers` (three words become a rule; a pasted sample sets sentence length; the creator's own), `AGENT_TOOLS` (the tool names; the status bar and the cde-mcp row count them).
 - `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
 - `insights(db, today)` (last 30 days): needs at least 5 outputs with results, otherwise returns an empty state. Each insight carries its basis.
 - `boardColumns(pieces, outputs, today)` (Published shows the last 7 days; older pieces stay in Results), `pieceTabs(piece)` (which tabs to show), `defaultTab(piece)` (the tab a card opens on), `outputsLabel(outputs)` ("YouTube, plus a vertical cut and a LinkedIn teaser").
@@ -298,6 +303,9 @@ interface CdeApi {
   toggleTask(id: ID): Promise<void>;
   resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
+  upsertTopic(topic: Partial<Topic> & { name: string }): Promise<ID>;
+  deleteTopic(id: ID): Promise<void>;
+  finishFirstRun(answers: FirstRunAnswers | null): Promise<void>;  // one write: templates, voice, hours, days off, durations, a topic; null = Skip for now
   // agent
   sendMessage(thread: string, text: string): Promise<void>;   // the reply arrives via subscribe
   chooseOption(messageId: ID, optionId: string): Promise<void>; // answer a ChatChoice ("dismissed" = Not now)
@@ -397,5 +405,6 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 - The mock agent understands "move <piece or post> to <day> [at <time>]" on the board and calendar thread. It asks before using a day off, and after a move it points out any teaser that now goes out first, offering to reword or move it without changing anything.
 - Ideas, thread `idea:<id>`: "research" runs research and adds its sources and a reading list of three to the brief; "hook" proposes three hooks (one per pattern, the idea's own first); "main content" fills the format's fields; "caption" drafts one from the hook and close, flagging the free-product guardrail. Scripted text leaves [brackets] where only the creator knows the answer.
 - Ideas bank thread: "Give me ideas" runs `suggest_ideas`; "Plan next week" plans from the bank (not already queued), newest reason first.
-- The db's stored shape is version 3 (`cde.db.v3`, M5: script versions, the article draft, the shot list's kit); older saved data is replaced by the seed.
+- The db's stored shape is version 4 (`cde.db.v4`; M5 added script versions, the article draft and the shot list's kit; M7 added the voice, agent, research and first-run settings); older saved data is replaced by the seed.
+- "Reset demo data" and "Start empty" wait for the fresh data before moving on, so first run never opens with the old studio's settings.
 - `Piece.shootKit` is the shot list's "Kit" field. Its day is the shoot work block; its location and order are derived from the shots.

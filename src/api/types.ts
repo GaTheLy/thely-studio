@@ -1,6 +1,17 @@
 import type {
-  AgentChange, BriefKey, ChatMessage, Db, Format, ID, Idea, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage,
+  AgentChange, BriefKey, ChatMessage, Db, Format, ID, Idea, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
 } from '../domain/types';
+import type { ScriptChoice } from '../domain/workspace';
+
+/** What the first-run page collects. */
+export interface FirstRunAnswers {
+  scriptChoice?: ScriptChoice;
+  voice?: { audience: string; words: string[]; sample?: string };
+  weeklyHours: number;
+  daysOff: ISODate[];
+  durations: Settings['durations'];
+  topic?: { name: string; sources: string[] };
+}
 
 /** Live research, shown while it runs and never stored. */
 export interface ResearchProgress { question: string; pagesRead: number; sources: { name: string; done: boolean }[] }
@@ -63,6 +74,10 @@ export interface CdeApi {
   enterResult(r: Result): Promise<void>;
   toggleTask(id: ID): Promise<void>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
+  upsertTopic(topic: Partial<Topic> & { name: string }): Promise<ID>;
+  deleteTopic(id: ID): Promise<void>;
+  /** Saves the first-run answers in one go and marks first run done; `null` is "Skip for now". */
+  finishFirstRun(answers: FirstRunAnswers | null): Promise<void>;
 
   // ideas (user writes)
   createIdea(input: { title: string; format: Format; pillarId?: ID; fromFindId?: ID }): Promise<ID>;

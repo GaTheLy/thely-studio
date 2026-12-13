@@ -13,20 +13,14 @@ import { PlanScreen } from './screens/ideas/PlanScreen';
 import { PlansScreen } from './screens/ideas/PlansScreen';
 import { WorkspaceScreen } from './screens/workspace/WorkspaceScreen';
 import { PieceScreen } from './screens/piece/PieceScreen';
+import { WelcomeScreen } from './screens/welcome/WelcomeScreen';
 
 // ponytail: each screen is an EmptyState until its milestone gives it a folder in src/screens.
 const soon = (text: string) => <EmptyState>{text}</EmptyState>;
 const agentPanel = { agentPanel: true };
 
 export const router = createBrowserRouter([
-  {
-    path: '/welcome',
-    element: (
-      <main className="mx-auto max-w-ideas p-8">
-        {soon('First run, where you set how you write, plan and research, is coming in M7.')}
-      </main>
-    ),
-  },
+  { path: '/welcome', element: <WelcomeScreen /> },
   {
     path: '/m',
     element: <PhoneShell />,

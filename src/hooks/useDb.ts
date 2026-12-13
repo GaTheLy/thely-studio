@@ -29,7 +29,11 @@ export function useAgentState(thread: string) {
 
 // Writes. The subscription in queryClient.ts invalidates after each one, so these only call the api.
 export const useUndoChange = () => useMutation({ mutationFn: (id: string) => api.undoChange(id) });
-export const useResetDemo = () => useMutation({ mutationFn: (mode: 'seed' | 'empty') => api.resetDemo(mode) });
+/** Waits for the fresh data before callers move on, so a page opened next (first run) never starts from the old db. */
+export function useResetDemo() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (mode: 'seed' | 'empty') => api.resetDemo(mode), onSuccess: () => qc.refetchQueries({ queryKey: keys.all }) });
+}
 export const useSendMessage = () => useMutation({ mutationFn: (v: { thread: string; text: string }) => api.sendMessage(v.thread, v.text) });
 
 /** Writes that should show at once (drags). The cache updates now; the db event confirms it. */
@@ -127,7 +131,13 @@ export const useToggleBriefItem = () =>
     },
   );
 export const useAddIdeaToPlan = () => useMutation({ mutationFn: (ideaId: ID) => api.addIdeaToPlan(ideaId) });
-export const useUpdateSettings = () => useMutation({ mutationFn: (patch: Partial<Settings>) => api.updateSettings(patch) });
+export const useUpdateSettings = () =>
+  useOptimistic(
+    (patch: Partial<Settings>) => api.updateSettings(patch),
+    (db, patch) => {
+      db.settings = { ...db.settings, ...patch };
+    },
+  );
 
 // Pieces: script and shot list (M5)
 type Block = Db['scripts'][string]['blocks'][number];
@@ -225,3 +235,8 @@ export const useMarkPosted = () =>
 export const useEnterResult = () => useMutation({ mutationFn: (r: Db['results'][string]) => api.enterResult(r) });
 export const useFixLinkOrder = () => useMutation({ mutationFn: (outputId: ID) => api.fixLinkOrder(outputId) });
 export const useReadScreenshot = () => useMutation({ mutationFn: (pieceId: ID) => api.readScreenshot(pieceId) });
+
+// Workspace and first run (M7)
+export const useUpsertTopic = () => useMutation({ mutationFn: (t: Parameters<typeof api.upsertTopic>[0]) => api.upsertTopic(t) });
+export const useDeleteTopic = () => useMutation({ mutationFn: (id: ID) => api.deleteTopic(id) });
+export const useFinishFirstRun = () => useMutation({ mutationFn: (a: Parameters<typeof api.finishFirstRun>[0]) => api.finishFirstRun(a) });

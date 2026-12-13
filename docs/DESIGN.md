@@ -68,7 +68,7 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Button` (default, primary, ghost; sizes md and sm; icon-only needs `aria-label`). `LinkButton` uses the same styles on `<a>`.
 - `Segmented` (pressed state: a white segment with a ring, on a `sunken` track).
 - `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End.
-- `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`; long labels end in … and show in full on hover) and `TrayChip` (an outlined white pill with a format dot; an unscheduled post you can drag).
+- `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`; long labels end in … and show in full on hover; `onRemove` adds a small × for removable tags like days off, sources and words to avoid) and `TrayChip` (an outlined white pill with a format dot; an unscheduled post you can drag).
 - `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, a format icon, or a tinted container). `FormatIcon` is `ink-3` next to its format name; `coloured` tints it. `FormatTint outlined` is a work block (white with a family ring); `FormatTint dense` is the short version for the Next 7 days strip; `family="neutral"` is B-roll and export deadlines.
 - `FormatMarker` (the mark that starts a calendar item: a filled dot for a post, a hollow one for work) and `FormatLegend` (Video, Article, Photo dots, plus an optional note on filled vs outline).
 - `Card`, `Panel`, `ListGroup` (rows separated by inset hairlines). `Card compact` (12 px padding) is the board card.

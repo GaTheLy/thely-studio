@@ -24,9 +24,25 @@ export const seedSettings: Settings = {
   templates,
   editorExport: 'capcut',
   advanced: { showTerminal: false, showToolCount: false },
-  phone: { paired: true, name: "Mira's iPhone", lastSync: '2026-12-12T08:12' },
+  phone: { paired: true, name: "Mira's iPhone", lastSync: '2026-12-12T08:12', features: { share: true, voiceNotes: true, shootLists: true } },
   footageFolder: '~/Movies/CDE',
   strategy: seedStrategy,
+  agent: { mode: 'plan', signedIn: true },
+  // Drafted by the agent from three of Mira's posts, so it carries the caret.
+  voice: {
+    audience: 'People who work from home and want calmer, more focused days, without buying a new system every month.',
+    rules: [
+      'Say what I tried and what happened, then what I would do again.',
+      'Short sentences. One idea per paragraph.',
+      'Numbers I measured, never round guesses.',
+      'Warm, a little dry. No hype.',
+    ],
+    avoid: ['game-changer', 'hack', 'insane', 'level up', 'must-have'],
+    author: 'agent',
+    basedOn: 3,
+  },
+  researchEvery: 'morning',
+  firstRunDone: true,
 };
 
 /** "Start empty": no history, so every duration is a starting guess, on the slow side on purpose. */
@@ -45,7 +61,11 @@ export const emptySettings: Settings = {
   templates,
   editorExport: 'list',
   advanced: { showTerminal: false, showToolCount: false },
-  phone: { paired: false },
+  phone: { paired: false, features: { share: true, voiceNotes: true, shootLists: true } },
   footageFolder: '~/Movies/CDE',
   strategy: emptyStrategy,
+  agent: { mode: 'plan', signedIn: true },
+  voice: { audience: '', rules: [], avoid: [], author: 'user', basedOn: null },
+  researchEvery: 'morning',
+  firstRunDone: false,
 };

@@ -35,7 +35,7 @@ Solo creators and small teams who make short and long video, articles (LinkedIn,
 Shown when the db is empty.
 - [ ] Explains in one sentence that no history is needed and guesses will adjust.
 - [ ] "How do you write scripts?": Like a doc / Two columns / Timed, with a shot list / I don't script. This sets the template defaults.
-- [ ] Brand voice from three questions (who it's for, three words, optional pasted text) when the creator has no posts.
+- [ ] Brand voice from three questions (who it's for, three words, optional pasted text) when the creator has no posts. The pasted text is used once to set sentence length and isn't stored.
 - [ ] Weekly hours, days off, and a time-per-format table where every row is tagged "Starting guess". The guesses run slow on purpose.
 - [ ] "What's working" empty state: patterns appear after about 5 posts with numbers.
 - [ ] One research topic field with "Suggest sources".

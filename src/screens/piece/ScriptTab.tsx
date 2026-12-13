@@ -1,10 +1,10 @@
-import { Clapperboard, Heading, List, MessageSquare, Plus, Trash2, X } from 'lucide-react';
+import { Clapperboard, Heading, List, MessageSquare, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { changedToday } from '../../domain/changes';
 import { timePart } from '../../domain/dates';
 import { afterChanges, estimateTimes, hookBlock, isHeading, readAloud, reviewSummary, scriptRows, wordCount, type ScriptRow } from '../../domain/script';
 import type { Db, ID, Piece, ScriptStyle, Task } from '../../domain/types';
-import { useMakeShotList, useReviewChanges, useSetScriptStyle, useToday } from '../../hooks/useDb';
+import { useMakeShotList, useReviewChanges, useSendMessage, useSetScriptStyle, useToday } from '../../hooks/useDb';
 import { Button, EmptyState, ReviewBar, Segmented, SelectionBar, Text } from '../../ui';
 import { ScriptCompare } from './ScriptCompare';
 import { ScriptDoc } from './ScriptDoc';
@@ -33,6 +33,7 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
   const setStyle = useSetScriptStyle();
   const review = useReviewChanges();
   const makeShots = useMakeShotList();
+  const send = useSendMessage();
   const [active, setActive] = useState<ID>();
   const [commenting, setCommenting] = useState<LinesProps['commenting']>();
   const [byHand, setByHand] = useState(false);
@@ -139,8 +140,16 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
       {comparing !== undefined ? (
         <ScriptCompare pieceId={piece.id} script={script} version={comparing} onClose={() => setComparing(undefined)} />
       ) : script.blocks.length === 0 ? (
-        <EmptyState action={<Button icon={Plus} onClick={() => ops.addAfter(null)}>Start writing</Button>}>
-          {article ? 'No draft yet. Start writing, or ask the agent in the panel.' : 'No script yet. Start writing, or ask the agent in the panel.'}
+        <EmptyState
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button icon={Plus} onClick={() => ops.addAfter(null)}>Start writing</Button>
+              {/* The same request as typing it in the panel: the draft arrives with a receipt and Undo. */}
+              <Button variant="ghost" icon={Sparkles} disabled={send.isPending} onClick={() => send.mutate({ thread: `piece:${piece.id}`, text: 'Write a first draft' })}>Write a first draft</Button>
+            </div>
+          }
+        >
+          Write it yourself, or ask the agent for a first draft.
         </EmptyState>
       ) : style === 'doc' ? (
         <ScriptDoc {...props} notes={!article} />

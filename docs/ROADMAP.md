@@ -33,8 +33,8 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 
 ### M4b. Ideas workspace
 - Strategy (pillars, guardrails, patterns) in Workspace > Strategy.
-- Idea bank with lists, filters and the Inbox and Plans tabs; idea pages with a brief by format and their own agent thread (research, hooks, main content, caption); the plan page with calendar table, briefs and prep checklist.
-- Done when: asking for ideas creates a list; one idea goes from New to a full brief through its thread; a plan built from ideas approves into pieces whose scripts start from their briefs, with prep tasks on the calendar, and Undo removes it all.
+- Idea bank with lists, filters and the Inbox and Plans tabs; idea pages with their formats, shared research and their own agent thread (research); the plan page with calendar table and prep checklist.
+- Done when: asking for ideas creates a list; one idea gets sources and a reading list through its thread; a plan built from ideas approves into pieces with starter scripts, with prep tasks on the calendar, and Undo removes it all.
 
 ### M5. Piece: script and shot list
 - Piece header and tabs (by format). Script in Doc, Two columns and Timed styles; editable blocks, sections, estimated and pinned times, tracked changes and review, suggestions on user-edited blocks, comments sent to the agent, hook options, versions.

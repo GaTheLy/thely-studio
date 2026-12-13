@@ -1,20 +1,17 @@
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { fmtDay } from '../../domain/dates';
-import { FORMAT_NAMES } from '../../domain/format';
 import { useDb, useUpdateIdea } from '../../hooks/useDb';
-import { EditableText, EmptyState, Field, Section, Segmented, Select, Skeleton, Text } from '../../ui';
-import { BriefFields } from './BriefFields';
+import { EditableText, EmptyState, Field, Select, Skeleton, Text } from '../../ui';
 import { BriefLists } from './BriefLists';
 import { IdeaFormats } from './IdeaFormats';
 
 /**
  * One idea, zoomed in: the story (pillar, pattern, why now), the formats it'll be told in and
- * where each stands, the open format's brief, and the research all formats share. Its own
- * conversation with the agent is beside it; brief writing goes to the open format.
+ * where each stands, and the research they share. The writing happens on each piece once it's
+ * on the board. Its own conversation with the agent (research) is beside it.
  */
 export function IdeaScreen() {
   const { ideaId = '' } = useParams();
-  const [params, setParams] = useSearchParams();
   const db = useDb();
   const update = useUpdateIdea();
 
@@ -25,8 +22,6 @@ export function IdeaScreen() {
   const { pillars, patterns } = data.settings.strategy;
   const list = idea.listIds.map((l) => data.ideaLists[l]?.name).find(Boolean);
   const pattern = patterns.find((p) => p.id === idea.patternId);
-  const open = idea.formats.find((f) => f.id === params.get('format')) ?? idea.formats[0];
-  const openFormat = (id: string) => setParams((p) => { p.set('format', id); return p; }, { replace: true });
   const set = (patch: Parameters<typeof update.mutate>[0]['patch']) => update.mutate({ id: idea.id, patch });
 
   return (
@@ -54,16 +49,7 @@ export function IdeaScreen() {
         </Text>
       </div>
 
-      <IdeaFormats db={data} idea={idea} open={open} onOpen={openFormat} />
-
-      {open && (
-        <Section title="Brief">
-          {idea.formats.length > 1 && (
-            <Segmented label="Brief for" value={open.id} onChange={openFormat} options={idea.formats.map((f) => ({ value: f.id, label: FORMAT_NAMES[f.format] }))} />
-          )}
-          <BriefFields idea={idea} fmt={open} />
-        </Section>
-      )}
+      <IdeaFormats db={data} idea={idea} />
       <BriefLists idea={idea} />
     </div>
   );

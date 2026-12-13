@@ -58,7 +58,7 @@ function Welcome({ settings, hasPosts }: { settings: Settings; hasPosts: boolean
 
         {!hasPosts && (
           <Section title="Your voice">
-            <Text variant="small" tone="muted">You have no posts yet, so three questions instead. The agent writes captions and briefs to match.</Text>
+            <Text variant="small" tone="muted">You have no posts yet, so three questions instead. The agent writes captions and scripts to match.</Text>
             <Field label="Who is it for?"><Input value={audience} placeholder="People baking their first loaf" onChange={(e) => setAudience(e.target.value)} /></Field>
             <fieldset className="flex flex-col gap-1.5">
               <legend className="pb-1.5"><Text as="span" variant="small">Three words for how you sound</Text></legend>

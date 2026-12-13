@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createMockApi } from '.';
-import { briefProgress, formatState, inPlan } from '../../domain/ideas';
+import { formatState, inPlan } from '../../domain/ideas';
 
 const fast = () => createMockApi({ latency: [0, 0], agentDelay: [0, 0] });
 const settle = () => new Promise((r) => setTimeout(r, 30));
@@ -18,42 +18,23 @@ test('asking for ideas makes a list from fresh finds, with a receipt', async () 
   expect(db.changes[msg?.changeIds[0] ?? '']?.tool).toBe('suggest_ideas');
 });
 
-test('one idea goes from New to a full brief through its own thread', async () => {
+test('an idea is researched in its own thread; the writing waits for the piece', async () => {
   const api = fast();
   const t = 'idea:idea-calendar-article';
-  for (const ask of ['Research this', 'Give me three hooks', 'Write the main content', 'Draft the caption']) {
-    await api.sendMessage(t, ask);
-    await settle();
-  }
+  await api.sendMessage(t, 'Research this');
+  await settle();
+  await api.sendMessage(t, 'Give me three hooks');
+  await settle();
   const db = await api.getSnapshot();
   const idea = db.ideas['idea-calendar-article'];
-  if (!idea) throw new Error('missing idea');
-  const article = idea.formats[0];
-  if (!article) throw new Error('missing format');
-  expect(briefProgress(article)).toEqual({ done: 5, total: 5 });
-  expect(article.brief.hookOptions).toHaveLength(3);
-  expect(idea.brief.learnFrom).toHaveLength(3);
-  expect(idea.brief.sources.length).toBeGreaterThanOrEqual(5);
-  expect(article.brief.fields.caption?.text).toContain('[One line on what you found.]');
-  const tools = (await api.getThread(t)).flatMap((m) => m.changeIds.map((id) => db.changes[id]?.tool));
-  expect(tools).toEqual(['research_topic', 'write_brief', 'propose_variations', 'write_brief', 'write_brief']);
+  expect(idea?.brief.learnFrom).toHaveLength(3);
+  expect(idea?.brief.sources.length).toBeGreaterThanOrEqual(5);
+  const thread = await api.getThread(t);
+  expect(thread.flatMap((m) => m.changeIds.map((id) => db.changes[id]?.tool))).toEqual(['research_topic', 'write_brief']);
+  expect(thread.at(-1)?.text).toContain('written on the piece');
 });
 
-test('the agent only suggests on a brief field the user edited', async () => {
-  const api = fast();
-  const carousel = (db: Awaited<ReturnType<typeof api.getSnapshot>>) => db.ideas['idea-desk-300']?.formats.find((f) => f.id === 'fmt-desk-300-carousel');
-  await api.sendMessage('idea:idea-desk-300:fmt-desk-300-carousel', 'Give me three hooks');
-  await settle();
-  const hook = carousel(await api.getSnapshot())?.brief.fields.hook;
-  expect(hook?.text).toBe('My whole desk cost less than one nice chair. Here is how it does not look cheap.');
-  expect(hook?.suggestion?.text).toContain("I tried it so you don't have to");
-  await api.resolveBriefSuggestion('idea-desk-300', 'fmt-desk-300-carousel', 'hook', false);
-  expect(carousel(await api.getSnapshot())?.brief.fields.hook?.suggestion).toBeUndefined();
-  // The conversation is the idea's, whichever format asked.
-  expect((await api.getThread('idea:idea-desk-300')).length).toBeGreaterThan(0);
-});
-
-test('a plan from ideas approves into pieces started from their briefs, with prep tasks; Undo removes it all', async () => {
+test('a plan from ideas approves into pieces with a starter script for their format, and prep tasks; Undo removes it all', async () => {
   const api = fast();
   await api.sendMessage('ideas', 'Plan next week');
   await settle();
@@ -72,10 +53,10 @@ test('a plan from ideas approves into pieces started from their briefs, with pre
   expect(desk?.ideaId).toBe('idea-desk-300');
   expect(db.ideas['idea-desk-300']?.formats[0]?.pieceId).toBe(desk?.id);
   const script = db.scripts[desk?.id ?? '']?.blocks ?? [];
-  expect(script[0]).toMatchObject({ section: 'Hook' });
-  // The hook was typed by the user in the brief, so it stays theirs; the agent's lines it can still refine.
-  expect(script[1]).toMatchObject({ audio: expect.stringContaining('My whole desk cost less than one nice chair'), userEdited: true });
-  expect(script.filter((b) => !b.section && b !== script[1]).every((b) => b.author === 'agent' && !b.userEdited)).toBe(true);
+  // The agent's starter for a carousel: a hook from the idea's pattern, the slides, a close; all its own, so it can still refine them.
+  expect(script.filter((b) => b.section).map((b) => b.section)).toEqual(['Hook', 'Slides', 'Close']);
+  expect(script[1]?.audio).toBe("I tried it so you don't have to: a desk under $300 that doesn't look cheap.");
+  expect(script.every((b) => b.author === 'agent' && !b.userEdited)).toBe(true);
   const tasks = Object.values(db.tasks).filter((t) => t.pieceId === desk?.id).map((t) => t.title);
   expect(tasks).toEqual(['Read: Wirecutter: the best cheap office chairs', 'Shoot six photos from the same angle at the same time of day']);
 
@@ -117,10 +98,24 @@ test('a new piece from the board belongs to an idea: one you pick, or a new one'
   const db = await api.getSnapshot();
   const a = db.pieces[fromIdea];
   expect([a?.title, a?.ideaFormatId]).toEqual(["A desk under $300 that doesn't look cheap", 'fmt-desk-300-carousel']);
-  expect(db.scripts[fromIdea]?.blocks.some((b) => b.audio.includes('My whole desk'))).toBe(true);
+  // The user's own piece starts empty; asking the agent for a first draft fills it.
+  expect(db.scripts[fromIdea]?.blocks).toEqual([]);
   const b = db.pieces[fresh];
   const idea = b?.ideaId ? db.ideas[b.ideaId] : undefined;
   expect([idea?.title, idea?.formats.map((f) => [f.format, f.pieceId])]).toEqual(['Cooking for one', [['short', fresh]]]);
   // Every piece in the seed belongs to an idea too.
   expect(Object.values(db.pieces).every((p) => p.ideaId && db.ideas[p.ideaId])).toBe(true);
+});
+
+test('a first draft on an empty piece is a starter script with a receipt; it never writes over lines', async () => {
+  const api = fast();
+  const id = await api.createPiece({ title: 'Cooking for one', format: 'short' });
+  await api.sendMessage(`piece:${id}`, 'Write a first draft');
+  await settle();
+  const db = await api.getSnapshot();
+  expect(db.scripts[id]?.blocks.filter((b) => b.section).map((b) => b.section)).toEqual(['Hook', 'What happened', 'Close']);
+  expect(db.changes[(await api.getThread(`piece:${id}`)).at(-1)?.changeIds[0] ?? '']?.tool).toBe('save_draft');
+  await api.sendMessage(`piece:${id}`, 'Write a first draft');
+  await settle();
+  expect((await api.getThread(`piece:${id}`)).at(-1)?.text).toContain("won't write over them");
 });

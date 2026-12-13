@@ -42,7 +42,7 @@ export function proposePlanTool(store: Store, req: { weekStart: ISODate; ideas: 
   return { planId: id, proposal, change: mustChange(change) };
 }
 
-/** queue_plan: only after the user approves. Each row is one format of an idea; the handoff makes it a piece (script and captions from its brief, posts, prep), then its work blocks go on the calendar. */
+/** queue_plan: only after the user approves. Each row is one format of an idea; the handoff makes it a piece (a starter script for its format, posts, prep), then its work blocks go on the calendar. */
 export function queuePlan(store: Store, planId: ID): AgentChange {
   const plan = store.read().plans[planId];
   if (!plan || plan.status !== 'draft') throw new Error('Only a draft plan can be approved.');
@@ -59,7 +59,7 @@ export function queuePlan(store: Store, planId: ID): AgentChange {
         }
         const pieceId = startPiece(tx, {
           ideaId, ideaFormatId: slot.ideaFormatId, title: slot.title, format: slot.format, platforms: slot.platforms, extraOutputs: slot.extraOutputs,
-          publishDate: slot.publishDate, planId, findIds: slot.findIds, createdBy: 'agent',
+          publishDate: slot.publishDate, planId, findIds: slot.findIds, createdBy: 'agent', starter: true,
         });
         for (const w of slot.work) {
           const id = newId('wb');

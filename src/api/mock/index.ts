@@ -1,6 +1,6 @@
 import type { AgentChange, ISODate } from '../../domain/types';
 import type { CdeApi } from '../types';
-import { baseThread, createAgent } from './agent';
+import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId } from './store';
 import { queuePlan, resolveSlip } from './tools';
@@ -101,7 +101,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     sendMessage: delayed((thread: string, text: string) => {
       store.write((tx) => {
         const id = newId('msg');
-        tx.put('messages', id, { id, thread: baseThread(thread), role: 'user', text, changeIds: [], at: mockNow() });
+        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: mockNow() });
       });
       void agent.reply(thread, text);
     }),

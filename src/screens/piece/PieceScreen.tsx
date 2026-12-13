@@ -81,7 +81,7 @@ export function PieceScreen() {
             </div>
             {family.idea && (
               <Text variant="small" tone="muted">
-                From the idea <Link to={`/ideas/${family.idea.id}?format=${piece.ideaFormatId ?? ''}`} className="rounded-tag text-ink hover:underline">{family.idea.title}</Link>
+                From the idea <Link to={`/ideas/${family.idea.id}`} className="rounded-tag text-ink hover:underline">{family.idea.title}</Link>
                 {family.others.length > 0 && <>{'. Also: '}{family.others.map((o, i) => <span key={o.id}>{i > 0 && ', '}<Link to={`/pieces/${o.id}`} className="rounded-tag text-ink hover:underline">{FORMAT_NAMES[o.format]}</Link> ({STAGE_NAMES[o.stage]})</span>)}</>}
                 .
               </Text>

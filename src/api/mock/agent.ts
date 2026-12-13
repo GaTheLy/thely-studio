@@ -12,9 +12,6 @@ import { isNo, isYes, parseMove } from './intents';
 import { newId, type Store } from './store';
 import { DayOffError, reschedule } from './tools';
 
-/** An idea's conversation is shared by its formats: `idea:<id>:<format>` talks in `idea:<id>`. */
-export const baseThread = (t: string) => (t.startsWith('idea:') ? t.split(':').slice(0, 2).join(':') : t);
-
 export const FALLBACK_REPLY = "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Plan next week'.";
 
 const MOVE_HELP: Record<'piece' | 'date' | 'unscheduled', string> = {
@@ -82,9 +79,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
   }
 
   return {
-    /** `target` is the thread, or for an idea `idea:<ideaId>:<formatId>` (the conversation is `idea:<ideaId>`). */
-    async reply(target: string, text: string) {
-      const thread = baseThread(target);
+    async reply(thread: string, text: string) {
       store.emit({ type: 'agent', thread, state: 'working' });
       try {
         await opts.think();
@@ -98,7 +93,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         pending.delete(thread);
         stopRequests.delete(thread);
         if (thread === 'ideas') return await replyIdeas(thread, text);
-        if (thread.startsWith('idea:')) return await replyIdea(ideas, target, text);
+        if (thread.startsWith('idea:')) return await replyIdea(ideas, thread, text);
         if (thread.startsWith('piece:')) return await replyPiece(ideas, thread, text);
         const intent = thread === 'board' ? parseMove(text, store.read(), opts.today) : null;
         if (!intent) return await say(thread, FALLBACK_REPLY);

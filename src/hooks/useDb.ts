@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
 import type { ResearchProgress } from '../api/types';
-import type { BriefKey, Db, Format, ID, ISODate, ISODateTime, PlanSlot, Settings, Stage } from '../domain/types';
+import type { Db, Format, ID, ISODate, ISODateTime, PlanSlot, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -121,9 +121,6 @@ export const useReorderPlanSlots = () =>
 // Ideas (M4b)
 export const useCreateIdea = () => useMutation({ mutationFn: (v: Parameters<typeof api.createIdea>[0]) => api.createIdea(v) });
 export const useUpdateIdea = () => useMutation({ mutationFn: (v: { id: ID; patch: Parameters<typeof api.updateIdea>[1] }) => api.updateIdea(v.id, v.patch) });
-export const useUpdateBriefField = () => useMutation({ mutationFn: (v: { ideaId: ID; formatId: ID; key: BriefKey; text: string }) => api.updateBriefField(v.ideaId, v.formatId, v.key, v.text) });
-export const useResolveBriefSuggestion = () => useMutation({ mutationFn: (v: { ideaId: ID; formatId: ID; key: BriefKey; accept: boolean }) => api.resolveBriefSuggestion(v.ideaId, v.formatId, v.key, v.accept) });
-export const usePickHook = () => useMutation({ mutationFn: (v: { ideaId: ID; formatId: ID; optionId: ID }) => api.pickHook(v.ideaId, v.formatId, v.optionId) });
 export const useToggleBriefItem = () =>
   useOptimistic(
     (v: { ideaId: ID; list: 'learnFrom' | 'needs'; itemId: ID }) => api.toggleBriefItem(v.ideaId, v.list, v.itemId),

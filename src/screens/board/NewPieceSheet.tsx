@@ -12,7 +12,7 @@ const FORMATS = Object.keys(FORMAT_NAMES) as Format[];
 /**
  * The user's own new piece. Every piece belongs to an idea, so it starts from one you pick (one
  * of its formats, or another format of it) or a new idea with this title. It goes through the
- * same handoff as an approved plan: the brief starts the script and the captions.
+ * same handoff as an approved plan. The script starts empty; the agent can write a first draft.
  */
 export function NewPieceSheet({ db, open, onClose }: { db: Db; open: boolean; onClose: () => void }) {
   const [ideaId, setIdeaId] = useState('');
@@ -65,7 +65,7 @@ export function NewPieceSheet({ db, open, onClose }: { db: Db; open: boolean; on
         <Field label="Format">
           <Select value={choice || (unmade[0]?.id ?? format)} onChange={(e) => { setChoice(e.target.value); setPlatforms(null); }}>
             {unmade.length > 0 && (
-              <optgroup label="From the idea, with its brief">
+              <optgroup label="From the idea">
                 {unmade.map((f) => <option key={f.id} value={f.id}>{FORMAT_NAMES[f.format]}</option>)}
               </optgroup>
             )}
@@ -81,7 +81,7 @@ export function NewPieceSheet({ db, open, onClose }: { db: Db; open: boolean; on
           ))}
           <Text variant="caption" tone="muted">Only places a {FORMAT_NAMES[format].toLowerCase()} can go. Each gets its own caption.</Text>
         </fieldset>
-        <Text variant="small" tone="muted">{fromIdea || (idea && !choice && unmade[0]) ? 'It goes into Queued, and its brief starts the script and the captions.' : 'It goes into Queued with your template for this format.'} A vertical cut, a teaser or a cross-post can be added from the piece's Posts.</Text>
+        <Text variant="small" tone="muted">It goes into Queued with an empty script. Ask the agent for a first draft, or write it yourself. A vertical cut, a teaser or a cross-post can be added from the piece's Posts.</Text>
         <div><Button type="submit" variant="primary" disabled={create.isPending || (!idea && !title.trim()) || picked.length === 0}>Create piece</Button></div>
       </form>
     </Sheet>

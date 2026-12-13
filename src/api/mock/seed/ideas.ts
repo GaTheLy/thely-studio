@@ -1,4 +1,4 @@
-import type { FormatBrief, Idea, IdeaBrief, IdeaFormat, IdeaList, Output, Piece, Strategy } from '../../../domain/types';
+import type { Idea, IdeaBrief, IdeaFormat, IdeaList, Output, Piece, Strategy } from '../../../domain/types';
 
 /** General engagement patterns: the agent's advice, not learned from anyone's numbers. */
 export const PATTERNS: Strategy['patterns'] = [
@@ -27,9 +27,8 @@ export const seedStrategy: Strategy = {
 export const emptyStrategy: Strategy = { pillars: [], guardrails: [], patterns: PATTERNS };
 
 const AT = '2026-12-12T07:05';
-const agent = (text: string) => ({ text, author: 'agent' as const, userEdited: false });
 const brief = (b: Partial<IdeaBrief>): IdeaBrief => ({ sources: [], learnFrom: [], needs: [], sequels: [], ...b });
-const fmt = (id: string, format: IdeaFormat['format'], platforms: IdeaFormat['platforms'], b: Partial<FormatBrief> = {}): IdeaFormat => ({ id, format, platforms, brief: { fields: {}, ...b } });
+const fmt = (id: string, format: IdeaFormat['format'], platforms: IdeaFormat['platforms']): IdeaFormat => ({ id, format, platforms });
 const idea = (i: Omit<Idea, 'listIds' | 'createdBy' | 'createdAt' | 'brief'> & Partial<Idea>): Idea => ({
   listIds: ['list-bangers'], createdBy: 'agent', createdAt: AT, brief: brief({}), ...i,
 });
@@ -42,12 +41,7 @@ export const ideas: Idea[] = [
   idea({
     id: 'idea-four-day',
     title: 'What changed when people tried a four-day week',
-    formats: [fmt('fmt-four-day-short', 'short', ['tiktok', 'reels', 'shorts'], {
-      fields: {
-        hook: agent('People who tried a four-day week are comparing notes. Here is what they say changed.'),
-        close: agent('Would you take Fridays off for the same pay and the same work?'),
-      },
-    })],
+    formats: [fmt('fmt-four-day-short', 'short', ['tiktok', 'reels', 'shorts'])],
     pillarId: 'pillar-habits',
     patternId: 'pattern-number',
     whyNow: { text: '400 upvotes in a day', source: 'r/WorkFromHome', at: '2026-12-12T07:00', findIds: ['find-four-day'] },
@@ -69,21 +63,9 @@ export const ideas: Idea[] = [
   idea({
     id: 'idea-desk-300',
     title: "A desk under $300 that doesn't look cheap",
-    // One story, two formats: the carousel has its brief; the short is still empty.
+    // One story, two formats: a carousel and a short.
     formats: [
-      fmt('fmt-desk-300-carousel', 'carousel', ['instagram', 'linkedin'], {
-        fields: {
-          hook: { text: 'My whole desk cost less than one nice chair. Here is how it does not look cheap.', author: 'user', userEdited: true },
-          story: agent('Slide 1: the whole desk in one photo, the total price in the corner.\n\nSlides 2 to 5: the four things that make it look more expensive than it is: one good lamp, a cable tray, a desk mat, one print on the wall. The price of each.\n\nSlide 6: where I did not save, the chair, and why in one line.'),
-          visual: agent('Six slides from the same angle in the same light. Prices bottom right, same font on every slide.'),
-          close: agent("What's the one thing you'd spend more on?"),
-        },
-        hookOptions: [
-          { id: 'hk-d1', text: 'A $300 desk setup, slide by slide.' },
-          { id: 'hk-d2', text: 'Where to save and where not to on a budget desk.' },
-          { id: 'hk-d3', text: 'My whole desk cost less than one nice chair. Here is how it does not look cheap.' },
-        ],
-      }),
+      fmt('fmt-desk-300-carousel', 'carousel', ['instagram', 'linkedin']),
       fmt('fmt-desk-300-short', 'short', ['tiktok', 'reels', 'shorts']),
     ],
     pillarId: 'pillar-desk',
@@ -148,7 +130,7 @@ export function ideasForPieces(pieces: Piece[], outputs: Output[]): { ideas: Ide
     const platforms = [...new Set(outputs.filter((o) => o.pieceId === p.id && o.kind === 'main').map((o) => o.platform))];
     made.push({
       id: ideaId, title: p.title, listIds: [], findIds: p.findIds, pillarId: p.topicId ? PILLAR_FOR_TOPIC[p.topicId] : undefined,
-      formats: [{ id: formatId, format: p.format, platforms, brief: { fields: {} }, pieceId: p.id, startedAt: '2026-12-01T09:00' }],
+      formats: [{ id: formatId, format: p.format, platforms, pieceId: p.id, startedAt: '2026-12-01T09:00' }],
       brief: brief({}), createdBy: p.createdBy, createdAt: '2026-12-01T09:00',
     });
     return { ...p, ideaId, ideaFormatId: formatId };

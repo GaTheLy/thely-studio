@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { availableHours } from '../../domain/capacity';
 import { fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES } from '../../domain/format';
-import { briefProgress, formatState, fullyMade, piecesOf, planOrder } from '../../domain/ideas';
+import { formatState, fullyMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
 import { planHours } from '../../domain/planner';
@@ -14,8 +14,7 @@ import { IdeasHeader } from './IdeasHeader';
 import { WorkingSheet } from './WorkingSheet';
 
 /**
- * The idea bank: ideas with something still to plan, their why now and how far each format's
- * brief has come. Ideas whose formats are all on the board move to "Made into pieces" below.
+ * The idea bank: ideas with something still to plan, their why now and where each format stands. Ideas whose formats are all on the board move to "Made into pieces" below.
  */
 export function IdeaBankScreen() {
   const db = useDb();
@@ -83,11 +82,10 @@ export function IdeaBankScreen() {
                 <Td>
                   {i.formats.map((f) => {
                     const st = formatState(data, f);
-                    const p = briefProgress(f);
                     return (
                       <span key={f.id} className="block whitespace-nowrap">
                         <Text as="span" variant="caption" tone={st.kind === 'bank' ? 'secondary' : 'muted'}>{FORMAT_NAMES[f.format]} · </Text>
-                        <Text as="span" variant="caption" tone="muted">{st.kind === 'bank' ? `brief ${p.done} of ${p.total}` : st.kind === 'plan' ? 'in a plan' : STAGE_NAMES[st.piece.stage].toLowerCase()}</Text>
+                        <Text as="span" variant="caption" tone="muted">{st.kind === 'bank' ? 'not planned' : st.kind === 'plan' ? 'in a plan' : STAGE_NAMES[st.piece.stage].toLowerCase()}</Text>
                       </span>
                     );
                   })}

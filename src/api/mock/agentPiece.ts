@@ -3,10 +3,10 @@
 import { hookBlock, isHeading, tighten } from '../../domain/script';
 import type { ID } from '../../domain/types';
 import type { IdeasCtx } from './agentIdeas';
-import { addPromiseTask, proposeHooks, rewriteScript, setShotList, suggestEdits } from './toolsScript';
+import { addPromiseTask, draftStarter, proposeHooks, rewriteScript, setShotList, suggestEdits } from './toolsScript';
 import { draftCaptions, proposeThumbnails } from './toolsPublish';
 
-export const PIECE_HELP = 'In the demo I can tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions, or suggest thumbnails.';
+export const PIECE_HELP = 'In the demo I can write a first draft, tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions, or suggest thumbnails.';
 
 /** Scripted hook options for the seed pieces; anything else gets two plain variations of its title. */
 const HOOKS: Record<string, string[]> = {
@@ -36,6 +36,13 @@ export async function replyPiece(ctx: IdeasCtx, thread: string, text: string) {
     const { change, count } = setShotList(ctx.store, pieceId);
     if (!change) return ctx.say(thread, 'There are no filming notes without a shot yet, so I made no shots. Add notes to lines in Doc, or a Visual in Two columns.');
     return ctx.say(thread, `I made ${count} shots from your filming notes. They're on the Shot list tab.`, [change.id]);
+  }
+  if (/first draft|draft the script|write the script|write a draft|outline|starter/i.test(text)) {
+    if (hasLines) return ctx.say(thread, 'The script already has lines, so I won\'t write over them. Ask me to tighten it, or for three hooks.');
+    const idea = piece.ideaId ? db.ideas[piece.ideaId] : undefined;
+    if (!idea) return ctx.say(thread, "I can't find this piece's idea, so I have nothing to start from.");
+    const change = draftStarter(ctx.store, pieceId, idea);
+    return ctx.say(thread, 'I wrote a starter script for this format: a hook from the idea, a section for each part, and a close. The [brackets] are yours to fill; I don\'t know your result.', [change.id]);
   }
   if (/thumbnail/i.test(text)) {
     const change = proposeThumbnails(ctx.store, pieceId);

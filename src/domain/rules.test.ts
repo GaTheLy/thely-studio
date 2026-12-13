@@ -235,32 +235,14 @@ describe('planning helpers', () => {
 });
 
 describe('ideas', () => {
-  test('brief fields depend on the format, and progress counts them', async () => {
-    const { briefFields, briefProgress, emptyBrief, scriptFromBrief, prepTasks } = await import('./ideas');
-    const { captionFromBrief } = await import('./ideas');
-    expect(briefFields('long-video')).toEqual(['hook', 'story', 'thumbnail', 'broll', 'close', 'caption']);
-    expect(briefFields('article')).toContain('outline');
-    expect(briefFields('photo')).toEqual(['hook', 'visual', 'caption']);
+  test('reading and needs become prep tasks before the post; formats go only where they can', async () => {
+    const { emptyBrief, prepTasks, FORMAT_PLATFORMS } = await import('./ideas');
     const brief = emptyBrief();
     brief.needs = [{ id: 'n1', text: 'Shoot the desk at golden hour', done: false }];
     brief.learnFrom = [{ id: 'l1', title: 'Wirecutter guide', why: 'prices', done: true }];
-    const short = {
-      id: 'f1', format: 'short' as const, platforms: [],
-      brief: { fields: {
-        hook: { text: 'A desk under $300.', author: 'agent' as const, userEdited: false },
-        story: { text: 'First part.\n\nSecond part.', author: 'user' as const, userEdited: true },
-        close: { text: 'What would you change?', author: 'agent' as const, userEdited: false },
-        caption: { text: 'My caption.', author: 'user' as const, userEdited: true },
-      } },
-    };
-    const idea = { id: 'i1', title: 'Desk', formats: [short], listIds: [], findIds: [], brief, createdBy: 'agent' as const, createdAt: '2026-12-12T07:00' };
-    expect(briefProgress(short)).toEqual({ done: 4, total: 5 });
-    let n = 0;
-    const blocks = scriptFromBrief(short, (p) => `${p}-${n++}`);
-    expect(blocks.map((b) => b.section ?? b.audio)).toEqual(['Hook', 'A desk under $300.', 'Main content', 'First part.', 'Second part.', 'Close', 'What would you change?']);
-    // What the user wrote in the brief stays theirs in the script; the agent's lines it can still refine.
-    expect(blocks.filter((b) => !b.section).map((b) => [b.audio, b.userEdited])).toEqual([['A desk under $300.', false], ['First part.', true], ['Second part.', true], ['What would you change?', false]]);
-    expect(captionFromBrief(short)).toEqual({ caption: 'My caption.', userEdited: true });
+    const idea = { id: 'i1', title: 'Desk', formats: [], listIds: [], findIds: [], brief, createdBy: 'agent' as const, createdAt: '2026-12-12T07:00' };
     expect(prepTasks(idea, '2026-12-24')).toEqual([{ title: 'Shoot the desk at golden hour', due: '2026-12-22T09:00' }]);
+    expect(FORMAT_PLATFORMS.short).not.toContain('medium');
+    expect(FORMAT_PLATFORMS.article).toEqual(['linkedin', 'medium']);
   });
 });

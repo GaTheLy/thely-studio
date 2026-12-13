@@ -5,7 +5,7 @@ import { defaultPlatforms, emptyBrief, FORMAT_PLATFORMS, isMade, toPlanIdea } fr
 import { hoursByWeek, placeAt } from '../../domain/placement';
 import { applyItemOp, applyResearchChange, type ItemOp, type ResearchChange } from '../../domain/items';
 import type { Format, ID, Idea, ISODate, Output, Platform, TableName, Tables } from '../../domain/types';
-import type { RemovedRows } from '../types';
+import type { RemovedList, RemovedRows } from '../types';
 import { MOCK_TODAY, mockNow } from './clock';
 import { makePieces } from './handoff';
 import { newId, type Store, type Tx } from './store';
@@ -110,14 +110,23 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
         tx.put('ideaLists', id, { id, name: name.trim(), createdBy: 'user', createdAt: mockNow() });
         return id;
       }),
-    /** Removes the list and takes it off its ideas; the ideas themselves stay. Restore puts both back. */
-    removeList: (id: ID): RemovedRows =>
+    /** Removes the list and takes it off its ideas; the ideas themselves stay. `restoreList` puts it back. */
+    removeList: (id: ID): RemovedList =>
       w((tx) => {
         const list = tx.must('ideaLists', id);
         const ideas = Object.values(tx.db.ideas).filter((i) => i.listIds.includes(id));
         for (const i of ideas) tx.put('ideas', i.id, { ...i, listIds: i.listIds.filter((l) => l !== id) });
         tx.remove('ideaLists', id);
-        return { ideaLists: [list], ideas };
+        return { list, ideaIds: ideas.map((i) => i.id) };
+      }),
+    /** Undo of removeList: the list comes back onto its ideas as they are now, so edits made since stay. A removed idea stays removed. */
+    restoreList: ({ list, ideaIds }: RemovedList) =>
+      w((tx) => {
+        tx.put('ideaLists', list.id, list);
+        for (const id of ideaIds) {
+          const idea = tx.get('ideas', id);
+          if (idea && !idea.listIds.includes(list.id)) tx.put('ideas', id, { ...idea, listIds: [...idea.listIds, list.id] });
+        }
       }),
     restoreRows: (rows: RemovedRows) =>
       w((tx) => {

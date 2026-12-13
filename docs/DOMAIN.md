@@ -314,7 +314,8 @@ interface CdeApi {
   editResearch(ideaId, change: ResearchChange): Promise<void>;  // one line of the idea's research added, edited, ticked or removed, applied to the research as it is now
   setIdeaLists(ideaId, listIds): Promise<void>;
   createList(name): Promise<ID>;
-  removeList(id): Promise<RemovedRows>;            // takes the list off its ideas; the ideas stay
+  removeList(id): Promise<RemovedList>;            // takes the list off its ideas; the ideas stay
+  restoreList(removed: RemovedList): Promise<void>; // Remove list's Undo: the list goes back onto its ideas as they are now (edits since stay; a removed idea stays removed)
   editThumbnails(outputId, op: ItemOp<Concept>): Promise<void>;  // one thumbnail concept added, edited or removed by hand
   makeIt({ ideaId, pieces: { format, platforms, publishDate }[] }): Promise<ID[]>;  // Make it: placeAt per row, then makePieces; refuses no pieces, no platforms, or a platform outside FORMAT_PLATFORMS ("An article can't go to TikTok.")
   removePieces(ids: ID[]): Promise<RemovedRows>;   // pieces plus their outputs, blocks, tasks, scripts, shots, results; refused if a post is already out
@@ -341,7 +342,7 @@ interface CdeApi {
 }
 ```
 
-`RemovedRows = { [T in TableName]?: Tables[T][] }`: the rows a removal took out, as they were. Removals are user writes (no receipt); the toast's Undo calls `restoreRows`.
+`RemovedRows = { [T in TableName]?: Tables[T][] }`: the rows a removal took out, as they were. Removals are user writes (no receipt); the toast's Undo calls `restoreRows`. A list is the exception: `RemovedList = { list, ideaIds }`, and Undo calls `restoreList`, which never puts back an older copy of an idea.
 
 ## Agent tools (the mock implements these; the real cde-mcp will later expose the same names)
 
@@ -426,7 +427,7 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 ## Phase 1 implementation notes
 
 - `CdeApi.today()` gives screens the date to treat as today (fixed at Sat 12 Dec in the mock). Screens never read the system clock.
-- Undo restores each touched row exactly. It refuses while a later, not-undone change touched the same rows, and names that change. It also refuses when a row the change modified has since been removed by the user ("Something this changed has since been removed, so it can't be undone."), so it never half-restores a removed piece or idea.
+- Undo restores each touched row exactly. It refuses while a later, not-undone change touched the same rows, and names that change. It also refuses when a row the change modified has since been removed by the user ("Something this changed has since been removed, so it can't be undone."), so it never half-restores a removed piece or idea. And it refuses to take away an idea it made once a piece has been made from it, by the agent or by hand ("Something was made from this idea since, so it can't be undone."), so no piece is left without its idea.
 - Chat messages are conversation, not data, so they carry no AgentChange of their own; the changes they mention do.
 - A failed write rolls back every row it touched.
 - Long video `spreadDays` is 5 (the "5 to 7 days" in the seed is a range; the planner needs one number).

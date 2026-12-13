@@ -112,7 +112,10 @@ export function createStore(storage?: Storage) {
     return { result, change: record };
   }
 
-  /** Restores the state before an agent change. Refuses if a later change touched the same rows, or a row it changed was removed since. */
+  /**
+   * Restores the state before an agent change. Refuses if a later change touched the same rows, a row
+   * it changed was removed since, or it made an idea that something has been made from since.
+   */
   function undo(id: ID) {
     const all = Object.values(db.changes);
     const index = all.findIndex((c) => c.id === id);
@@ -125,6 +128,9 @@ export function createStore(storage?: Storage) {
     // ponytail: agent tools never remove rows, so a row that had a before-state and is gone now was
     // removed by the user since. If a tool ever removes rows, record after-states to tell the two apart.
     if (change.undo.some((p) => p.before !== null && !(p.id in db[p.table]))) throw new Error("Something this changed has since been removed, so it can't be undone.");
+    // Pieces point at their idea; taking away an idea something was made from would orphan them.
+    const madeIdeas = new Set(change.undo.filter((p) => p.table === 'ideas' && p.before === null).map((p) => p.id));
+    if (Object.values(db.pieces).some((p) => madeIdeas.has(p.ideaId))) throw new Error("Something was made from this idea since, so it can't be undone.");
     applyPatches(db, change.undo);
     db.changes[id] = { ...change, undone: true };
     save();

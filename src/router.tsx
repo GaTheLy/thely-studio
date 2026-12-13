@@ -9,7 +9,7 @@ import { BoardScreen } from './screens/board/BoardScreen';
 import { CalendarScreen } from './screens/calendar/CalendarScreen';
 import { IdeaBankScreen } from './screens/ideas/IdeaBankScreen';
 import { IdeaScreen } from './screens/ideas/IdeaScreen';
-import { InboxScreen } from './screens/ideas/InboxScreen';
+import { FindsScreen } from './screens/ideas/FindsScreen';
 import { WorkspaceScreen } from './screens/workspace/WorkspaceScreen';
 import { PieceScreen } from './screens/piece/PieceScreen';
 import { WelcomeScreen } from './screens/welcome/WelcomeScreen';
@@ -45,7 +45,7 @@ export const router = createBrowserRouter([
         children: [
       { index: true, element: <Navigate to="/ideas" replace /> },
       { path: 'ideas', handle: agentPanel, element: <IdeaBankScreen /> },
-      { path: 'ideas/finds', handle: agentPanel, element: <InboxScreen /> },
+      { path: 'ideas/finds', handle: agentPanel, element: <FindsScreen /> },
       { path: 'ideas/:ideaId', handle: agentPanel, element: <IdeaScreen /> },
       { path: 'board', handle: agentPanel, element: <BoardScreen /> },
       { path: 'calendar', handle: agentPanel, element: <CalendarScreen /> },

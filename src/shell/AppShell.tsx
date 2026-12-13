@@ -23,7 +23,10 @@ export function AppShell() {
   // (/pieces/:id/:tab) are the same page, so only the first two parts of the path count.
   const main = useRef<HTMLElement>(null);
   const page = useLocation().pathname.split('/').slice(0, 3).join('/');
-  useEffect(() => main.current?.scrollTo(0, 0), [page]);
+  useEffect(() => {
+    // A block body: newer browsers return a promise from scrollTo, which React would take as a cleanup.
+    main.current?.scrollTo(0, 0);
+  }, [page]);
   // A new creator (an empty db, after "Start empty") starts at first run.
   const firstRun = useDb((db) => !db.settings.firstRunDone);
   if (firstRun.data) return <Navigate to="/welcome" replace />;

@@ -1,15 +1,15 @@
-import { useNavigate } from 'react-router';
+import { useState } from 'react';
 import { fmtDay } from '../../domain/dates';
-import { useCreateIdea, useDb, useSendMessage } from '../../hooks/useDb';
+import { useDb, useSendMessage } from '../../hooks/useDb';
 import { Button, Chip, EmptyState, ListGroup, Skeleton, Text } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
+import { NewIdeaSheet, type NewIdeaInitial } from './NewIdeaSheet';
 
-/** Every find and brief. A find becomes an idea in one click; "Talk about this" asks the agent. */
-export function InboxScreen() {
+/** Every find and research brief. "Make it an idea" opens New idea with the find filled in; "Talk about this" asks the agent. */
+export function FindsScreen() {
   const db = useDb();
-  const create = useCreateIdea();
   const send = useSendMessage();
-  const navigate = useNavigate();
+  const [from, setFrom] = useState<NewIdeaInitial>();
   if (!db.data) return <Skeleton rows={8} label="Loading finds" />;
   const data = db.data;
   const used = new Set(Object.values(data.ideas).flatMap((i) => i.findIds));
@@ -33,7 +33,7 @@ export function InboxScreen() {
                 <Chip>Already an idea</Chip>
               ) : (
                 f.kind === 'find' && (
-                  <Button size="sm" onClick={() => create.mutate({ title: f.title, fromFindId: f.id }, { onSuccess: (id) => navigate(`/ideas/${id}`) })}>
+                  <Button size="sm" onClick={() => setFrom({ title: f.title, fromFindId: f.id })}>
                     Make it an idea
                   </Button>
                 )
@@ -43,6 +43,7 @@ export function InboxScreen() {
           ))}
         </ListGroup>
       )}
+      <NewIdeaSheet db={data} open={Boolean(from)} initial={from} onClose={() => setFrom(undefined)} />
     </div>
   );
 }

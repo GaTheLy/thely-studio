@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fmtDay } from '../../domain/dates';
-import { FORMAT_NAMES } from '../../domain/format';
+import { aFormat } from '../../domain/format';
 import { defaultPlatforms, isMade, piecesOf } from '../../domain/ideas';
 import type { Db, Idea } from '../../domain/types';
 import { useMakeIt, useRemovePieces, useToday } from '../../hooks/useDb';
@@ -19,7 +19,7 @@ export const makeLabel = (rows: MakeItRow[]) =>
 /** What the toast says after Make it. */
 export function madeText(title: string, rows: MakeItRow[]) {
   const [one] = rows;
-  return rows.length === 1 && one ? `Made "${title}" as a ${FORMAT_NAMES[one.format].toLowerCase()} for ${fmtDay(one.placement.publishDate)}.` : `Made ${rows.length} pieces from "${title}".`;
+  return rows.length === 1 && one ? `Made "${title}" as ${aFormat(one.format)} for ${fmtDay(one.placement.publishDate)}.` : `Made ${rows.length} pieces from "${title}".`;
 }
 
 /** The only way onto the board: one idea, made into one or more pieces, each with its date. */

@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { STAGE_NAMES, boardColumns, canMoveStage, nextStage, stageFlow } from '../../domain/board';
 import { changedToday } from '../../domain/changes';
@@ -6,7 +7,8 @@ import { STAGES, type FormatFamily, type Piece } from '../../domain/types';
 import { useDb, useMoveStage, useToday } from '../../hooks/useDb';
 import { useChangeLink } from '../../shell/useChangeLink';
 import { useToast } from '../../shell/Toasts';
-import { EmptyState, Kbd, PageHeader, Segmented, Skeleton, Text } from '../../ui';
+import { Button, EmptyState, Kbd, PageHeader, Segmented, Skeleton, Text } from '../../ui';
+import { NewIdeaSheet } from '../ideas/NewIdeaSheet';
 import { BoardColumn } from './BoardColumn';
 import { NextSevenDays } from './NextSevenDays';
 
@@ -19,6 +21,7 @@ export function BoardScreen() {
   const toast = useToast();
   const link = useChangeLink();
   const [filter, setFilter] = useState<Filter>('all');
+  const [creating, setCreating] = useState(false);
 
   if (!db.data) return <Skeleton rows={10} label="Loading the board" />;
   const data = db.data;
@@ -54,8 +57,9 @@ export function BoardScreen() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Board"
-        meta={`${visible.length} pieces · ${posts} posts`}
+        meta={`${visible.length} ${visible.length === 1 ? 'piece' : 'pieces'} · ${posts} ${posts === 1 ? 'post' : 'posts'}`}
         actions={
+          <div className="flex items-center gap-3">
           <Segmented<Filter>
             label="Format"
             value={filter}
@@ -67,11 +71,14 @@ export function BoardScreen() {
               { value: 'photo', label: 'Photo', count: count('photo') },
             ]}
           />
+          {/* Every piece comes from an idea, so the board's way in is a new idea (with "Make it now"). */}
+          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>New idea</Button>
+          </div>
         }
       />
 
       {onBoard.length === 0 ? (
-        <EmptyState>Nothing on the board yet. Pieces are made from your ideas, in Ideas.</EmptyState>
+        <EmptyState>Nothing on the board yet. Add a new idea and make it, or open one in Ideas and press Make it.</EmptyState>
       ) : (
         <>
           <NextSevenDays db={data} today={today} family={filter} marks={marks} />
@@ -101,6 +108,7 @@ export function BoardScreen() {
           </div>
         </>
       )}
+      <NewIdeaSheet db={data} open={creating} onClose={() => setCreating(false)} />
     </div>
   );
 }

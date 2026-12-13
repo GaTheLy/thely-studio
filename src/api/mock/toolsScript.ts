@@ -2,7 +2,8 @@
 // typed in (as tracked changes); on the rest it can only leave a suggestion.
 import { datePart, fmtDay, timePart } from '../../domain/dates';
 import { hookBlock, isHeading, promiseTask, reviewSummary, shotsFromNotes } from '../../domain/script';
-import type { AgentChange, ID, Script, ScriptBlock } from '../../domain/types';
+import type { AgentChange, ID, Idea, Script, ScriptBlock } from '../../domain/types';
+import { starterScript } from './starter';
 import { mockNow } from './clock';
 import { newId, type Store } from './store';
 
@@ -140,4 +141,16 @@ export function addPromiseTask(store: Store, pieceId: ID, blockId: ID): AgentCha
     },
   );
   return must(change);
+}
+
+/** save_draft on an empty script: a starter outline for the piece's format, from its idea. */
+export function draftStarter(store: Store, pieceId: ID, idea: Idea): AgentChange {
+  const piece = store.read().pieces[pieceId];
+  if (!piece) throw new Error("Couldn't find that piece.");
+  const blocks = starterScript(idea, piece.format, newId);
+  return must(
+    store.write((tx) => tx.put('scripts', pieceId, { ...(tx.get('scripts', pieceId) ?? { pieceId, version: 1, blocks: [] }), blocks }), {
+      tool: 'save_draft', summary: piece.title, detail: `starter script, ${blocks.filter((b) => !b.section).length} lines`, target: { kind: 'script', id: pieceId },
+    }).change,
+  );
 }

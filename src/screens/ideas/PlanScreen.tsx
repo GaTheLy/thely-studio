@@ -9,9 +9,9 @@ import { planHours } from '../../domain/planner';
 import { useAddIdeaToPlan, useAddPlanSlot, useApprovePlan, useDb, useUndoChange } from '../../hooks/useDb';
 import { AgentCaret, Banner, Button, CapacityMeter, Chip, EmptyState, LinkButton, ListGroup, PageHeader, Section, Sheet, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { PlanEditTable } from './PlanEditTable';
-import { PlanBriefs, PlanPrep } from './PlanSections';
+import { PlanPrep } from './PlanSections';
 
-/** A plan as a page: the calendar, the briefs and the prep. Approving queues it. */
+/** A plan as a page: the calendar and the prep. Approving queues it. */
 export function PlanScreen() {
   const { planId = '' } = useParams();
   const db = useDb();
@@ -100,7 +100,6 @@ export function PlanScreen() {
         )}
       </Section>
 
-      <PlanBriefs db={data} plan={plan} />
       <PlanPrep db={data} plan={plan} />
 
       <Sheet open={picking} onClose={() => setPicking(false)} title="Add an idea">

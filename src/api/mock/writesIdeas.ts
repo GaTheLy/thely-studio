@@ -1,18 +1,11 @@
-// User writes for ideas and their formats. No receipts; brief fields the user types in become theirs for good.
-import { emptyBrief, emptyFormatBrief, FORMAT_PLATFORMS, formatOf, formatState, toPlanIdea } from '../../domain/ideas';
+// User writes for ideas and their formats. No receipts.
+import { emptyBrief, FORMAT_PLATFORMS, formatOf, formatState, toPlanIdea } from '../../domain/ideas';
 import { planWeek, proposePlan } from '../../domain/planner';
-import type { BriefKey, Format, FormatBrief, ID, Idea, IdeaFormat, Platform } from '../../domain/types';
+import type { Format, ID, Idea, IdeaFormat, Platform } from '../../domain/types';
 import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
 
 const touch = (tx: Tx, id: ID, fn: (idea: Idea) => Idea) => tx.put('ideas', id, fn(tx.must('ideas', id)));
-
-/** Changes one format's brief. */
-const touchBrief = (tx: Tx, ideaId: ID, formatId: ID, fn: (b: FormatBrief) => FormatBrief) =>
-  touch(tx, ideaId, (i) => {
-    if (!formatOf(i, formatId)) throw new Error("Couldn't find that format.");
-    return { ...i, formats: i.formats.map((f) => (f.id === formatId ? { ...f, brief: fn(f.brief) } : f)) };
-  });
 
 /** Platforms for a format: the template's, limited to what that format can go to. */
 const platformsFor = (tx: Tx, format: Format): Platform[] => {
@@ -23,7 +16,7 @@ const platformsFor = (tx: Tx, format: Format): Platform[] => {
 
 export function ideaWrites(store: Store) {
   const w = <R>(fn: (tx: Tx) => R) => store.write(fn).result;
-  const newFormat = (tx: Tx, format: Format): IdeaFormat => ({ id: newId('fmt'), format, platforms: platformsFor(tx, format), brief: emptyFormatBrief() });
+  const newFormat = (tx: Tx, format: Format): IdeaFormat => ({ id: newId('fmt'), format, platforms: platformsFor(tx, format) });
   return {
     createIdea: ({ title, format, pillarId, fromFindId }: { title: string; format: Format; pillarId?: ID; fromFindId?: ID }): ID =>
       w((tx) => {
@@ -60,24 +53,6 @@ export function ideaWrites(store: Store) {
         }),
       ),
 
-    updateBriefField: (ideaId: ID, formatId: ID, key: BriefKey, text: string) =>
-      w((tx) => touchBrief(tx, ideaId, formatId, (b) => ({ ...b, fields: { ...b.fields, [key]: { ...b.fields[key], text, author: 'user', userEdited: true } } }))),
-    resolveBriefSuggestion: (ideaId: ID, formatId: ID, key: BriefKey, accept: boolean) =>
-      w((tx) =>
-        touchBrief(tx, ideaId, formatId, (b) => {
-          const f = b.fields[key];
-          if (!f?.suggestion) throw new Error('That suggestion is already handled.');
-          return { ...b, fields: { ...b.fields, [key]: { ...f, text: accept ? f.suggestion.text : f.text, suggestion: undefined } } };
-        }),
-      ),
-    pickHook: (ideaId: ID, formatId: ID, optionId: ID) =>
-      w((tx) =>
-        touchBrief(tx, ideaId, formatId, (b) => {
-          const opt = b.hookOptions?.find((o) => o.id === optionId);
-          if (!opt) throw new Error("Couldn't find that hook.");
-          return { ...b, fields: { ...b.fields, hook: { text: opt.text, author: 'user', userEdited: true } } };
-        }),
-      ),
     toggleBriefItem: (ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID) =>
       w((tx) => touch(tx, ideaId, (i) => ({ ...i, brief: { ...i.brief, [list]: i.brief[list].map((x) => (x.id === itemId ? { ...x, done: !x.done } : x)) } }))),
 

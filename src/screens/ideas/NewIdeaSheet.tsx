@@ -7,7 +7,7 @@ import { Button, Field, Input, Select, Sheet, Text } from '../../ui';
 
 const FORMATS = Object.keys(FORMAT_NAMES) as Format[];
 
-/** The user's own idea. It goes into the bank as New, with an empty brief. */
+/** The user's own idea. It goes into the bank as New. */
 export function NewIdeaSheet({ db, open, onClose }: { db: Db; open: boolean; onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [format, setFormat] = useState<Format>('short');
@@ -41,7 +41,7 @@ export function NewIdeaSheet({ db, open, onClose }: { db: Db; open: boolean; onC
             {db.settings.strategy.pillars.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
         </Field>
-        <Text variant="small" tone="muted">It goes into your idea bank with an empty brief. Open it to build the brief with the agent.</Text>
+        <Text variant="small" tone="muted">It goes into your idea bank. Open it to research it with the agent. The script is written once it's a piece on the board.</Text>
         <div><Button type="submit" variant="primary" disabled={create.isPending || !title.trim()}>Add idea</Button></div>
       </form>
     </Sheet>

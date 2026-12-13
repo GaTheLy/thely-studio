@@ -1,5 +1,5 @@
 import type {
-  AgentChange, BriefKey, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaFormat, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
+  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaFormat, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
 } from '../domain/types';
 import type { ScriptChoice } from '../domain/workspace';
 
@@ -103,15 +103,11 @@ export interface CdeApi {
   // ideas (user writes)
   createIdea(input: { title: string; format: Format; pillarId?: ID; fromFindId?: ID }): Promise<ID>;
   updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId'>>): Promise<void>;
-  /** Another way to tell the idea, with its own brief. */
+  /** Another way to tell the idea. */
   addIdeaFormat(ideaId: ID, format: Format): Promise<ID>;
   updateIdeaFormat(ideaId: ID, formatId: ID, patch: Partial<Pick<IdeaFormat, 'platforms'>>): Promise<void>;
   /** Only a format still in the bank; one that's planned or a piece stays. */
   removeIdeaFormat(ideaId: ID, formatId: ID): Promise<void>;
-  /** Typing in a brief field marks it user-edited for good: from then on the agent can only suggest. */
-  updateBriefField(ideaId: ID, formatId: ID, key: BriefKey, text: string): Promise<void>;
-  resolveBriefSuggestion(ideaId: ID, formatId: ID, key: BriefKey, accept: boolean): Promise<void>;
-  pickHook(ideaId: ID, formatId: ID, optionId: ID): Promise<void>;
   toggleBriefItem(ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID): Promise<void>;
   /** Adds one format of the idea to the draft plan, or starts a draft for the next week with room. Returns the plan id. */
   addIdeaToPlan(ideaId: ID, formatId: ID): Promise<ID>;

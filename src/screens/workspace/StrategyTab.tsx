@@ -53,7 +53,7 @@ export function StrategyTab() {
       </Section>
 
       <Section title="Guardrails">
-        <Text variant="small" tone="muted">Rules the agent checks every brief and caption against.</Text>
+        <Text variant="small" tone="muted">Rules the agent checks every script and caption against.</Text>
         <SentenceList label="Guardrail" items={s.guardrails} onChange={(guardrails) => save({ guardrails })} addLabel="Add a guardrail" />
       </Section>
 

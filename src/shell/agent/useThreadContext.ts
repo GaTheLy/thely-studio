@@ -1,6 +1,5 @@
 import { useMatches, useSearchParams } from 'react-router';
 import { fmtDay, weekStartOf } from '../../domain/dates';
-import { FORMAT_NAMES } from '../../domain/format';
 import type { Db } from '../../domain/types';
 import { useToday } from '../../hooks/useDb';
 
@@ -28,16 +27,7 @@ export function useThreadContext(db: Db | undefined) {
     const what = db?.pieces[pieceId]?.format === 'article' ? 'draft' : 'script';
     return { thread: `piece:${pieceId}`, context: script ? `${what} v${script.version}${comments ? `, ${comments} ${comments === 1 ? 'comment' : 'comments'}` : ''}` : (db?.pieces[pieceId]?.title ?? 'this piece') };
   }
-  if (ideaId) {
-    // One conversation per idea; what you ask goes to the format whose brief is open.
-    const idea = db?.ideas[ideaId];
-    const fmt = idea?.formats.find((f) => f.id === params.get('format')) ?? idea?.formats[0];
-    return {
-      thread: `idea:${ideaId}`,
-      target: fmt ? `idea:${ideaId}:${fmt.id}` : undefined,
-      context: idea ? `${idea.title}${fmt ? ` · ${FORMAT_NAMES[fmt.format].toLowerCase()} brief` : ''}` : 'this idea',
-    };
-  }
+  if (ideaId) return { thread: `idea:${ideaId}`, context: db?.ideas[ideaId]?.title ?? 'this idea' };
   if (path.startsWith('/ideas')) {
     const plan = planId ? db?.plans[planId] : undefined;
     return { thread: 'ideas', context: plan ? `plan for the week of ${fmtDay(plan.weekStart, true)}` : 'your idea bank, inbox and plans' };

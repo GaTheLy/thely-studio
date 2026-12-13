@@ -12,17 +12,15 @@ import { useChangeLink } from './useChangeLink';
 
 const EMPTY: Record<string, string> = {
   ideas: 'Ask for ideas from this morning\'s finds, "Research: a question", or "Plan next week".',
-  idea: 'Ask me to research this idea, give you three hooks, write the main content or draft the caption.',
+  idea: 'Ask me to research this idea: sources, a reading list and what to get first. The writing happens on its pieces.',
   photo: 'Ask me to draft the caption. It goes on the post, where you can edit it.',
-  piece: 'Ask me to tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions or suggest thumbnails.',
+  piece: 'Ask me for a first draft, to tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions or suggest thumbnails.',
   board: 'Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".',
 };
 
 export function AgentPanel({ onClose }: { onClose: () => void }) {
   const db = useDb();
-  const ctx = useThreadContext(db.data);
-  const { thread, context } = ctx;
-  const target = ('target' in ctx && ctx.target) || thread;
+  const { thread, context } = useThreadContext(db.data);
   const today = useToday();
   const messages = useThread(thread);
   const state = useAgentState(thread);
@@ -120,7 +118,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="p-4">
-        <Composer context={`Context: ${context}`} disabled={working} onSend={(text) => send.mutate({ thread: target, text })} />
+        <Composer context={`Context: ${context}`} disabled={working} onSend={(text) => send.mutate({ thread, text })} />
       </div>
     </aside>
   );

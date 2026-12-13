@@ -3,7 +3,7 @@ import type { DbEvent } from '../types';
 import { mockNow } from './clock';
 import { emptyDb, seedDb } from './seed';
 
-const KEY = 'cde.db.v7';
+const KEY = 'cde.db.v8';
 
 export const newId = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
@@ -70,7 +70,7 @@ export function createStore(storage?: Storage) {
     try {
       const raw = storage?.getItem(KEY);
       const db = raw ? (JSON.parse(raw) as Db) : undefined;
-      return db?.meta?.version === 7 && looksCurrent(db) ? db : undefined;
+      return db?.meta?.version === 8 && looksCurrent(db) ? db : undefined;
     } catch {
       return undefined;
     }

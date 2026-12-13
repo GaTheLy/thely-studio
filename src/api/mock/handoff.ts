@@ -1,8 +1,9 @@
 // The handoff: one format of an idea becomes a piece. Plan approval and Board > New piece both
-// come through here, so the same things always carry over. It's a one-way copy: after this the
-// piece is the working document, and the format's brief stays on the idea as the record.
+// come through here. The idea's finds come along and its reading and needs become prep tasks;
+// the writing (script, captions) starts here, on the piece.
 import { PLATFORM_NAMES } from '../../domain/board';
-import { captionFromBrief, emptyFormatBrief, firstToBoard, formatOf, prepTasks, scriptFromBrief } from '../../domain/ideas';
+import { firstToBoard, formatOf, prepTasks } from '../../domain/ideas';
+import { starterScript } from './starter';
 import { DEFAULT_POST_TIMES } from '../../domain/planner';
 import type { Author, Format, ID, IdeaFormat, ISODate, Output, PlanSlot, Platform } from '../../domain/types';
 import { mockNow } from './clock';
@@ -20,12 +21,14 @@ export interface StartPiece {
   planId?: ID;
   findIds: ID[];
   createdBy: Author;
+  /** The agent starts the script with an outline for the format (plan approval); otherwise it starts empty. */
+  starter?: boolean;
 }
 
 export function startPiece(tx: Tx, s: StartPiece): ID {
   const idea = tx.must('ideas', s.ideaId);
   const existing = formatOf(idea, s.ideaFormatId);
-  const fmt: IdeaFormat = existing && existing.format === s.format ? existing : { id: newId('fmt'), format: s.format, platforms: s.platforms, brief: emptyFormatBrief() };
+  const fmt: IdeaFormat = existing && existing.format === s.format ? existing : { id: newId('fmt'), format: s.format, platforms: s.platforms };
   const pieceId = newId('piece');
   const t = tx.db.settings.templates[s.format];
   const findIds = [...new Set([...s.findIds, ...idea.findIds])];
@@ -36,15 +39,12 @@ export function startPiece(tx: Tx, s: StartPiece): ID {
     scriptStyle: t.scriptStyle, hasShotList: t.shotList, planId: s.planId, findIds, topicId, createdBy: s.createdBy,
     ideaId: idea.id, ideaFormatId: fmt.id,
   });
-  // The script and the captions start from this format's brief, keeping who wrote what.
-  tx.put('scripts', pieceId, { pieceId, version: 1, blocks: scriptFromBrief(fmt, newId) });
-  const { caption, userEdited } = captionFromBrief(fmt);
+  tx.put('scripts', pieceId, { pieceId, version: 1, blocks: s.starter ? starterScript(idea, s.format, newId) : [] });
   const add = (platform: Platform, kind: Output['kind'], label: string) => {
     const id = newId('out');
     tx.put('outputs', id, {
       id, pieceId, platform, kind, label, status: 'draft',
       scheduledAt: s.publishDate ? `${s.publishDate}T${DEFAULT_POST_TIMES[platform]}` : undefined,
-      ...(kind === 'main' && caption ? { caption, ...(userEdited ? { userEdited: ['caption' as const] } : {}) } : {}),
     });
   };
   s.platforms.forEach((p) => add(p, 'main', PLATFORM_NAMES[p]));

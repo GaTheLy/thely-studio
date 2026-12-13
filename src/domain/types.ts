@@ -185,25 +185,16 @@ export interface Strategy {
   patterns: EngagementPattern[];
 }
 
-export type BriefKey = 'hook' | 'story' | 'outline' | 'visual' | 'thumbnail' | 'broll' | 'close' | 'caption';
-/** Like a script block: once the user types in it, the agent can only suggest. */
-export interface BriefField { text: string; author: Author; userEdited: boolean; suggestion?: { id: ID; text: string } }
-/** One format's brief: the fields that format needs (a short's B-roll, an article's outline). */
-export interface FormatBrief {
-  fields: Partial<Record<BriefKey, BriefField>>;
-  hookOptions?: { id: ID; text: string }[];
-}
 /**
- * One way to tell the idea: a format, where it goes, and its own brief. When it reaches the
- * board it becomes a piece (`pieceId`), and its brief is kept as the record of how it started.
+ * One way to tell the idea: a format and where it goes. The writing (hook, script, captions)
+ * happens on the piece it becomes (`pieceId`) once it's on the board.
  */
 export interface IdeaFormat {
   id: ID;
   format: Format;
   platforms: Platform[];
-  brief: FormatBrief;
   pieceId?: ID;
-  /** When it became a piece; its brief stops feeding the piece then. */
+  /** When it became a piece. */
   startedAt?: ISODateTime;
 }
 /** The idea's research, shared by all its formats. */
@@ -359,5 +350,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 7; lastMorning?: ISODate };
+  meta: { version: 8; lastMorning?: ISODate };
 };

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { changesToday } from '../domain/changes';
 import { timePart } from '../domain/dates';
+import { AGENT_TOOLS } from '../domain/workspace';
 import { useDb, useToday, useUndoChange } from '../hooks/useDb';
 import { AgentCaret, Banner, EmptyState, Receipt, ReceiptList, Sheet } from '../ui';
 import { useChangeLink } from './useChangeLink';
@@ -20,10 +21,11 @@ export function StatusBar() {
   return (
     <footer className="flex h-statusbar shrink-0 items-center gap-4 border-t border-line bg-raised px-3 font-mono text-caption text-ink-3">
       <span className="flex items-center gap-1.5 text-ink">
-        <span className="size-1.5 rounded-full bg-ok" aria-hidden />
-        Claude Code · your plan
+        <span className={`size-1.5 rounded-full ${db.data?.settings.agent.signedIn === false ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
+        {db.data?.settings.agent.signedIn === false ? 'Claude Code · signed out' : `Claude Code · ${db.data?.settings.agent.mode === 'api-key' ? 'API key' : 'your plan'}`}
       </span>
       {lastResearch && <span>Research checked {timePart(lastResearch)}</span>}
+      {db.data?.settings.advanced.showToolCount && <span>{AGENT_TOOLS.length} tools</span>}
       <span className="flex-1" />
       <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-1 rounded-tag px-1 text-ink hover:bg-hover">
         {changes.some((c) => !c.undone) && <AgentCaret />}

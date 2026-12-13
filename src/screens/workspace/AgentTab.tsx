@@ -1,0 +1,63 @@
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { AGENT_TOOLS } from '../../domain/workspace';
+import type { Settings } from '../../domain/types';
+import { useResetDemo, useUpdateSettings } from '../../hooks/useDb';
+import { useToast } from '../../shell/Toasts';
+import { Button, DecisionCard, DecisionGroup, ListGroup, Section, Text, Toggle } from '../../ui';
+
+/** How the agent runs, sign-in state, and (folded away) the developer details. */
+export function AgentTab({ settings }: { settings: Settings }) {
+  const update = useUpdateSettings();
+  const reset = useResetDemo();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [advanced, setAdvanced] = useState(false);
+  const { agent, advanced: adv } = settings;
+
+  return (
+    <div className="flex max-w-ideas flex-col gap-10">
+      <Section title="How the agent runs">
+        <DecisionGroup legend="CDE runs your own Claude Code. Which way do you pay for it?">
+          <DecisionCard name="agent-mode" value="plan" checked={agent.mode === 'plan'} onChange={() => update.mutate({ agent: { ...agent, mode: 'plan' } })} title="Your Claude plan" consequence="Uses the Claude subscription you already have. Nothing extra to set up." />
+          <DecisionCard name="agent-mode" value="api-key" checked={agent.mode === 'api-key'} onChange={() => update.mutate({ agent: { ...agent, mode: 'api-key' } })} title="API key" consequence="Pay per use. You set the key in Claude Code itself; CDE never stores it." />
+        </DecisionGroup>
+        <ListGroup>
+          <div className="flex items-center justify-between gap-4">
+            <Text variant="small" tone="secondary">
+              {agent.signedIn ? 'You signed in through Claude Code itself. CDE never sees your login.' : 'Signed out. Open Claude Code and sign in there; CDE picks it up.'}
+            </Text>
+            {agent.signedIn
+              ? <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: false } })}>Sign out</Button>
+              : <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: true } })}>I've signed in</Button>}
+          </div>
+        </ListGroup>
+      </Section>
+
+      <section className="flex flex-col gap-4">
+        <div><Button variant="ghost" icon={advanced ? ChevronDown : ChevronRight} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>Advanced</Button></div>
+        {advanced && (
+          <div className="flex flex-col gap-5">
+            <Text variant="small" tone="muted">For people who like to see how it works. Nothing here is needed day to day.</Text>
+            <div className="flex flex-col gap-3">
+              <Toggle label="Show a terminal tab in the agent panel" checked={adv.showTerminal} onChange={() => update.mutate({ advanced: { ...adv, showTerminal: !adv.showTerminal } })} />
+              <Toggle label="Show the tool count in the status bar" checked={adv.showToolCount} onChange={() => update.mutate({ advanced: { ...adv, showToolCount: !adv.showToolCount } })} />
+            </div>
+            <ListGroup>
+              <div className="flex flex-col gap-1">
+                <Text variant="small" mono>cde-mcp · {AGENT_TOOLS.length} tools · stdio</Text>
+                <Text variant="caption" tone="muted">The MCP server Claude Code calls to change your data. In this demo the agent is scripted, so it isn't running.</Text>
+              </div>
+            </ListGroup>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => reset.mutate('seed', { onSuccess: () => toast({ text: "Demo data is back to Mira's studio." }) })}>Reset demo data</Button>
+              <Button onClick={() => reset.mutate('empty', { onSuccess: () => navigate('/welcome') })}>Start empty</Button>
+            </div>
+            <Text variant="caption" tone="muted">Both replace everything in this browser. "Start empty" opens first run, as a new creator would see it.</Text>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

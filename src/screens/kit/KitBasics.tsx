@@ -44,7 +44,7 @@ export function KitBasics() {
       </Section>
 
       <Section title="Chip and format">
-        <Demo label="Chip"><Chip>YouTube</Chip><Chip>TikTok</Chip><Chip>LinkedIn teaser</Chip><Chip family="video">Vertical cut</Chip></Demo>
+        <Demo label="Chip"><Chip>YouTube</Chip><Chip>TikTok</Chip><Chip>LinkedIn teaser</Chip><Chip family="video">Vertical cut</Chip><Chip onRemove={() => undefined}>game-changer</Chip></Demo>
         {FORMATS.map((f) => (
           <Demo key={f} label={f}>
             <FormatDot family={familyOf(f)} />

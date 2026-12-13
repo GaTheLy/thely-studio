@@ -1,5 +1,6 @@
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react';
-import { Outlet, useMatches } from 'react-router';
+import { Navigate, Outlet, useMatches } from 'react-router';
+import { useDb } from '../hooks/useDb';
 import { useStoredFlag } from '../hooks/useStoredFlag';
 import { Button } from '../ui';
 import { AgentPanel } from './AgentPanel';
@@ -17,6 +18,9 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useStoredFlag('cde.layout.sidebar', true);
   const [agentOpen, setAgentOpen] = useStoredFlag('cde.layout.agent', true);
   const showAgent = agentRoute && agentOpen;
+  // A new creator (an empty db, after "Start empty") starts at first run.
+  const firstRun = useDb((db) => !db.settings.firstRunDone);
+  if (firstRun.data) return <Navigate to="/welcome" replace />;
 
   return (
     <ToastHost>

@@ -1,11 +1,13 @@
 // User writes. They go through the same store but record no AgentChange.
 import { outputMoveEffects } from '../../domain/moves';
-import type { Format, ID, ISODate, ISODateTime, Output, OutputField, Piece, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage } from '../../domain/types';
+import type { Format, ID, ISODate, ISODateTime, Output, OutputField, Piece, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage, Topic } from '../../domain/types';
 import { PLATFORM_NAMES } from '../../domain/board';
 import { addDays } from '../../domain/dates';
 import { reworkSlot } from '../../domain/planner';
 import { hookBlock } from '../../domain/script';
 import { afterPostingTasks } from '../../domain/publish';
+import { applyScriptChoice, shortNameOf, voiceFromAnswers } from '../../domain/workspace';
+import type { FirstRunAnswers } from '../types';
 import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
 
@@ -217,6 +219,35 @@ export function userWrites(store: Store) {
       }),
     enterResult: (r: Result) => w((tx) => tx.put('results', r.outputId, { ...r, enteredAt: mockNow() })),
     toggleTask: (id: ID) => w((tx) => tx.update('tasks', id, { done: !tx.must('tasks', id).done })),
+    upsertTopic(topic: Partial<Topic> & { name: string }): ID {
+      const id = topic.id ?? newId('topic');
+      w((tx) => {
+        const prev = tx.get('topics', id);
+        tx.put('topics', id, { id, sources: [], newToday: 0, ...prev, ...topic, shortName: topic.shortName ?? prev?.shortName ?? shortNameOf(topic.name) });
+      });
+      return id;
+    },
+    deleteTopic: (id: ID) => w((tx) => tx.remove('topics', id)),
+    /** First run, all at once: template defaults, voice, hours, days off, durations and a first topic. `null` skips it all. */
+    finishFirstRun: (a: FirstRunAnswers | null) =>
+      w((tx) => {
+        const s = tx.db.settings;
+        tx.db.settings = a
+          ? {
+              ...s,
+              templates: a.scriptChoice ? applyScriptChoice(s.templates, a.scriptChoice) : s.templates,
+              voice: a.voice ? voiceFromAnswers(a.voice.audience, a.voice.words, a.voice.sample) : s.voice,
+              weeklyHours: a.weeklyHours,
+              daysOff: a.daysOff,
+              durations: a.durations,
+              firstRunDone: true,
+            }
+          : { ...s, firstRunDone: true };
+        if (a?.topic?.name.trim()) {
+          const id = newId('topic');
+          tx.put('topics', id, { id, name: a.topic.name.trim(), shortName: shortNameOf(a.topic.name), sources: a.topic.sources, newToday: 0 });
+        }
+      }),
     updateSettings: (patch: Partial<Settings>) =>
       w((tx) => {
         tx.db.settings = { ...tx.db.settings, ...patch };

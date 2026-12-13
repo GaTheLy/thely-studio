@@ -2,8 +2,9 @@ import { PanelRightClose } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { fmtDay, timePart } from '../domain/dates';
 import { useAgentState, useChooseOption, useDb, useResearchProgress, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../hooks/useDb';
-import { Banner, Button, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text } from '../ui';
+import { Banner, Button, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Tabs, Text } from '../ui';
 import { BriefCard } from './agent/BriefCard';
+import { TerminalLog } from './agent/TerminalLog';
 import { OverloadChoice } from './agent/OverloadChoice';
 import { ResearchCard } from './agent/ResearchCard';
 import { useThreadContext } from './agent/useThreadContext';
@@ -29,6 +30,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
   const stop = useStopAgent();
   const link = useChangeLink();
   const [error, setError] = useState<string>();
+  const [view, setView] = useState<'chat' | 'terminal'>('chat');
   const end = useRef<HTMLDivElement>(null);
   const last = messages.data?.at(-1);
   const working = state.data === 'working';
@@ -39,6 +41,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
   }, [last?.id, last?.text, progress.data?.pagesRead, link.selected]);
 
   const list = messages.data ?? [];
+  const terminalOn = !!db.data?.settings.advanced.showTerminal;
   return (
     <aside aria-label="Agent" className="flex w-agent shrink-0 flex-col border-l border-line bg-surface">
       <header className="flex items-baseline gap-2 border-b border-line py-3 pr-2 pl-4">
@@ -49,7 +52,13 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
         </span>
       </header>
 
+      {terminalOn && (
+        <div className="px-4">
+          <Tabs label="Agent views" value={view} onChange={(v) => setView(v as 'chat' | 'terminal')} items={[{ id: 'chat', label: 'Chat' }, { id: 'terminal', label: 'Terminal' }]} />
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4">
+        {terminalOn && view === 'terminal' && db.data ? <TerminalLog db={db.data} today={today} /> : (<>
         {!messages.data || !db.data ? (
           <Skeleton rows={4} label="Loading the conversation" />
         ) : list.length === 0 && !progress.data ? (
@@ -103,6 +112,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
         {progress.data && <ResearchCard progress={progress.data} stopping={stop.isPending} onStop={() => stop.mutate(thread)} />}
         {working && !progress.data && <Text variant="small" tone="muted">The agent is working…</Text>}
         {error && <Banner>{error}</Banner>}
+        </>)}
         <div ref={end} />
       </div>
 

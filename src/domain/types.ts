@@ -266,9 +266,26 @@ export interface Settings {
   templates: Record<Format, { scriptStyle: ScriptStyle; shotList: boolean; times: 'estimated' | 'off'; platforms: Platform[] }>;
   editorExport: 'capcut' | 'premiere' | 'fcp' | 'resolve' | 'list';
   advanced: { showTerminal: boolean; showToolCount: boolean };
-  phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
+  phone: { paired: boolean; name?: string; lastSync?: ISODateTime; features: { share: boolean; voiceNotes: boolean; shootLists: boolean } };
+  /** How the agent runs. CDE never sees the login; Claude Code handles it. */
+  agent: { mode: 'plan' | 'api-key'; signedIn: boolean };
+  voice: BrandVoice;
+  /** How often sources are checked for new finds. */
+  researchEvery: 'morning' | 'twice' | 'weekly';
+  /** False until first run is done (or skipped). */
+  firstRunDone: boolean;
   footageFolder: string;
   strategy: Strategy;
+}
+
+/** How the creator sounds. Drafted by the agent from their posts, or from three questions at first run. */
+export interface BrandVoice {
+  audience: string;
+  rules: string[];
+  avoid: string[];
+  author: Author;
+  /** Posts it was drafted from; null when it came from the first-run questions. */
+  basedOn: number | null;
 }
 
 export interface ChatMessage {
@@ -316,5 +333,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 3; lastMorning?: ISODate };
+  meta: { version: 4; lastMorning?: ISODate };
 };

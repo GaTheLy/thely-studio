@@ -19,11 +19,13 @@ export function boardColumns(pieces: Piece[], outputs: Output[], today: ISODate)
   return cols;
 }
 
-export type PieceTab = 'script' | 'draft' | 'shots' | 'edit' | 'publish' | 'research' | 'results';
+export type PieceTab = 'script' | 'draft' | 'shots' | 'photos' | 'edit' | 'publish' | 'research' | 'results';
 
 /** Every tab this piece's format can have, in order. Which ones are open depends on its stage. */
 export function pieceTabs(piece: Piece): PieceTab[] {
   const tabs: PieceTab[] = ['research'];
+  // A photo post is photos and a caption: one Photos tab, no script or shot list.
+  if (piece.format === 'photo') return [...tabs, 'photos', 'publish', 'results'];
   if (piece.format === 'article') tabs.push('draft');
   else if (piece.scriptStyle !== 'none') tabs.push('script');
   if (piece.hasShotList && piece.format !== 'article') tabs.push('shots');
@@ -34,7 +36,7 @@ export function pieceTabs(piece: Piece): PieceTab[] {
 
 /** The stage a tab opens at. Earlier tabs stay open after the piece moves on. */
 export const TAB_OPENS: Record<PieceTab, Stage> = {
-  research: 'queued', script: 'writing', draft: 'writing', shots: 'production', edit: 'editing', publish: 'scheduled', results: 'published',
+  research: 'queued', script: 'writing', draft: 'writing', shots: 'production', photos: 'production', edit: 'editing', publish: 'scheduled', results: 'published',
 };
 
 /**

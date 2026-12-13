@@ -246,3 +246,8 @@ export const useReadScreenshot = () => useMutation({ mutationFn: (pieceId: ID) =
 export const useUpsertTopic = () => useMutation({ mutationFn: (t: Parameters<typeof api.upsertTopic>[0]) => api.upsertTopic(t) });
 export const useDeleteTopic = () => useMutation({ mutationFn: (id: ID) => api.deleteTopic(id) });
 export const useFinishFirstRun = () => useMutation({ mutationFn: (a: Parameters<typeof api.finishFirstRun>[0]) => api.finishFirstRun(a) });
+
+// Footage: linked from the folder, never copied
+export const useLinkClip = () => useMutation({ mutationFn: (v: { shotId: ID; fileName: string }) => api.linkClip(v.shotId, v.fileName) });
+export const useUnlinkTake = () => useMutation({ mutationFn: (v: { shotId: ID; takeId: ID }) => api.unlinkTake(v.shotId, v.takeId) });
+export const useMatchFiles = () => useMutation({ mutationFn: (pieceId: ID) => api.matchFiles(pieceId) });

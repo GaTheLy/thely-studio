@@ -6,6 +6,7 @@ import { addDays } from '../../domain/dates';
 import { reworkSlot } from '../../domain/planner';
 import { hookBlock } from '../../domain/script';
 import { afterPostingTasks } from '../../domain/publish';
+import { matchFiles } from '../../domain/footage';
 import { applyScriptChoice, shortNameOf, voiceFromAnswers } from '../../domain/workspace';
 import type { FirstRunAnswers } from '../types';
 import { MOCK_TODAY, mockNow } from './clock';
@@ -186,6 +187,35 @@ export function userWrites(store: Store) {
     reorderShots: (pieceId: ID, ids: ID[]) =>
       w((tx) => ids.filter((id) => tx.get('shots', id)?.pieceId === pieceId).forEach((id, i) => tx.update('shots', id, { order: i + 1 }))),
     deleteShot: (id: ID) => w((tx) => tx.remove('shots', id)),
+    /** Links a file from the footage folder to a shot, as a take. Nothing is copied. The first take is the kept one. */
+    linkClip: (shotId: ID, fileName: string) =>
+      w((tx) => {
+        const shot = tx.must('shots', shotId);
+        const file = tx.db.pieces[shot.pieceId]?.footage?.find((f) => f.name === fileName);
+        if (!file) throw new Error(`${fileName} isn't in the footage folder any more.`);
+        tx.put('shots', shotId, { ...shot, done: true, takes: [...shot.takes, { id: newId('take'), clip: file.name, durationSec: file.durationSec ?? 0, kept: shot.takes.length === 0 }] });
+      }),
+    /** Unlinks a take. The file stays in the folder. */
+    unlinkTake: (shotId: ID, takeId: ID) =>
+      w((tx) => {
+        const shot = tx.must('shots', shotId);
+        const takes = shot.takes.filter((t) => t.id !== takeId);
+        const kept = takes.some((t) => t.kept) ? takes : takes.map((t, i) => ({ ...t, kept: i === 0 }));
+        tx.put('shots', shotId, { ...shot, takes: kept, done: kept.length > 0 && shot.done });
+      }),
+    /** "Match by name" (videos) or "Fill in order" (photos). Returns how many files it linked. */
+    matchFiles(pieceId: ID): number {
+      let n = 0;
+      w((tx) => {
+        const piece = tx.must('pieces', pieceId);
+        for (const { shotId, file } of matchFiles(tx.db, piece)) {
+          const shot = tx.must('shots', shotId);
+          tx.put('shots', shotId, { ...shot, done: true, takes: [...shot.takes, { id: newId('take'), clip: file.name, durationSec: file.durationSec ?? 0, kept: shot.takes.length === 0 }] });
+          n++;
+        }
+      });
+      return n;
+    },
     keepTake: (shotId: ID, takeId: ID) =>
       w((tx) => {
         const shot = tx.must('shots', shotId);

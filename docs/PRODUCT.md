@@ -92,7 +92,7 @@ Ideas is a structured workspace, not one long chat. The agent panel sits on the 
 ### 5. Piece (`/pieces/:id/:tab`)
 Header: breadcrumb (Board / stage), title, a subtitle naming the format, outputs and key date, then the stages as a waterfall (Idea, Queued, Writing, Production, Editing, Scheduled, Published) with one primary button for the next step ("Start writing", "Start production", "Ready to schedule"). A done step can be clicked to go back; nothing is lost going back. Stages a format has no work for are skipped (an article has no Production or Editing).
 
-Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only if on), Edit (video only), Publish kit, Results. Each opens at its stage (Script at Writing, Shot list at Production, Edit at Editing, Publish kit at Scheduled, Results at Published) and stays open after; later tabs show locked, with when they open. The board moves pieces one stage forward at a time, and back freely.
+Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only if on), Edit (video only), Publish kit, Results. A photo post is photos and a caption, so photo pieces get Research, Photos, Publish kit and Results. Each opens at its stage (Script at Writing, Shot list at Production, Edit at Editing, Publish kit at Scheduled, Results at Published) and stays open after; later tabs show locked, with when they open. The board moves pieces one stage forward at a time, and back freely.
 
 **Script tab**
 - [ ] Style switcher (Doc / Two columns / Timed), formatting buttons (heading, list, comment; bold and italic wait for a rich-text editor after phase 1), word count and read-aloud estimate.
@@ -114,9 +114,14 @@ Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only
 - [ ] Add shot, add group, drag to reorder.
 - [ ] Shoot details row: day, location, kit, order.
 - [ ] When the script changes, affected shots get suggestions ("The script rewrite touches shots 3 and 7. Review 2"). Shots the user edited are never changed.
-- [ ] Clip column: file name and "take 3 of 4".
+- [ ] Clip column: file name and "take 3 of 4". Clips come from the piece's footage folder: CDE links to the files there and never copies them. "Link a clip" picks one of the folder's unlinked files; "Match by name" links clips named like SC03_T2.mov to shot 03. Unlinking keeps the file.
+- [ ] The folder row shows the footage folder (editable), how many files it has and how many aren't linked yet.
 - [ ] "Open on phone" and "Print".
 - [ ] A script line that promises something later ("the exact setting is in the pinned comment") creates an after-posting task, marked with the caret.
+
+**Photos tab** (photo pieces, opens at Production)
+- [ ] The photos to take (what each one is), the photo picked for each from the photos folder (linked, never copied; "Fill in order" links the folder's photos in the order they were taken), and whether it goes in the post, in order.
+- [ ] The post's caption and hashtags, the same ones the Publish kit shows.
 
 **Edit tab** (video)
 - [ ] B-roll list built from the shot list: #, shot, where it goes (time), clip with kept take, or "Not shot yet".

@@ -29,6 +29,11 @@ export interface Piece {
   topicId?: ID;
   createdBy: Author;
   footageFolder?: string;
+  /**
+   * The files CDE sees in the footage folder. It links to them by name and never copies
+   * them. Phase 1 simulates the folder; the desktop app reads it from disk.
+   */
+  footage?: FootageFile[];
   /** Shot list: what to bring on the shoot day. */
   shootKit?: string;
   /** Edit tab checklist; the default list until the user changes it. */
@@ -38,6 +43,8 @@ export interface Piece {
 }
 
 export type ExportSlot = 'cut' | 'master' | 'vertical';
+
+export interface FootageFile { name: string; kind: 'video' | 'photo'; durationSec?: number; at: ISODateTime }
 
 /** Text fields of a post the agent may draft. Once the user types in one, the agent can only suggest. */
 export type OutputField = 'title' | 'subtitle' | 'caption' | 'description' | 'coverText';
@@ -334,5 +341,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 4; lastMorning?: ISODate };
+  meta: { version: 5; lastMorning?: ISODate };
 };

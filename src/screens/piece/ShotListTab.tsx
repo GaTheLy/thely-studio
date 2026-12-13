@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { changedToday } from '../../domain/changes';
 import { fmtDay } from '../../domain/dates';
 import { shotsFromNotes } from '../../domain/script';
+import { unlinkedFiles } from '../../domain/footage';
+import { FolderBar } from './FolderBar';
 import type { Db, ID, Piece, Shot, Task } from '../../domain/types';
 import { useMakeShotList, useMoveBlock, useReorderShots, useToday, useUpdatePiece, useUpsertShot } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
@@ -32,6 +34,7 @@ export function ShotListTab({ db, piece }: { db: Db; piece: Piece }) {
   const tasks = new Map<ID, Task>(Object.values(db.tasks).flatMap((t) => (t.pieceId === piece.id && t.source?.kind === 'script-line' ? [[t.source.blockId, t]] : [])));
   const marks = changedToday(db, today);
   const fromNotes = shotsFromNotes(db.scripts[piece.id]?.blocks ?? [], shots).length;
+  const unlinked = unlinkedFiles(db, piece);
 
   const moveTo = (id: ID, to: number) => {
     const rest = ids.filter((x) => x !== id);
@@ -92,6 +95,8 @@ export function ShotListTab({ db, piece }: { db: Db; piece: Piece }) {
         </div>
       </ListGroup>
 
+      <FolderBar db={db} piece={piece} />
+
       {suggested.length > 0 && (
         <ReviewBar actions={<Button size="sm" onClick={() => document.getElementById(`suggestion-${suggested[0]?.id ?? ''}`)?.focus()}>Review {suggested.length}</Button>}>
           The script rewrite touches {suggested.length === 1 ? 'shot' : 'shots'} {list(suggested.map((s) => shots.indexOf(s) + 1))}. Shots you edited are never changed.
@@ -111,7 +116,7 @@ export function ShotListTab({ db, piece }: { db: Db; piece: Piece }) {
             ...shots.filter((s: Shot) => (s.group ?? 'Shots') === g).map((s) => {
               const i = shots.indexOf(s);
               const task = s.scriptBlockId ? tasks.get(s.scriptBlockId) : undefined;
-              return <ShotRow key={s.id} shot={s} n={i + 1} task={task} taskChanged={!!task && marks.has(task.id)} onMove={(d) => moveTo(s.id, i + d)} onDrop={(id) => moveTo(id, i)} />;
+              return <ShotRow key={s.id} shot={s} n={i + 1} task={task} taskChanged={!!task && marks.has(task.id)} unlinked={unlinked} onMove={(d) => moveTo(s.id, i + d)} onDrop={(id) => moveTo(id, i)} />;
             }),
           ])}
         </Table>

@@ -27,9 +27,10 @@ export function DateField({ value, onCommit, label, min, disabled }: { value: st
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur();
         if (e.key === 'Escape') {
+          const input = e.currentTarget;
           setDraft(value);
           // Blur after the reset lands, so commit sees the saved value.
-          requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
+          requestAnimationFrame(() => input.blur());
         }
       }}
     />

@@ -236,7 +236,7 @@ export interface ProposalRow extends Omit<PlanSlot, 'id'> {
  * `overload`: one piece that would overload its week, with choices; `resolved` is the option picked or "dismissed".
  */
 export type ChatChoice =
-  | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed' }
+  | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed'; /** Pieces actually made (stale rows are left). */ made?: number }
   | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; madeBefore: number; resolved?: string };
 
 export interface Task {

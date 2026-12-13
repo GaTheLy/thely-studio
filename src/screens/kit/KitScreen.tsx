@@ -1,5 +1,6 @@
 import { PageHeader } from '../../ui';
 import { KitAgent } from './KitAgent';
+import { KitProposals } from './KitProposals';
 import { KitBasics } from './KitBasics';
 import { KitForms } from './KitForms';
 import { KitSchedule } from './KitSchedule';
@@ -13,6 +14,7 @@ export function KitScreen() {
       <KitBasics />
       <KitForms />
       <KitAgent />
+      <KitProposals />
       <KitSchedule />
       <KitScript />
     </div>

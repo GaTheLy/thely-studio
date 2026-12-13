@@ -21,6 +21,8 @@ export type DbEvent =
   | { type: 'agent'; thread: string; state: 'idle' | 'working' }
   | { type: 'progress'; thread: string; progress: ResearchProgress | null };
 
+/** What the user can change on a row of the agent's proposal before approving it. */
+export type ProposalRowPatch = { ticked?: boolean; publishDate?: ISODate; format?: Format };
 /** Rows a removal took out, as they were. `restoreRows` puts them back (the toast's Undo). */
 export type RemovedRows = { [T in TableName]?: Tables[T][] };
 
@@ -131,7 +133,7 @@ export interface CdeApi {
    * The user edits a row of a proposal card before approving it (no receipt). A new date or format
    * redoes its work days; a new format also resets where it goes. Refused once the card is answered.
    */
-  updateProposalRow(messageId: ID, rowId: ID, patch: { ticked?: boolean; publishDate?: ISODate; format?: Format }): Promise<void>;
+  updateProposalRow(messageId: ID, rowId: ID, patch: ProposalRowPatch): Promise<void>;
   /** Stop what the agent is doing in a thread (research). Nothing half-done is saved. */
   stopAgent(thread: string): Promise<void>;
   undoChange(id: ID): Promise<void>;

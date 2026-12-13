@@ -1,39 +1,48 @@
+import type { ProposalRowPatch } from '../../api/types';
 import { PLATFORM_NAMES } from '../../domain/board';
 import { addDays, fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES, type Format } from '../../domain/format';
-import type { ChatChoice, ID, ProposalRow } from '../../domain/types';
+import type { ChatChoice, ID, ISODate, ProposalRow } from '../../domain/types';
 import { useToday, useUpdateProposalRow } from '../../hooks/useDb';
 import { Button, CapacityMeter, Checkbox, DateField, Select, Text } from '../../ui';
 
 type Proposal = Extract<ChatChoice, { kind: 'proposal' }>;
 const FORMATS = Object.keys(FORMAT_NAMES) as Format[];
+const pieces = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
+
+/** The proposal card wired to the mock: row changes are the user's own writes. */
+export function ProposalCard({ thread, messageId, ...props }: { thread: string; messageId: ID } & Omit<Parameters<typeof ProposalCardView>[0], 'onRowChange' | 'saving' | 'today'>) {
+  const update = useUpdateProposalRow(thread);
+  return <ProposalCardView {...props} today={useToday()} saving={update.isPending} onRowChange={(rowId, patch) => update.mutate({ messageId, rowId, patch })} />;
+}
 
 /**
  * The agent's suggestion of pieces to make: the user unticks, changes a date or a format, then
  * makes them. Nothing changes until Make. The meter counts the week's existing work too.
  */
-export function ProposalCard({ thread, messageId, choice, weeklyHours, busy, onChoose }: {
-  thread: string;
-  messageId: ID;
+export function ProposalCardView({ choice, weeklyHours, today, busy, saving, onRowChange, onChoose }: {
   choice: Proposal;
   weeklyHours: number;
+  today: ISODate;
   busy: boolean;
+  /** A row change is being saved: Make waits for it, so the new date is the one made. */
+  saving: boolean;
+  onRowChange: (rowId: ID, patch: ProposalRowPatch) => void;
   onChoose: (optionId: 'make' | 'dismissed') => void;
 }) {
-  const update = useUpdateProposalRow(thread);
-  const tomorrow = addDays(useToday(), 1);
   if (choice.resolved) {
-    return <Text variant="small" tone="muted">{choice.resolved === 'made' ? 'You chose Make. The reply below says what was made.' : 'You chose Not now. Nothing was made.'}</Text>;
+    const line = choice.resolved === 'made' ? `Made ${pieces(choice.made ?? choice.rows.filter((r) => r.ticked).length)}.` : choice.made === 0 ? 'Nothing was made.' : 'Not now.';
+    return <Text variant="small" tone="muted">{line}</Text>;
   }
   const ticked = choice.rows.filter((r) => r.ticked);
   const hours = ticked.reduce((s, r) => s + r.hoursThisWeek, 0);
   const committed = weeklyHours - choice.available;
-  const change = (row: ProposalRow, patch: Parameters<typeof update.mutate>[0]['patch']) => update.mutate({ messageId, rowId: row.id, patch });
+  const change = (row: ProposalRow, patch: ProposalRowPatch) => onRowChange(row.id, patch);
 
   return (
     <div className="flex flex-col gap-4 rounded-card bg-surface p-4 shadow-card">
       <div className="flex flex-col gap-1">
-        <Text variant="small">Week of {fmtDay(choice.weekStart, true)}</Text>
+        <Text variant="small">Week of <Text as="span" variant="small" mono>{fmtDay(choice.weekStart, true)}</Text></Text>
         {choice.notes.map((n) => <Text key={n} variant="caption" tone="muted">{n}</Text>)}
       </div>
       <ul className="flex flex-col gap-4">
@@ -47,13 +56,13 @@ export function ProposalCard({ thread, messageId, choice, weeklyHours, busy, onC
                 </Select>
               </div>
               <div className="min-w-0 flex-1">
-                <DateField label={`Publish date for ${r.title}`} value={r.publishDate} min={tomorrow} disabled={busy} onCommit={(publishDate) => change(r, { publishDate })} />
+                <DateField label={`Publish date for ${r.title}`} value={r.publishDate} min={addDays(today, 1)} disabled={busy} onCommit={(publishDate) => change(r, { publishDate })} />
               </div>
             </div>
             <div className="pl-6">
               <Text variant="caption" tone="muted">
                 <Text as="span" variant="caption" tone="muted" mono>{r.hoursThisWeek} h</Text> · {r.platforms.map((p) => PLATFORM_NAMES[p]).join(', ')}
-                {r.dayOff && ` · ${fmtDay(r.publishDate)} is a day off`}
+                {r.dayOff && <> · <Text as="span" variant="caption" tone="muted" mono>{fmtDay(r.publishDate)}</Text> is a day off</>}
               </Text>
             </div>
           </li>
@@ -61,7 +70,7 @@ export function ProposalCard({ thread, messageId, choice, weeklyHours, busy, onC
       </ul>
       <CapacityMeter planned={committed + hours} available={weeklyHours} preview />
       <div className="flex gap-2">
-        <Button variant="primary" disabled={busy || update.isPending || ticked.length === 0} onClick={() => onChoose('make')}>Make {ticked.length}</Button>
+        <Button variant="primary" disabled={busy || saving || ticked.length === 0} onClick={() => onChoose('make')}>{saving ? 'Saving…' : `Make ${ticked.length}`}</Button>
         <Button variant="ghost" disabled={busy} onClick={() => onChoose('dismissed')}>Not now</Button>
       </div>
     </div>

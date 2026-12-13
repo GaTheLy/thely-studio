@@ -1,5 +1,6 @@
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react';
-import { Navigate, Outlet, useMatches } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Navigate, Outlet, useLocation, useMatches } from 'react-router';
 import { useDb } from '../hooks/useDb';
 import { useStoredFlag } from '../hooks/useStoredFlag';
 import { Button } from '../ui';
@@ -18,6 +19,10 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useStoredFlag('cde.layout.sidebar', true);
   const [agentOpen, setAgentOpen] = useStoredFlag('cde.layout.agent', true);
   const showAgent = agentRoute && agentOpen;
+  // A new page starts at its top, not where the last one was scrolled to.
+  const main = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => main.current?.scrollTo(0, 0), [pathname]);
   // A new creator (an empty db, after "Start empty") starts at first run.
   const firstRun = useDb((db) => !db.settings.firstRunDone);
   if (firstRun.data) return <Navigate to="/welcome" replace />;
@@ -27,7 +32,7 @@ export function AppShell() {
       <div className="flex h-full flex-col">
         <div className="flex min-h-0 flex-1">
           {sidebarOpen && <Sidebar onClose={() => setSidebarOpen(false)} />}
-          <main className="relative min-w-0 flex-1 overflow-auto bg-bg p-8">
+          <main ref={main} className="relative min-w-0 flex-1 overflow-auto bg-bg p-8">
             {/* Reopen buttons sit in the page's top corners, clear of the header. */}
             {!sidebarOpen && (
               <div className="absolute top-2 left-2">

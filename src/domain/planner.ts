@@ -165,6 +165,7 @@ export function planWeek(db: Db, today: ISODate): { weekStart: ISODate; skipped?
 /**
  * Redo a slot's work days after the user changes its date or format: work goes on the
  * open days before the publish date (latest first), skipping days off and the past.
+ * `tooSoon`: some of the work had no day left before the date, so it was dropped.
  */
 export function reworkSlot(slot: Pick<PlanSlot, 'format' | 'publishDate'>, weekStart: ISODate, db: Db, today: ISODate) {
   const off = new Set(db.settings.daysOff);
@@ -182,5 +183,5 @@ export function reworkSlot(slot: Pick<PlanSlot, 'format' | 'publishDate'>, weekS
   const hoursThisWeek = items.length
     ? work.filter((w) => inRange(w.date, weekStart, weekEnd)).reduce((s, w) => s + w.hours, 0)
     : inRange(slot.publishDate, weekStart, weekEnd) ? dur.hours : 0;
-  return { work, hoursThisWeek };
+  return { work, hoursThisWeek, tooSoon: work.length < items.length };
 }

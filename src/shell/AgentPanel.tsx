@@ -80,8 +80,8 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
                     (changes.length > 0 || briefs.length > 0 || m.choice) && (
                       <>
                         {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Fill my week around this brief' }) : undefined} />)}
-                        {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} weeklyHours={data.settings.weeklyHours} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
-                        {m.choice?.kind === 'proposal' && <ProposalCard thread={thread} messageId={m.id} choice={m.choice} weeklyHours={data.settings.weeklyHours} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
+                        {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
+                        {m.choice?.kind === 'proposal' && <ProposalCard thread={thread} messageId={m.id} db={data} choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {changes.length > 0 && (
                           <ReceiptList>
                             {changes.map((c) => (

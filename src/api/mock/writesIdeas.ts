@@ -2,8 +2,7 @@
 import { PLATFORM_NAMES } from '../../domain/board';
 import { aFormat } from '../../domain/format';
 import { defaultPlatforms, emptyBrief, FORMAT_PLATFORMS, isMade, toPlanIdea } from '../../domain/ideas';
-import { placeAt } from '../../domain/placement';
-import { reworkSlot } from '../../domain/planner';
+import { hoursByWeek, placeAt } from '../../domain/placement';
 import { applyItemOp, applyResearchChange, type ItemOp, type ResearchChange } from '../../domain/items';
 import type { Format, ID, Idea, ISODate, Output, Platform, TableName, Tables } from '../../domain/types';
 import type { RemovedRows } from '../types';
@@ -51,7 +50,8 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
 
     /**
      * The user edits a row of the agent's proposal before approving it. A new date or format redoes
-     * the row's work days (hours counted in the proposal's week); a new format also resets where it goes.
+     * the row's work days (flagged `tooSoon` when some had no day left); a new format also resets
+     * where it goes. The card works out each week's load again from the rows.
      */
     updateProposalRow: (messageId: ID, rowId: ID, patch: { ticked?: boolean; publishDate?: ISODate; format?: Format }) =>
       w((tx) => {
@@ -64,7 +64,7 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
           const next = { ...r, ticked: patch.ticked ?? r.ticked, format, platforms: format === r.format ? r.platforms : defaultPlatforms(tx.db, format) };
           if (!patch.publishDate && format === r.format) return next;
           const p = placeAt(next, patch.publishDate ?? r.publishDate, tx.db, today);
-          return { ...next, publishDate: p.publishDate, work: p.work, dayOff: p.dayOff, hoursThisWeek: reworkSlot(p, choice.weekStart, tx.db, today).hoursThisWeek };
+          return { ...next, publishDate: p.publishDate, work: p.work, dayOff: p.dayOff, tooSoon: p.tooSoon, hoursThisWeek: hoursByWeek(p, tx.db).get(choice.weekStart) ?? 0 };
         });
         tx.put('messages', msg.id, { ...msg, choice: { ...choice, rows } });
       }),

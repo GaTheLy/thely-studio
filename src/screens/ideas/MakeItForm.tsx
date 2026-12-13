@@ -10,7 +10,8 @@ const FORMATS = Object.keys(FORMAT_NAMES) as Format[];
 
 /**
  * The fields of Make it: which formats, where each goes, and when. Dates come from the planner
- * and can be changed; a full week says so and offers the next date that fits or a short.
+ * and can be changed; each week touched shows its load, and a full week or a date too soon for
+ * the work says so and offers the next date that fits or a short.
  */
 export function MakeItForm({ db, made, value, rows, today, onChange }: {
   db: Db;
@@ -48,8 +49,6 @@ export function MakeItForm({ db, made, value, rows, today, onChange }: {
 
 function FormatRow({ db, row, today, canBeShort, onChange }: { db: Db; row: MakeItRow; today: ISODate; canBeShort: boolean; onChange: (patch: Partial<MakeItPick>) => void }) {
   const { placement, check } = row;
-  const weekly = db.settings.weeklyHours;
-  const { load } = check;
   return (
     <div className="flex flex-col gap-3 pl-6">
       <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label={`Where the ${FORMAT_NAMES[row.format].toLowerCase()} goes`}>
@@ -62,14 +61,22 @@ function FormatRow({ db, row, today, canBeShort, onChange }: { db: Db; row: Make
         <div className="w-44">
           <DateField label={`Publish date for the ${FORMAT_NAMES[row.format].toLowerCase()}`} value={placement.publishDate} min={addDays(today, 1)} onCommit={(publishDate) => onChange({ publishDate })} />
         </div>
-        <Text as="span" variant="caption" tone="muted">
-          Week of <Text as="span" variant="caption" tone="muted" mono>{fmtDay(placement.weekStart, true)}</Text>: <Text as="span" variant="caption" tone="muted" mono>{load} h of your {weekly} h</Text> with this
-        </Text>
+        {/* One line for each week its work or post lands in. */}
+        <div className="flex flex-col gap-1">
+          {check.weeks.map((w) => (
+            <Text key={w.weekStart} variant="caption" tone="muted">
+              Week of <Text as="span" variant="caption" tone="muted" mono>{fmtDay(w.weekStart, true)}</Text>: <Text as="span" variant="caption" tone="muted" mono>{w.load} h of your {w.weekly} h</Text> with this
+            </Text>
+          ))}
+        </div>
       </div>
       {placement.dayOff && <Text variant="caption" tone="muted"><Text as="span" variant="caption" tone="muted" mono>{fmtDay(placement.publishDate)}</Text> is a day off.</Text>}
       {!check.ok && (
         <div className="flex flex-col gap-2">
-          <Text variant="small">That week runs <Text as="span" variant="small" mono>{load - weekly} h</Text> over.</Text>
+          {check.noTime && <Text variant="small">{check.noTime}</Text>}
+          {check.weeks.filter((w) => w.load > w.weekly).map((w) => (
+            <Text key={w.weekStart} variant="small">The week of <Text as="span" variant="small" mono>{fmtDay(w.weekStart, true)}</Text> runs <Text as="span" variant="small" mono>{w.load - w.weekly} h</Text> over.</Text>
+          ))}
           <div className="flex flex-wrap gap-2">
             {check.options.filter((o) => o.id === 'date' || (o.id === 'smaller' && canBeShort)).map((o) => (
               <Button key={o.id} size="sm" onClick={() => onChange(o.id === 'smaller' ? { format: 'short', platforms: defaultPlatforms(db, 'short'), publishDate: o.placement.publishDate } : { publishDate: o.placement.publishDate })}>

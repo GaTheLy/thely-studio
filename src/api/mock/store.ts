@@ -61,7 +61,8 @@ function looksCurrent(db: Db) {
     !!db.settings?.voice && !!db.settings.phone?.features && !('plans' in db) &&
     Object.values(db.ideas ?? {}).every((i) => typeof i.notes === 'string' && !('formats' in i)) &&
     Object.values(db.pieces ?? {}).every((p) => !!p.ideaId) &&
-    Object.values(db.scripts ?? {}).every((sc) => Array.isArray(sc.blocks))
+    Object.values(db.scripts ?? {}).every((sc) => Array.isArray(sc.blocks)) &&
+    Object.values(db.messages ?? {}).every((m) => m.choice?.kind !== 'overload' || Array.isArray(m.choice.weeks))
   );
 }
 

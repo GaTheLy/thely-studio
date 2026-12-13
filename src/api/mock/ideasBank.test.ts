@@ -204,6 +204,28 @@ test('adding into a full week offers choices and changes nothing until one is pi
   expect(Object.values(db.pieces).find((p) => p.title === 'Desk tour')?.targetDate).toBe('2026-12-16');
 });
 
+test("the agent's numbers are the weeks the work lands in: a short for Mon 21 Dec fills the week before", async () => {
+  const api = fast();
+  await api.sendMessage('ideas', 'Add a desk tour short on Monday 21');
+  await settle();
+  const m = (await api.getThread('ideas')).at(-1);
+  if (m?.choice?.kind !== 'overload') throw new Error('no overload');
+  expect(m.choice.weeks).toEqual([{ weekStart: '2026-12-14', load: 27, weekly: 17 }]);
+  expect(m.text).toContain('The week of Mon 14 Dec would have 27 h of your 17 h with it.');
+});
+
+test('a proposal row moved to a date too soon for its work is flagged', async () => {
+  const api = fast();
+  await api.sendMessage('ideas', 'Fill my week');
+  await settle();
+  const { id, choice } = await card(api);
+  const short = choice.rows[0];
+  if (!short) throw new Error('rows');
+  await api.updateProposalRow(id, short.id, { publishDate: '2026-12-14' });
+  const row = (await card(api)).choice.rows[0];
+  expect([row?.tooSoon, row?.work.map((w) => w.kind)]).toEqual([true, ['edit']]);
+});
+
 const overload = async (api: ReturnType<typeof fast>) => {
   await api.sendMessage('ideas', 'Make "A desk under $300" a short for Thursday');
   await settle();
@@ -222,7 +244,8 @@ test('an overload whose idea was made by hand meanwhile makes nothing more, says
   expect(Object.values(db.pieces).filter((p) => p.ideaId === 'idea-desk-300')).toHaveLength(1);
   const thread = await api.getThread('ideas');
   expect(thread.at(-1)?.text).toContain(`"A desk under $300 that doesn't look cheap" was already made, so I left it.`);
-  expect(thread.find((m) => m.id === id)?.choice?.resolved).toBe('dismissed');
+  // The card reads "Nothing was made.", not "You chose: Not now."
+  expect(thread.find((m) => m.id === id)?.choice).toMatchObject({ resolved: 'dismissed', made: 0 });
 });
 
 test('an overload whose idea was removed meanwhile says so plainly and closes', async () => {

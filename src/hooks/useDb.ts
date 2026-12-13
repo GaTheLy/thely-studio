@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
-import type { ProposalRowPatch, RemovedList, RemovedRows, ResearchProgress } from '../api/types';
-import { applyItemOp, applyResearchChange, type ItemOp, type ResearchChange } from '../domain/items';
-import type { ChatMessage, Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
+import type { RemovedRows } from '../api/types';
+import { applyItemOp, type ItemOp } from '../domain/items';
+import type { Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -38,7 +38,7 @@ export function useResetDemo() {
 export const useSendMessage = () => useMutation({ mutationFn: (v: { thread: string; text: string }) => api.sendMessage(v.thread, v.text) });
 
 /** Writes that should show at once (drags). The cache updates now; the db event confirms it. */
-function useOptimistic<V>(fn: (v: V) => Promise<unknown>, apply: (db: Db, v: V) => void, scope?: string) {
+export function useOptimistic<V>(fn: (v: V) => Promise<unknown>, apply: (db: Db, v: V) => void, scope?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -98,48 +98,12 @@ export const useToggleTask = () =>
 export const useAddOutput = () => useMutation({ mutationFn: (v: { pieceId: ID; output: Parameters<typeof api.addOutput>[1] }) => api.addOutput(v.pieceId, v.output) });
 export const useRemoveOutput = () => useMutation({ mutationFn: (id: ID) => api.removeOutput(id) });
 
-/** Live research progress for a thread, pushed by the agent; null when nothing is running. */
-export function useResearchProgress(thread: string) {
-  return useQuery({ queryKey: keys.progress(thread), queryFn: () => null as ResearchProgress | null, initialData: null, staleTime: Infinity });
-}
-
-export const useChooseOption = () => useMutation({ mutationFn: (v: { messageId: ID; optionId: Parameters<typeof api.chooseOption>[1] }) => api.chooseOption(v.messageId, v.optionId) });
-/** Ticking shows at once; a new date or format waits for the work days to be redone. */
-export function useUpdateProposalRow(thread: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { messageId: ID; rowId: ID; patch: ProposalRowPatch }) => api.updateProposalRow(v.messageId, v.rowId, v.patch),
-    onMutate: async (v) => {
-      const { ticked } = v.patch;
-      if (ticked === undefined) return;
-      await qc.cancelQueries({ queryKey: keys.thread(thread) });
-      qc.setQueryData<ChatMessage[]>(keys.thread(thread), (list) =>
-        list?.map((m) => (m.id === v.messageId && m.choice?.kind === 'proposal' ? { ...m, choice: { ...m.choice, rows: m.choice.rows.map((r) => (r.id === v.rowId ? { ...r, ticked } : r)) } } : m)),
-      );
-    },
-    onError: () => qc.invalidateQueries({ queryKey: keys.thread(thread) }),
-  });
-}
 export const useStopAgent = () => useMutation({ mutationFn: (thread: string) => api.stopAgent(thread) });
 
-// Ideas (M4b) and Make it
-export const useCreateIdea = () => useMutation({ mutationFn: (v: Parameters<typeof api.createIdea>[0]) => api.createIdea(v) });
-export const useUpdateIdea = () => useMutation({ mutationFn: (v: { id: ID; patch: Parameters<typeof api.updateIdea>[1] }) => api.updateIdea(v.id, v.patch) });
-export const useMakeIt = () => useMutation({ mutationFn: (v: Parameters<typeof api.makeIt>[0]) => api.makeIt(v) });
+// Removals and their Undo; thumbnails and settings. Ideas, lists and the agent's cards are in useIdeas.
 export const useRemovePieces = () => useMutation({ mutationFn: (ids: ID[]) => api.removePieces(ids) });
-export const useRemoveIdea = () => useMutation({ mutationFn: (id: ID) => api.removeIdea(id) });
 /** The Undo for a removal: puts back the rows it returned. */
 export const useRestoreRows = () => useMutation({ mutationFn: (rows: RemovedRows) => api.restoreRows(rows) });
-/** A change to one research line: shows at once, applied to the research as it is now. */
-export const useEditResearch = () =>
-  useOptimistic(
-    (v: { ideaId: ID; change: ResearchChange }) => api.editResearch(v.ideaId, v.change),
-    (db, v) => {
-      const i = db.ideas[v.ideaId];
-      if (i) db.ideas[v.ideaId] = { ...i, brief: applyResearchChange(i.brief, v.change) };
-    },
-    'research',
-  );
 /** A change to one thumbnail concept: shows at once, applied to the concepts as they are now. */
 export const useEditThumbnails = () =>
   useOptimistic(
@@ -150,10 +114,6 @@ export const useEditThumbnails = () =>
     },
     'thumbnails',
   );
-export const useSetIdeaLists = () => useMutation({ mutationFn: (v: { ideaId: ID; listIds: ID[] }) => api.setIdeaLists(v.ideaId, v.listIds) });
-export const useCreateList = () => useMutation({ mutationFn: (name: string) => api.createList(name) });
-export const useRemoveList = () => useMutation({ mutationFn: (id: ID) => api.removeList(id) });
-export const useRestoreList = () => useMutation({ mutationFn: (removed: RemovedList) => api.restoreList(removed) });
 export const useUpdateSettings = () =>
   useOptimistic(
     (patch: Partial<Settings>) => api.updateSettings(patch),

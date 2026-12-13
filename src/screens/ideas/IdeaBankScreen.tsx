@@ -7,7 +7,8 @@ import { isMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
 import type { Db, Idea } from '../../domain/types';
-import { useDb, useRemoveList, useRestoreList, useToday } from '../../hooks/useDb';
+import { useDb, useToday } from '../../hooks/useDb';
+import { useRemoveList, useRestoreList } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, ListGroup, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
@@ -88,7 +89,13 @@ export function IdeaBankScreen() {
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState>{all.length === 0 ? 'No ideas yet. Add one, or ask the agent for ideas from your research.' : 'No ideas match these filters.'}</EmptyState>
+        <EmptyState>
+          {all.length > 0
+            ? 'No ideas match these filters.'
+            : made.length > 0
+              ? 'Every idea here has been made. Add a new one, or ask the agent for ideas from your research.'
+              : 'No ideas yet. Add one, or ask the agent for ideas from your research.'}
+        </EmptyState>
       ) : (
         <Table label="Ideas" head={<><Th>Idea</Th><Th>Why now</Th><Th>Make</Th></>}>
           {shown.map((i) => {
@@ -111,7 +118,7 @@ export function IdeaBankScreen() {
                 <Td>
                   {/* A real button, outside the row's link: it opens Make it, not the idea. */}
                   <div className="flex flex-col items-start gap-1">
-                    <Button size="sm" onClick={(e) => { e.stopPropagation(); setMaking(i.id); }}>Make it</Button>
+                    <Button size="sm" aria-label={`Make it: "${i.title}"`} onClick={(e) => { e.stopPropagation(); setMaking(i.id); }}>Make it</Button>
                     {i.suggestedFormat && <Text as="span" variant="caption" tone="muted">{FORMAT_NAMES[i.suggestedFormat]} suggested</Text>}
                   </div>
                 </Td>

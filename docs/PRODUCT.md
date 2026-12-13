@@ -54,8 +54,8 @@ Ideas is for thinking; the board is for making. There is one way between them: *
 
 **Idea list (`/ideas`)**, with tabs Ideas · Finds
 - [ ] A strategy strip on top: each pillar and the number of guardrails, linking to Workspace > Strategy.
-- [ ] Lists ("This week's bangers", the agent's or your own) as filter chips, plus All. With a list chosen, "Remove list" (its ideas stay; Undo). A filter for pillar.
-- [ ] A table of ideas with nothing made yet: working title, pillar and pattern, why now (the find's source and date, never invented), and Make it with the suggested format. A row opens the idea; Make it opens the sheet.
+- [ ] Lists ("This week's bangers", the agent's or your own) as filter chips, plus All. With a list chosen, "Remove list" (its ideas stay; Undo puts the list back on them, keeping any edits made since). A filter for pillar.
+- [ ] A table of ideas with nothing made yet: working title, pillar and pattern, why now (the find's source and date, never invented), and Make it with the suggested format (each row's button is named for its idea). A row opens the idea; Make it opens the sheet. When every idea has been made: "Every idea here has been made. Add a new one, or ask the agent for ideas from your research."
 - [ ] "Made into pieces (N)", folded: ideas something was made from, each with its pieces and their stages.
 - [ ] "New idea": title, pillar, notes, and "Make it now". Asking the agent ("Give me ideas from this morning's finds") creates a list with a receipt and Undo.
 - [ ] Finds tab: every find and research brief, with "Make it an idea" (New idea with the find filled in) and "Talk about this".

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Idea } from '../../domain/types';
-import { useUpdateIdea } from '../../hooks/useDb';
+import { useUpdateIdea } from '../../hooks/useIdeas';
 import { Field, Textarea } from '../../ui';
 
 /** The creator's own notes on the idea. Saved when you leave the field. The agent never writes here. */

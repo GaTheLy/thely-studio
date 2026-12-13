@@ -3,7 +3,8 @@ import { fmtDay } from '../../domain/dates';
 import { aFormat } from '../../domain/format';
 import { defaultPlatforms, isMade, piecesOf } from '../../domain/ideas';
 import type { Db, Idea } from '../../domain/types';
-import { useMakeIt, useRemovePieces, useToday } from '../../hooks/useDb';
+import { useRemovePieces, useToday } from '../../hooks/useDb';
+import { useMakeIt } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
 import { Button, Sheet, Text } from '../../ui';
 import { MakeItForm } from './MakeItForm';
@@ -48,15 +49,17 @@ function MakeItBody({ db, idea, onDone }: { db: Db; idea: Idea; onDone: () => vo
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!ready) return;
-        make.mutate({ ideaId: idea.id, pieces: toPieces(rows) }, {
-          onSuccess: (ids) => {
+        if (!ready || make.isPending) return;
+        // A promise, not mutate's callbacks: closing the sheet mid-save (Escape) unmounts this body,
+        // and the toast with its Undo must still appear.
+        make.mutateAsync({ ideaId: idea.id, pieces: toPieces(rows) }).then(
+          (ids) => {
             onDone();
             // The sheet is closed by the time Undo is pressed, so the error comes back through the promise.
             toast({ text: madeText(idea.title, rows), undo: () => void remove.mutateAsync(ids).catch((err: Error) => toast({ text: err.message })) });
           },
-          onError: (err) => toast({ text: err.message }),
-        });
+          (err: Error) => toast({ text: err.message }),
+        );
       }}
     >
       <MakeItForm db={db} made={made} value={picks} rows={rows} today={today} onChange={setPicks} />

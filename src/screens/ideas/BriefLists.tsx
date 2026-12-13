@@ -1,6 +1,6 @@
 import type { ResearchChange } from '../../domain/items';
 import type { Idea } from '../../domain/types';
-import { useEditResearch } from '../../hooks/useDb';
+import { useEditResearch } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
 import { Text } from '../../ui';
 import { ResearchList, type ResearchActions } from './ResearchList';

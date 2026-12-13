@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Checkbox, EditableText, Field, Input, Radio, Section, Select, Table, Td, Textarea, Th, TimeField, Toggle, Tr,
+  Checkbox, DateField, EditableText, Field, Input, Radio, Section, Select, Table, Td, Textarea, Th, TimeField, Toggle, Tr,
 } from '../../ui';
 import { Demo } from './Demo';
 
@@ -15,6 +15,7 @@ const ROWS: Row[] = [
 export function KitForms() {
   const [rows, setRows] = useState(ROWS);
   const [para, setPara] = useState('Edit me. Enter commits, Escape reverts.\nShift+Enter adds a line.');
+  const [day, setDay] = useState('2026-12-18');
   const [check, setCheck] = useState(true);
   const [radio, setRadio] = useState('weekly');
   const [toggle, setToggle] = useState(false);
@@ -65,6 +66,9 @@ export function KitForms() {
         <Demo label="TimeField">
           <TimeField label="Start" value="00:06" pinned={false} onCommit={() => undefined} />
           <TimeField label="Start" value="00:28" pinned onCommit={() => undefined} />
+        </Demo>
+        <Demo label="DateField (saves on leave or Enter)">
+          <div className="w-40"><DateField label="Publish date" value={day} min="2026-12-13" onCommit={setDay} /></div>
         </Demo>
       </Section>
 

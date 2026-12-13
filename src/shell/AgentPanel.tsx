@@ -6,12 +6,13 @@ import { Banner, Button, Composer, EmptyState, Message, MessageTime, Receipt, Re
 import { BriefCard } from './agent/BriefCard';
 import { TerminalLog } from './agent/TerminalLog';
 import { OverloadChoice } from './agent/OverloadChoice';
+import { ProposalCard } from './agent/ProposalCard';
 import { ResearchCard } from './agent/ResearchCard';
 import { useThreadContext } from './agent/useThreadContext';
 import { useChangeLink } from './useChangeLink';
 
 const EMPTY: Record<string, string> = {
-  ideas: 'Ask for ideas from this morning\'s finds, "Research: a question", or "Plan next week".',
+  ideas: 'Ask for ideas from this morning\'s finds, "Research: a question", or "Fill my week".',
   idea: 'Ask me to research this idea: sources, a reading list and what to get first. The writing happens on its pieces.',
   photo: 'Ask me to draft the caption. It goes on the post, where you can edit it.',
   piece: 'Ask me for a first draft, to tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions or suggest thumbnails.',
@@ -78,8 +79,9 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
                   after={
                     (changes.length > 0 || briefs.length > 0 || m.choice) && (
                       <>
-                        {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Plan next week around this brief' }) : undefined} />)}
-                        {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
+                        {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Fill my week around this brief' }) : undefined} />)}
+                        {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} weeklyHours={data.settings.weeklyHours} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
+                        {m.choice?.kind === 'proposal' && <ProposalCard thread={thread} messageId={m.id} choice={m.choice} weeklyHours={data.settings.weeklyHours} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {changes.length > 0 && (
                           <ReceiptList>
                             {changes.map((c) => (

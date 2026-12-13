@@ -47,7 +47,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
   async function replyIdeas(thread: string, text: string) {
     const research_ = /^\s*research:\s*(.+)$/i.exec(text);
     if (research_?.[1]) return research(ideas, thread, research_[1].trim());
-    if (/\bplan\b.*\baround this\b/i.test(text)) {
+    if (/(\bplan\b|\bfill my week\b).*\baround this\b/i.test(text)) {
       const brief = Object.values(store.read().finds).filter((f) => f.kind === 'brief').pop();
       return fillWeek(ideas, thread, brief?.id);
     }

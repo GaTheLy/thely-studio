@@ -224,6 +224,14 @@ export interface IdeaList { id: ID; name: string; description?: string; createdB
 
 export interface OverloadOption { id: 'smaller' | 'swap' | 'anyway'; title: string; consequence: string }
 
+/** A choice offered when a picked date would overload its week. Nothing changes until the user picks. */
+export interface PlacementOption {
+  id: 'date' | 'smaller' | 'anyway';
+  title: string;
+  consequence: string;
+  placement: Omit<PlanSlot, 'id'> & { weekStart: ISODate; dayOff: boolean };
+}
+
 /** A decision the agent put to the user in chat. Nothing changes until they pick. */
 export interface ChatChoice {
   kind: 'overload';

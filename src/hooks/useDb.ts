@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
-import type { ProposalRowPatch, RemovedRows, ResearchProgress } from '../api/types';
+import type { ProposalRowPatch, RemovedList, RemovedRows, ResearchProgress } from '../api/types';
 import { applyItemOp, applyResearchChange, type ItemOp, type ResearchChange } from '../domain/items';
 import type { ChatMessage, Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
@@ -153,6 +153,7 @@ export const useEditThumbnails = () =>
 export const useSetIdeaLists = () => useMutation({ mutationFn: (v: { ideaId: ID; listIds: ID[] }) => api.setIdeaLists(v.ideaId, v.listIds) });
 export const useCreateList = () => useMutation({ mutationFn: (name: string) => api.createList(name) });
 export const useRemoveList = () => useMutation({ mutationFn: (id: ID) => api.removeList(id) });
+export const useRestoreList = () => useMutation({ mutationFn: (removed: RemovedList) => api.restoreList(removed) });
 export const useUpdateSettings = () =>
   useOptimistic(
     (patch: Partial<Settings>) => api.updateSettings(patch),

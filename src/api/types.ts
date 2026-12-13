@@ -1,5 +1,5 @@
 import type {
-  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
+  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaList, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
 } from '../domain/types';
 import type { ItemOp, ResearchChange } from '../domain/items';
 import type { ScriptChoice } from '../domain/workspace';
@@ -26,6 +26,8 @@ export type DbEvent =
 export type ProposalRowPatch = { ticked?: boolean; publishDate?: ISODate; format?: Format };
 /** Rows a removal took out, as they were. `restoreRows` puts them back (the toast's Undo). */
 export type RemovedRows = { [T in TableName]?: Tables[T][] };
+/** A removed list and the ideas it was on. `restoreList` puts it back on them (the toast's Undo). */
+export interface RemovedList { list: IdeaList; ideaIds: ID[] }
 
 /** Where the agent can move something to. A date for work blocks, a date and time for posts. */
 export type RescheduleTarget = { kind: 'output'; id: ID; to: ISODateTime } | { kind: 'block'; id: ID; to: string };
@@ -117,7 +119,9 @@ export interface CdeApi {
   setIdeaLists(ideaId: ID, listIds: ID[]): Promise<void>;
   createList(name: string): Promise<ID>;
   /** Removes a list (the agent's or the user's) and takes it off its ideas; the ideas stay. */
-  removeList(id: ID): Promise<RemovedRows>;
+  removeList(id: ID): Promise<RemovedList>;
+  /** Puts a removed list back on its ideas as they are now: renames, notes and filing done since stay. */
+  restoreList(removed: RemovedList): Promise<void>;
 
   // the user decides, the agent's tool does the work (these return the receipt)
   resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;

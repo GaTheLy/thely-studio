@@ -100,6 +100,33 @@ test('an agent change can\'t be undone once something it changed has been remove
   expect((await api.getSnapshot()).pieces['piece-morning-routine']).toBeUndefined();
 });
 
+test("an idea's receipt can't be undone once something was made from it", async () => {
+  const api = fast();
+  // The agent's own make: add an idea, then Make 1 on its card.
+  await api.sendMessage('ideas', 'Add a desk tour carousel on Saturday 26 Dec');
+  await settle();
+  const m = (await api.getThread('ideas')).at(-1);
+  if (m?.choice?.kind !== 'proposal') throw new Error('no proposal');
+  const added = m.changeIds[0] ?? '';
+  await api.chooseOption(m.id, 'make');
+  await settle();
+  await expect(api.undoChange(added)).rejects.toThrow("Something was made from this idea since, so it can't be undone.");
+  const ideaId = m.choice.rows[0]?.ideaId ?? '';
+  expect((await api.getSnapshot()).ideas[ideaId]?.title).toBe('Desk tour');
+
+  // Made by hand, with the user's notes: refused, and the notes stay.
+  await api.sendMessage('ideas', "Give me ideas from this morning's finds");
+  await settle();
+  const receipt = (await api.getThread('ideas')).at(-1)?.changeIds[0] ?? '';
+  const db = await api.getSnapshot();
+  const idea = db.changes[receipt]?.undo.flatMap((p) => (p.table === 'ideas' && p.before === null ? [db.ideas[p.id]] : []))[0];
+  if (!idea) throw new Error('no idea');
+  await api.updateIdea(idea.id, { notes: 'My angle' });
+  await api.makeIt({ ideaId: idea.id, pieces: [{ format: 'carousel', platforms: ['instagram'], publishDate: '2026-12-27' }] });
+  await expect(api.undoChange(receipt)).rejects.toThrow("Something was made from this idea since, so it can't be undone.");
+  expect((await api.getSnapshot()).ideas[idea.id]?.notes).toBe('My angle');
+});
+
 // ---- The agent proposes, the user approves ----
 
 const card = async (api: ReturnType<typeof fast>) => {
@@ -137,9 +164,15 @@ test('Make 4: four pieces, seven posts, work days, nothing on 25 or 31 Dec; one 
   expect(blocks.some((b) => b.date === '2026-12-25' || b.date === '2026-12-31')).toBe(false);
   const receipt = (await api.getThread('ideas')).at(-1)?.changeIds[0] ?? '';
   expect(db.changes[receipt]?.tool).toBe('make_pieces');
+  const tasks = Object.values(db.tasks).filter((t) => made.some((p) => p.id === t.pieceId));
+  expect(tasks.length).toBeGreaterThan(0);
   await api.undoChange(receipt);
   db = await api.getSnapshot();
-  expect(Object.values(db.pieces).some((p) => made.some((m) => m.id === p.id))).toBe(false);
+  const gone = new Set(made.map((p) => p.id));
+  expect(Object.values(db.pieces).some((p) => gone.has(p.id))).toBe(false);
+  // Everything made with them goes too: posts, work days, prep tasks and scripts.
+  expect([db.outputs, db.blocks, db.tasks].flatMap((t) => Object.values(t)).some((r) => gone.has(r.pieceId))).toBe(false);
+  expect(made.some((p) => db.scripts[p.id])).toBe(false);
 });
 
 test('a row changed by hand keeps its date and redoes its work; unticked rows are not made', async () => {
@@ -279,14 +312,18 @@ test("lists: the user files ideas, makes lists and removes the agent's", async (
   const api = fast();
   const mine = await api.createList('Maybe in January');
   await api.setIdeaLists('idea-phone-room', [mine]);
-  const rows = await api.removeList('list-bangers');
+  const removed = await api.removeList('list-bangers');
   let db = await api.getSnapshot();
   expect(db.ideaLists['list-bangers']).toBeUndefined();
   expect(Object.values(db.ideas).some((i) => i.listIds.includes('list-bangers'))).toBe(false);
   expect(db.ideas['idea-phone-room']?.listIds).toEqual([mine]);
-  await api.restoreRows(rows);
+  // An idea that was in the list is renamed, given notes and filed elsewhere before Undo.
+  await api.updateIdea('idea-desk-300', { title: 'Desk under $300, renamed', notes: 'My angle' });
+  await api.setIdeaLists('idea-desk-300', [mine]);
+  await api.restoreList(removed);
   db = await api.getSnapshot();
-  expect(db.ideas['idea-desk-300']?.listIds).toContain('list-bangers');
-  // Ideas filed since keep their other lists when the removed one comes back.
+  // Undo puts the list back on it and keeps everything done since.
+  expect(db.ideaLists['list-bangers']?.name).toBeDefined();
+  expect(db.ideas['idea-desk-300']).toMatchObject({ title: 'Desk under $300, renamed', notes: 'My angle', listIds: [mine, 'list-bangers'] });
   expect(db.ideas['idea-phone-room']?.listIds).toEqual([mine]);
 });

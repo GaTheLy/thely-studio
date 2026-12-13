@@ -7,7 +7,7 @@ import { isMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
 import type { Db, Idea } from '../../domain/types';
-import { useDb, useRemoveList, useRestoreRows, useToday } from '../../hooks/useDb';
+import { useDb, useRemoveList, useRestoreList, useToday } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, ListGroup, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
@@ -39,7 +39,7 @@ export function IdeaBankScreen() {
   const [showMade, setShowMade] = useState(false);
   const [making, setMaking] = useState<string>();
   const removeList = useRemoveList();
-  const restore = useRestoreRows();
+  const restore = useRestoreList();
   const toast = useToast();
 
   if (!db.data) return <Skeleton rows={8} label="Loading ideas" />;
@@ -72,9 +72,9 @@ export function IdeaBankScreen() {
             onClick={() => {
               const name = data.ideaLists[list]?.name ?? 'the list';
               removeList.mutate(list, {
-                onSuccess: (rows) => {
+                onSuccess: (removed) => {
                   setList('all');
-                  toast({ text: `Removed the list "${name}". Its ideas are still here.`, undo: () => void restore.mutateAsync(rows).catch((e: Error) => toast({ text: e.message })) });
+                  toast({ text: `Removed the list "${name}". Its ideas are still here.`, undo: () => void restore.mutateAsync(removed).catch((e: Error) => toast({ text: e.message })) });
                 },
                 onError: (e) => toast({ text: e.message }),
               });

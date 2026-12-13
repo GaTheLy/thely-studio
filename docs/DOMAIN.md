@@ -148,7 +148,7 @@ interface ProposalRow extends Omit<PlanSlot, 'id'> {
 
 type ChatChoice =
   | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed' }
-  | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; resolved?: string }; // resolved = option id or 'dismissed'
+  | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; madeBefore: number; resolved?: string }; // resolved = option id or 'dismissed'
 
 interface Task {
   id: ID;
@@ -369,7 +369,7 @@ Scripted and deterministic. It replies after 600 to 1200 ms and streams text in 
 - Ideas, "Add a desk tour video [on Wednesday]": `suggest_ideas` makes the idea (receipt, "1 idea"), then one piece of it is placed: on the day named (`placeAt`), else the first date that fits (`placePiece`). If `checkPlacement` says the week can't hold it, the card is an overload with its choices (the next date that fits, a short instead, make it anyway) and nothing is made until one is picked; otherwise a one-row proposal.
 - Ideas, 'Make "‹idea title›" a short [for Thursday]': the same one-row proposal (or overload) for an idea already in the bank. No receipt; nothing is made yet.
 - Proposal card, row edits (`updateProposalRow`): untick or tick, a new date (work days redone with `placeAt`, hours counted in the card's week), a new format (platforms reset with `defaultPlatforms`). User writes, no receipt.
-- Proposal card, Make: `make_pieces` on the ticked rows, one receipt: "Made 4 pieces and 7 posts." A row whose idea was made by hand meanwhile (more pieces than `madeBefore`) or removed is skipped and said so ('"…" was already made, so I left it.'). Nothing ticked: "Tick at least one piece, or choose Not now." and the card stays open. Not now: "Okay. Nothing was made." Overload card: the option's placement goes through `make_pieces`.
+- Proposal card, Make: `make_pieces` on the ticked rows, one receipt: "Made 4 pieces and 7 posts." A row whose idea was made by hand meanwhile (more pieces than `madeBefore`) or removed is skipped and said so ('"…" was already made, so I left it.'). Nothing ticked: "Tick at least one piece, or choose Not now." and the card stays open. Not now: "Okay. Nothing was made." Overload card: the option's placement goes through `make_pieces`, with the same rule: if its idea was made by hand (more pieces than its `madeBefore`) or removed since, nothing is made, the same note says so with "Nothing was made.", and the card closes.
 - Piece, "tighten" / "rewrite": `save_draft` on non-user-edited blocks (old line struck, new line added, in a new version; the previous version is kept), `suggest_edit` on user-edited ones. Shots covering a rewritten line get a suggestion. While a rewrite waits for review it doesn't start another.
 - Piece, "hook": `propose_variations`, options under the hook line with the current one first and picked.
 - Piece, "don't rewrite" / "just read": `suggest_edit` only, at most one suggestion, with a reply saying nothing else changed.

@@ -101,7 +101,8 @@ test('posts can be added and removed: a vertical cut the day after, a teaser the
 
 test('a new piece can pick its platforms', async () => {
   const api = fast();
-  const id = await api.createPiece({ title: 'Desk lamp test', format: 'short', platforms: ['tiktok', 'shorts'] });
+  const ideaId = await api.createIdea({ title: 'Desk lamp test' });
+  const [id = ''] = await api.makeIt({ ideaId, pieces: [{ format: 'short', platforms: ['tiktok', 'shorts'], publishDate: '2026-12-26' }] });
   const db = await api.getSnapshot();
   expect(Object.values(db.outputs).filter((o) => o.pieceId === id).map((o) => o.platform)).toEqual(['tiktok', 'shorts']);
 });

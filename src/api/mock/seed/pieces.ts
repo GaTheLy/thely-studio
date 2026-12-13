@@ -1,6 +1,6 @@
 import type { FootageFile, Output, Piece, Task, WorkBlock } from '../../../domain/types';
 
-// The 11 pieces on the board before any plan is approved (docs/DOMAIN.md, seed data).
+// The 11 pieces on the board (docs/DOMAIN.md, seed data).
 
 /** What's in each footage folder (simulated in phase 1). Linked takes match these names. */
 const clips = (prefix: string, shot: number, n: number, day: string): FootageFile[] =>
@@ -11,7 +11,9 @@ const MORNING_FOOTAGE: FootageFile[] = [...clips('MR', 1, 3, '2026-12-08'), ...c
 // The "before" photos are taken; the "after" ones come on the shoot day.
 const DESK_PHOTOS: FootageFile[] = ['IMG_2101.jpg', 'IMG_2102.jpg', 'IMG_2103.jpg', 'IMG_2104.jpg'].map((name, i) => ({ name, kind: 'photo' as const, at: `2026-12-10T18:0${i}` }));
 
-const piece = (p: Omit<Piece, 'findIds' | 'createdBy' | 'scriptStyle' | 'hasShotList'> & Partial<Piece>): Piece => ({
+/** Each seed piece comes from its own idea, `idea-<slug>` (made in seed/ideas.ts). */
+const piece = (p: Omit<Piece, 'findIds' | 'createdBy' | 'scriptStyle' | 'hasShotList' | 'ideaId'> & Partial<Piece>): Piece => ({
+  ideaId: p.id.replace(/^piece-/, 'idea-'),
   findIds: [],
   createdBy: 'user',
   scriptStyle: 'doc',
@@ -20,8 +22,8 @@ const piece = (p: Omit<Piece, 'findIds' | 'createdBy' | 'scriptStyle' | 'hasShot
 });
 
 export const pieces: Piece[] = [
-  piece({ id: 'piece-batch-filming', title: 'Why I stopped batch-filming on Sundays', format: 'article', stage: 'queued', targetDate: '2026-12-16', planId: 'plan-w50', createdBy: 'agent', topicId: 'topic-remote' }),
-  piece({ id: 'piece-three-tab', title: 'My three-tab browser rule', format: 'short', stage: 'queued', targetDate: '2026-12-17', hasShotList: true, planId: 'plan-w50', createdBy: 'agent', topicId: 'topic-focus' }),
+  piece({ id: 'piece-batch-filming', title: 'Why I stopped batch-filming on Sundays', format: 'article', stage: 'queued', targetDate: '2026-12-16', createdBy: 'agent', topicId: 'topic-remote' }),
+  piece({ id: 'piece-three-tab', title: 'My three-tab browser rule', format: 'short', stage: 'queued', targetDate: '2026-12-17', hasShotList: true, createdBy: 'agent', topicId: 'topic-focus' }),
   piece({ id: 'piece-note-takers', title: 'I tested 4 AI note-takers for a month', format: 'long-video', stage: 'writing', targetDate: '2026-12-22', scriptStyle: 'timed', hasShotList: true, topicId: 'topic-tools' }),
   piece({ id: 'piece-year-daily', title: 'What a year of posting daily taught me', format: 'article', stage: 'writing', topicId: 'topic-focus' }),
   piece({ id: 'piece-notion-obsidian', title: 'Notion vs Obsidian, after three years', format: 'article', stage: 'writing', topicId: 'topic-tools' }),

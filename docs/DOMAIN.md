@@ -25,12 +25,11 @@ interface Piece {
   targetDate?: ISODate;
   scriptStyle: 'doc' | 'two-column' | 'timed' | 'none';
   hasShotList: boolean;
-  planId?: ID;               // set when it came from an approved plan
   findIds: ID[];             // research attached
   createdBy: Author;
   topicId?: ID;              // the research topic it belongs to; insights group by it
   footageFolder?: string;
-  ideaId?: ID;               // the idea it grew from
+  ideaId: ID;                // the idea it was made from; every piece has one, an idea can have several
   shootKit?: string;         // shot list: what to bring on the shoot day
   footage?: { name; kind: 'video' | 'photo'; durationSec?; at }[];  // files in the footage folder, linked by name and never copied (seeded in phase 1, or listed from a folder the user picks; the desktop app reads it from disk)
   exports?: Partial<Record<'cut' | 'master' | 'vertical', { name; at }>>;  // a dropped file's name or a typed link
@@ -125,24 +124,16 @@ interface Find {
   savedAt: ISODateTime;
 }
 
-interface Plan {
-  id: ID;
-  status: 'draft' | 'approved' | 'discarded';
-  weekStart: ISODate;        // Monday
-  version: number;
-  slots: PlanSlot[];
-  notes: string[];           // "Fri 25 kept free, it's a day off"
-}
-
-interface PlanSlot {
+interface PlanSlot {          // a slot the planner proposes; never stored (there is no Plan any more)
   id: ID;
   publishDate: ISODate;      // may fall after the week for long pieces
   format: Format;
   title: string;
   platforms: Platform[];
   hoursThisWeek: number;
-  work: { kind: 'shoot' | 'edit' | 'export-due'; date: ISODate; hours: number }[];  // becomes WorkBlocks on approval
+  work: { kind: 'shoot' | 'edit' | 'export-due'; date: ISODate; hours: number }[];  // becomes WorkBlocks when the piece is made
   findIds: ID[];
+  ideaId?: ID;               // the idea it would be made from
   extraOutputs?: { platform: Platform; kind: Output['kind']; label: string }[];
 }
 
@@ -190,10 +181,10 @@ interface Settings {
 interface AgentChange {      // the receipt
   id: ID;
   at: ISODateTime;
-  tool: string;              // "reschedule", "queue_plan"
+  tool: string;              // "reschedule", "make_pieces"
   summary: string;           // "The morning routine that finally stuck"
   detail: string;            // "Thu 17 → Fri 18 Dec, 19:00"
-  target?: { kind: 'piece' | 'output' | 'plan' | 'script' | 'shot' | 'task'; id: ID };
+  target?: { kind: 'piece' | 'output' | 'script' | 'shot' | 'task' | 'find' | 'idea'; id: ID };
   undo: Patch[];             // restores the state before this change
   undone: boolean;
 }
@@ -220,17 +211,15 @@ interface Pillar { id; name; description }
 interface EngagementPattern { id; name; why; rule }                 // general advice, labelled so until Results back it
 interface Idea {                                                    // the story; every piece belongs to one
   id; title; pillarId?; patternId?;
+  notes: string;                                                    // the creator's own; the agent never writes here
+  suggestedFormat?: Format;                                         // from the agent; pre-ticked at Make it
   whyNow?: { text; source; at; findIds };                           // always from a find
-  formats: IdeaFormat[];                                            // the ways it'll be told
   listIds; findIds; brief: IdeaBrief; createdBy; createdAt;
 }
-interface IdeaFormat {                                              // one format; becomes one piece
-  id; format; platforms;                                            // platforms: only ones the format can go to (FORMAT_PLATFORMS)
-  pieceId?; startedAt?;                                             // set at the handoff; the writing happens on the piece
-}
-interface IdeaBrief { sources; learnFrom: { title; why; done }[]; needs: { text; done }[]; sequels }  // the idea's research, shared by its formats
+interface IdeaBrief { sources; learnFrom: { title; why; done }[]; needs: { text; done }[]; sequels }  // the idea's research, shared by its pieces
 interface IdeaList { id; name; description?; createdBy; createdAt }
-// Piece.ideaId + Piece.ideaFormatId, PlanSlot.ideaId + ideaFormatId, PlanIdea.ideaId + ideaFormatId link them.
+// Formats are picked at Make it, not stored on the idea. Piece.ideaId links a piece to its idea;
+// what an idea became is derived from its pieces (piecesOf). PlanSlot.ideaId and PlanIdea.ideaId carry it through the planner.
 ```
 
 ## Derived rules (pure functions in `src/domain`)
@@ -242,10 +231,11 @@ interface IdeaList { id; name; description?; createdBy; createdAt }
 - `capacityLabel(planned, available)` returns "11 h planned · 12 h available". Over capacity is flagged so the meter can show the accent.
 - `planWeek(db, today)`: next Monday, or the one after when next week already has less than half the weekly hours free (and says why).
 - `proposePlan({ weekStart, ideas, taken?, ignoreCapacity? }, db, today)` (ideas carry their `findIds`; `taken` = slots already in the plan; `ignoreCapacity` = "Add it anyway"): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. It keeps one piece's work per day and one main post per day and leaves out an idea that won't fit (a note says why) before trying the next; only long pieces may go out after the week. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move (`notes`, for the reply) and the week's facts alone (`weekNotes`: days off and existing commitments, for the tray). Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
-- `checkOverload(plan, change, db, today)`: returns `{ ok, added, plannedAfter, available, options }`. `added` is what the idea adds this week as the planner would place it (a long video mostly lands next week). Options are the ones that fit (a short instead, swapping out the last idea) plus always "Add it anyway".
-- Ideas (`src/domain/ideas.ts`): `FORMAT_PLATFORMS` (where each format can go), `formatState` (bank, in a draft plan, or a piece), `openFormats`, `fullyMade`, `piecesOf`, `siblings` ("1 of 3 from …"), `inPlan` (nothing left to plan), `planOrder` (newest reason first), `toPlanIdea(idea, format)`, `bankCandidates`, and the handoff's parts: `prepTasks` (open reading 3 days before, open Needs 2 days before) and `firstToBoard` (prep goes with the idea's first piece only).
-- The handoff (`src/api/mock/handoff.ts`, `startPiece`): one format of an idea becomes a piece. `queue_plan` and the user's New piece both use it. From a plan, the piece gets a starter script (`api/mock/starter.ts`: a hook in the idea's pattern, the format's sections with [brackets], a close, all by the agent); from New piece, an empty one. A plan row typed in by hand, or a format the user changed on a row, adds that format to the idea (or starts a new idea).
-- `reworkSlot(slot, weekStart, db, today)`: after a hand edit to a slot's date or format, its work goes on the open days before the publish date.
+- `checkOverload({ weekStart, slots }, change, db, today)`: returns `{ ok, added, plannedAfter, available, options }`. `added` is what the idea adds this week as the planner would place it (a long video mostly lands next week). Options are the ones that fit (a short instead, swapping out the last idea) plus always "Add it anyway".
+- Ideas (`src/domain/ideas.ts`): `FORMAT_PLATFORMS` (where each format can go), `platformsFor(db, format)` (the template's platforms that the format allows, else the first allowed one), `piecesOf(db, idea)` (by `piece.ideaId`, in the order made), `isMade(db, idea)` (something was made from it), `toMake(db)` (ideas with nothing made, newest reason first), `planOrder` (newest reason first), `toPlanIdea(idea, format, platforms)`, `siblings` ("1 of 3 from …"), and the handoff's parts: `prepTasks` (open reading 3 days before, open Needs 2 days before) and `firstToBoard(db, idea)` (prep goes with the idea's first piece only).
+- Placement (`src/domain/placement.ts`): `placePiece(req, db, today, taken?)` suggests the first date a piece fits; `placeAt(req, date, db, today)` takes a date picked by hand and puts its work days before it (a day off is flagged with `dayOff`); `checkPlacement(...)` says whether the week holds it and, if not, offers the next date that fits, a short instead, and "Make it anyway".
+- The handoff (`src/api/mock/handoff.ts`): `startPiece(tx, { ideaId, title?, format, platforms, extraOutputs?, publishDate?, findIds, createdBy })` makes one piece of an idea in Queued, with an empty script (the first draft is one request on the Script tab), its posts dated at each platform's default time, and the idea's prep tasks when it's the first piece. `makePieces(tx, ideaId, rows, createdBy)` runs `startPiece` per row and puts each row's work on the calendar as WorkBlocks (shoots at 07:00, exports due at 18:00). The user's `makeIt` and the agent's `make_pieces` both use it.
+- `reworkSlot(slot, weekStart, db, today)`: for a date picked by hand (`placeAt`), its work goes on the open days before the publish date.
 - `linkOrderProblems(outputs, tasks)`: outputs whose `linksTo` target is scheduled later. Suggest a fix: reword plus a task at the target's time. A problem with that task already open counts as handled.
 - `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
 - Stages (`src/domain/board.ts`): `stageFlow(piece)` (the waterfall for its format: no script, no Writing; no shot list, no Production; not a video, no Editing), `nextStage`, `canMoveStage` (one step forward, any step back; the mock's `moveStage` refuses anything else), `TAB_OPENS` and `openTabs` (each tab opens at a stage and stays open), `defaultTab` (the newest open tab).
@@ -274,9 +264,8 @@ interface CdeApi {
   updateOutput(id: ID, patch: Partial<Output>): Promise<void>;     // text fields typed in become userEdited
   resolveOutputSuggestion(outputId: ID, accept: boolean): Promise<void>;
   addTask(pieceId: ID, title: string, due?: ISODateTime): Promise<ID>;
-  createPiece(input: { title; format; platforms?; ideaId?; ideaFormatId? }): Promise<ID>;   // the handoff; without ideaId it starts a new idea
   addOutput(pieceId: ID, output: Partial<Output> & { platform; kind }): Promise<ID>;   // the user's own add_output
-  removeOutput(id: ID): Promise<void>;                                                 // refused when cantRemove says why  // the user's own "New piece", in Queued
+  removeOutput(id: ID): Promise<void>;                                                 // refused when cantRemove says why
   moveOutput(id: ID, to: ISODateTime | null): Promise<void>;           // calendar drag; null = back to the tray
   moveBlock(id: ID, date: ISODate, time?: string | null): Promise<void>;  // time: dropped at an hour; null: untimed again
   updateScriptBlock(pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>): Promise<void>;  // sets userEdited
@@ -303,20 +292,14 @@ interface CdeApi {
   matchFiles(pieceId: ID): Promise<number>;                // Match by name (videos) or Fill in order (photos)
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name; files } | null>;  // the system folder picker; lists names, types and dates, copies nothing
   keepTake(shotId: ID, takeId: ID): Promise<void>;
-  updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;  // a new date or format redoes its work days
-  addPlanSlot(planId: ID, slot?: Partial<PlanSlot>): Promise<ID>;
-  removePlanSlot(planId: ID, slotId: ID): Promise<void>;
-  reorderPlanSlots(planId: ID, ids: ID[]): Promise<void>;
-  // ideas (user writes): an idea and its formats
-  createIdea({ title, format, pillarId?, fromFindId? }): Promise<ID>;      // with one format
-  updateIdea(id, { title?, pillarId?, patternId? }): Promise<void>;
-  addIdeaFormat(ideaId, format): Promise<ID>;
-  updateIdeaFormat(ideaId, formatId, { platforms }): Promise<void>;
-  removeIdeaFormat(ideaId, formatId): Promise<void>;                     // only while it's in the bank
-  updateBriefField(ideaId, formatId, key, text); resolveBriefSuggestion(ideaId, formatId, key, accept); pickHook(ideaId, formatId, optionId);
+  // ideas (user writes)
+  createIdea({ title, pillarId?, notes?, fromFindId?, findIds?, suggestedFormat? }): Promise<ID>;  // fromFindId fills why now
+  updateIdea(id, { title?, pillarId?, patternId?, notes?, suggestedFormat? }): Promise<void>;
   toggleBriefItem(ideaId, 'learnFrom' | 'needs', itemId): Promise<void>;  // the idea's shared research
-  addIdeaToPlan(ideaId, formatId): Promise<ID>;                          // one format into the draft plan
-  approvePlan(planId: ID): Promise<AgentChange>;    // runs the queue_plan tool
+  makeIt({ ideaId, pieces: { format, platforms, publishDate }[] }): Promise<ID[]>;  // Make it: placeAt per row, then makePieces; refuses no pieces or no platforms
+  removePieces(ids: ID[]): Promise<RemovedRows>;   // pieces plus their outputs, blocks, tasks, scripts, shots, results; refused if a post is already out
+  removeIdea(id: ID): Promise<RemovedRows>;        // only while nothing is made from it
+  restoreRows(rows: RemovedRows): Promise<void>;   // the Undo for a removal
   setReminders(pieceId: ID): Promise<void>;
   markPosted(outputId: ID): Promise<void>;
   enterResult(r: Result): Promise<void>;
@@ -337,6 +320,8 @@ interface CdeApi {
 }
 ```
 
+`RemovedRows = { [T in TableName]?: Tables[T][] }`: the rows a removal took out, as they were. Removals are user writes (no receipt); the toast's Undo calls `restoreRows`.
+
 ## Agent tools (the mock implements these; the real cde-mcp will later expose the same names)
 
 Each one mutates the db, records an `AgentChange` with undo patches, and returns a summary.
@@ -345,11 +330,10 @@ Each one mutates the db, records an `AgentChange` with undo patches, and returns
 |---|---|
 | `research_topic` | Creates a brief (Find kind brief) with findings and source counts |
 | `save_find` | Adds a find to the inbox |
-| `propose_plan` | Creates or updates a draft Plan (version + 1) |
-| `queue_plan` | Only after the user approves: each row (one format of an idea) goes through the handoff: a Piece in Queued linked to its idea and format, a starter script, posts dated, prep tasks once per idea; then its WorkBlocks |
-| `suggest_ideas` | Turns this morning's finds into an idea list, each with why now, a pillar where one fits, a general pattern and one format to start with |
+| `make_pieces` | Only after the user approves the agent's proposal: each row (one piece of an idea) goes through the handoff (`makePieces`): a Piece in Queued linked to its idea, an empty script, posts dated, prep tasks once per idea, its WorkBlocks. One receipt for all of them |
+| `suggest_ideas` | Turns this morning's finds into an idea list, each with why now, a pillar where one fits, a general pattern, a suggested format and empty notes |
 | `write_brief` | Adds sources, reading and needs to the idea's research |
-| `create_content` | Creates a Piece (the agent can create pieces only from an approved plan or an explicit user request) |
+| `create_content` | Creates a Piece (the agent can create pieces only from a proposal the user approved or an explicit user request) |
 | `add_output` | Adds an Output to a piece (a teaser, a vertical cut, a cross-post) |
 | `reschedule` | Moves an Output or WorkBlock; refuses days off unless the user said so |
 | `save_draft` | Writes script blocks as tracked changes on blocks the user hasn't edited |
@@ -367,8 +351,7 @@ Scripted and deterministic. It replies after 600 to 1200 ms and streams text in 
 
 - Ideas, "research:" prefix: emits progress events (pages read, sources ticking; never stored), then `research_topic` and a short answer with the brief attached. Stop ends it with "Stopped after N pages. Nothing was saved." Briefs are scripted per topic (four-day week, desks) with an honest general fallback.
 - Ideas, "Tell me about \"<find>\"" (Talk about this): says only what CDE has (source, topic, public count) and offers research.
-- Ideas, contains "plan": `proposePlan` from top finds, then `propose_plan`, with a reply that explains each move (days off, long video pushed, hours).
-- Ideas, a request to add to the plan ("Add a desk tour video too"): `checkOverload`. If it fits, add it (`propose_plan`, new version). If over, reply with a `ChatChoice` and change nothing; the user's pick is applied with `propose_plan` and its own receipt.
+- Ideas, a request to plan a week ("Plan next week") or to add a piece ("Add a desk tour video too"): for now, one line, "Planning a week is coming back in a moment. You can make any idea from its page with Make it." Nothing changes.
 - Piece, "tighten" / "rewrite": `save_draft` on non-user-edited blocks (old line struck, new line added, in a new version; the previous version is kept), `suggest_edit` on user-edited ones. Shots covering a rewritten line get a suggestion. While a rewrite waits for review it doesn't start another.
 - Piece, "hook": `propose_variations`, options under the hook line with the current one first and picked.
 - Piece, "don't rewrite" / "just read": `suggest_edit` only, at most one suggestion, with a reply saying nothing else changed.
@@ -400,7 +383,9 @@ Topics: Remote work habits; Desks on a budget; Focus and attention; Calendar and
 
 Finds this morning (21 total; show 3): "People who tried a four-day week, and what changed" (r/WorkFromHome, "In Remote work habits, one of your topics · 400 upvotes in a day"); "A desk under $300 that doesn't look cheap" (r/battlestations, "Your desk posts got 3x the saves of everything else this month"); "Calendar apps add automatic scheduling" (The Verge, "New in Calendar and note tools, one of your topics").
 
-Pieces (11 before any plan is approved):
+Ideas: six from this morning's finds, in the list "This week's bangers", each with empty notes and a suggested format (the desk idea suggests a carousel and has the note "Could also be a 60-second short of the same desk."). Each board and history piece also has the idea it came from (`idea-<slug>`, same title). There are no plans.
+
+Pieces (11):
 - Queued: "Why I stopped batch-filming on Sundays" (article, LinkedIn, target Wed 16); "My three-tab browser rule" (short, TikTok/Reels/Shorts, target Thu 17, Doc-style script).
 - Writing: "I tested 4 AI note-takers for a month" (long video, YouTube plus a vertical cut, Timed script v3 with pending agent changes and a comment, target Tue 22); "What a year of posting daily taught me" (article, LinkedIn then Medium, 1,240 words); "Notion vs Obsidian, after three years" (article, Medium, outline).
 - Production: "One shortcut that saves me an hour a week" (short, TikTok/Reels/Shorts, 9 shots, shoot Mon 14, 2 shot, shot 01 has 4 takes with take 3 kept, shot 08's line creates a pin-comment task); "Desk setup, before and after" (photo, Instagram, 12 frames, target Mon 28).
@@ -423,10 +408,10 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 - The 1,240-word draft of "What a year of posting daily taught me" is in `seed/articleDraft.ts`. The note-takers script keeps v1 and v2 as earlier versions.
 - User moves (calendar, board strip, board columns) are user writes: no receipt, but a toast with Undo that writes the old value back. `outputMoveEffects` in `src/domain/moves.ts` decides what else moves with an output (its piece's target date when it's the main post), for both the user and the agent's `reschedule`.
 - The mock agent understands "move <piece or post> to <day> [at <time>]" on the board and calendar thread. It asks before using a day off, and after a move it points out any teaser that now goes out first, offering to reword or move it without changing anything.
-- Ideas, thread `idea:<id>`: "research" runs research and adds its sources and a reading list of three to the idea. Asked for a hook, script, caption or draft, it says those are written on the piece once it's on the board.
+- Ideas, thread `idea:<id>`: "research" runs research and adds its sources and a reading list of three to the idea. Asked for a hook, script, caption or draft, it says those are written on the piece once it's made.
 - Piece, "write a first draft" (or "outline", "draft the script"): `save_draft` with the starter script, only while the script is empty; otherwise it says it won't write over the lines there.
-- Ideas bank thread: "Give me ideas" runs `suggest_ideas`; "Plan next week" plans every format still in the bank (not already a piece), ideas newest reason first.
-- The db's stored shape is version 8 (`cde.db.v8`; v8 removed the per-format brief; v7 gave ideas formats and every piece an idea; footage folders came in v5, v6 dropped the editor setting; M5 added script versions, the article draft and the shot list's kit; M7 added the voice, agent, research and first-run settings); older saved data is replaced by the seed.
-- Saved data with the current version but an older shape (from while the app was being changed) is replaced by the seed on load, instead of crashing a screen.
+- Ideas bank thread: "Give me ideas" runs `suggest_ideas`.
+- The db's stored shape is version 9 (`cde.db.v9`; v9 removed plans and ideas' formats and gave ideas notes; v8 removed the per-format brief; v7 gave ideas formats and every piece an idea; footage folders came in v5, v6 dropped the editor setting; M5 added script versions, the article draft and the shot list's kit; M7 added the voice, agent, research and first-run settings); older saved data is replaced by the seed.
+- Saved data with the current version but an older shape (from while the app was being changed) is replaced by the seed on load, instead of crashing a screen. For v9 that includes a `plans` table, or an idea with `formats` or without string `notes`.
 - "Reset demo data" and "Start empty" wait for the fresh data before moving on, so first run never opens with the old studio's settings.
 - `Piece.shootKit` is the shot list's "Kit" field. Its day is the shoot work block; its location and order are derived from the shots.

@@ -15,9 +15,8 @@ export function useChangeLink() {
       }),
     open: (change: AgentChange, db: Db) => {
       const t = change.target;
-      if (t?.kind === 'plan') return navigate(db.plans[t.id] ? `/ideas/plans/${t.id}` : '/ideas/plans');
       if (t?.kind === 'idea') return navigate(db.ideas[t.id] ? `/ideas/${t.id}` : '/ideas');
-      if (t?.kind === 'find') return navigate('/ideas/inbox');
+      if (t?.kind === 'find') return navigate('/ideas/finds');
       // Script changes open the script (or draft); a new shot list opens the shot list.
       const writing = (id: string) => (db.pieces[id]?.format === 'article' ? 'draft' : 'script');
       if (t?.kind === 'script' && db.pieces[t.id]) return navigate(`/pieces/${t.id}/${writing(t.id)}`);

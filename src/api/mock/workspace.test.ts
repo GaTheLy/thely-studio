@@ -51,7 +51,8 @@ test('"Start empty" leads to first run, and its answers change the template defa
   expect(db.settings.voice.rules[0]).toBe('Sound warm, plain and curious.');
   expect(Object.values(db.topics).map((t) => [t.name, t.sources])).toEqual([['Sourdough', ['r/Breadit']]]);
   // A new piece now starts from the chosen template.
-  const id = await api.createPiece({ title: 'First loaf', format: 'short' });
+  const ideaId = await api.createIdea({ title: 'First loaf' });
+  const [id = ''] = await api.makeIt({ ideaId, pieces: [{ format: 'short', platforms: ['tiktok'], publishDate: '2026-12-20' }] });
   expect((await api.getSnapshot()).pieces[id]?.scriptStyle).toBe('timed');
 });
 

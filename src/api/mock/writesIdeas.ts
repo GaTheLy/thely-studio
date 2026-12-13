@@ -1,78 +1,75 @@
-// User writes for ideas and their formats. No receipts.
-import { emptyBrief, FORMAT_PLATFORMS, formatOf, formatState, toPlanIdea } from '../../domain/ideas';
-import { planWeek, proposePlan } from '../../domain/planner';
-import type { Format, ID, Idea, IdeaFormat, Platform } from '../../domain/types';
+// User writes for ideas: adding, editing, Make it, and removing with a way back. No receipts.
+import { emptyBrief, isMade, toPlanIdea } from '../../domain/ideas';
+import { placeAt } from '../../domain/placement';
+import type { Format, ID, Idea, ISODate, Platform, TableName, Tables } from '../../domain/types';
+import type { RemovedRows } from '../types';
 import { MOCK_TODAY, mockNow } from './clock';
+import { makePieces } from './handoff';
 import { newId, type Store, type Tx } from './store';
 
 const touch = (tx: Tx, id: ID, fn: (idea: Idea) => Idea) => tx.put('ideas', id, fn(tx.must('ideas', id)));
 
-/** Platforms for a format: the template's, limited to what that format can go to. */
-const platformsFor = (tx: Tx, format: Format): Platform[] => {
-  const fit = FORMAT_PLATFORMS[format];
-  const t = tx.db.settings.templates[format].platforms.filter((p) => fit.includes(p));
-  return t.length ? t : fit.slice(0, 1);
-};
+/** Where a row lives in its table: scripts are keyed by pieceId, results by outputId, the rest by id. */
+const keyOf = (row: Tables[TableName]): ID => ('id' in row ? row.id : 'outputId' in row ? row.outputId : row.pieceId);
 
-export function ideaWrites(store: Store) {
+export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
   const w = <R>(fn: (tx: Tx) => R) => store.write(fn).result;
-  const newFormat = (tx: Tx, format: Format): IdeaFormat => ({ id: newId('fmt'), format, platforms: platformsFor(tx, format) });
   return {
-    createIdea: ({ title, format, pillarId, fromFindId }: { title: string; format: Format; pillarId?: ID; fromFindId?: ID }): ID =>
+    createIdea: ({ title, pillarId, notes = '', fromFindId, findIds = [], suggestedFormat }: { title: string; pillarId?: ID; notes?: string; fromFindId?: ID; findIds?: ID[]; suggestedFormat?: Format }): ID =>
       w((tx) => {
         const id = newId('idea');
         const find = fromFindId ? tx.get('finds', fromFindId) : undefined;
         tx.put('ideas', id, {
-          id, title: title.trim() || find?.title || 'Untitled idea', formats: [newFormat(tx, format)], pillarId,
+          id, title: title.trim() || find?.title || 'Untitled idea', notes, suggestedFormat, pillarId,
           whyNow: find ? { text: find.why, source: find.source, at: find.savedAt, findIds: [find.id] } : undefined,
-          listIds: [], findIds: find ? [find.id] : [],
+          listIds: [], findIds: [...new Set([...(find ? [find.id] : []), ...findIds])],
           brief: emptyBrief(), createdBy: 'user', createdAt: mockNow(),
         });
         return id;
       }),
-    updateIdea: (id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId'>>) => w((tx) => touch(tx, id, (i) => ({ ...i, ...patch }))),
-
-    /** Another way to tell the idea, with an empty brief of its own. */
-    addIdeaFormat: (ideaId: ID, format: Format): ID =>
-      w((tx) => {
-        const f = newFormat(tx, format);
-        touch(tx, ideaId, (i) => ({ ...i, formats: [...i.formats, f] }));
-        return f.id;
-      }),
-    updateIdeaFormat: (ideaId: ID, formatId: ID, patch: Partial<Pick<IdeaFormat, 'platforms'>>) =>
-      w((tx) => touch(tx, ideaId, (i) => ({ ...i, formats: i.formats.map((f) => (f.id === formatId ? { ...f, ...patch } : f)) }))),
-    /** Only a format still in the bank: once it's planned or a piece, it stays. */
-    removeIdeaFormat: (ideaId: ID, formatId: ID) =>
-      w((tx) =>
-        touch(tx, ideaId, (i) => {
-          const f = formatOf(i, formatId);
-          if (!f) throw new Error("Couldn't find that format.");
-          if (formatState(tx.db, f).kind !== 'bank') throw new Error('It is already planned or on the board, so it stays.');
-          if (i.formats.length === 1) throw new Error('An idea needs at least one format.');
-          return { ...i, formats: i.formats.filter((x) => x.id !== formatId) };
-        }),
-      ),
+    updateIdea: (id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId' | 'notes' | 'suggestedFormat'>>) => w((tx) => touch(tx, id, (i) => ({ ...i, ...patch }))),
 
     toggleBriefItem: (ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID) =>
       w((tx) => touch(tx, ideaId, (i) => ({ ...i, brief: { ...i.brief, [list]: i.brief[list].map((x) => (x.id === itemId ? { ...x, done: !x.done } : x)) } }))),
 
-    /** One format of the idea into the draft plan (or a new draft for the next week with room). */
-    addIdeaToPlan: (ideaId: ID, formatId: ID): ID =>
+    /** The dates are the user's: each piece's work days go on the open days before its date. */
+    makeIt: ({ ideaId, pieces }: { ideaId: ID; pieces: { format: Format; platforms: Platform[]; publishDate: ISODate }[] }): ID[] =>
       w((tx) => {
+        if (pieces.length === 0) throw new Error('Pick at least one format to make.');
+        if (pieces.some((p) => p.platforms.length === 0)) throw new Error('Pick at least one place for each format to go.');
         const idea = tx.must('ideas', ideaId);
-        const f = formatOf(idea, formatId);
-        if (!f) throw new Error("Couldn't find that format.");
-        if (formatState(tx.db, f).kind !== 'bank') throw new Error('That format is already planned or on the board.');
-        const draft = Object.values(tx.db.plans).filter((p) => p.status === 'draft').pop();
-        const weekStart = draft?.weekStart ?? planWeek(tx.db, MOCK_TODAY).weekStart;
-        // The user chose this, so it goes in even if the week runs over; the meter shows it.
-        const proposal = proposePlan({ weekStart, ideas: [toPlanIdea(idea, f)], taken: draft?.slots ?? [], ignoreCapacity: true }, tx.db, MOCK_TODAY);
-        const slot = proposal.slots[0];
-        if (!slot) throw new Error("Couldn't find a day for it.");
-        const planId = draft?.id ?? newId('plan');
-        const notes = draft ? draft.notes : proposePlan({ weekStart, ideas: [] }, tx.db, MOCK_TODAY).weekNotes;
-        tx.put('plans', planId, { id: planId, status: 'draft', weekStart, version: draft?.version ?? 1, slots: [...(draft?.slots ?? []), { ...slot, id: newId('slot') }], notes });
-        return planId;
+        const rows = pieces.map((p) => placeAt(toPlanIdea(idea, p.format, p.platforms), p.publishDate, tx.db, today));
+        return makePieces(tx, ideaId, rows, 'user');
+      }),
+
+    /** The pieces and everything that points at them. A piece with a post already out stays. */
+    removePieces: (ids: ID[]): RemovedRows =>
+      w((tx) => {
+        const gone = new Set(ids);
+        const pieces = ids.map((id) => tx.must('pieces', id));
+        const outputs = Object.values(tx.db.outputs).filter((o) => gone.has(o.pieceId));
+        for (const p of pieces) {
+          if (outputs.some((o) => o.pieceId === p.id && o.status === 'posted')) throw new Error(`A post from "${p.title}" is already out, so the piece stays.`);
+        }
+        const outIds = new Set(outputs.map((o) => o.id));
+        const of = <R extends { pieceId: ID }>(rows: Record<ID, R>) => Object.values(rows).filter((r) => gone.has(r.pieceId));
+        const removed = {
+          pieces, outputs, scripts: of(tx.db.scripts), blocks: of(tx.db.blocks), tasks: of(tx.db.tasks), shots: of(tx.db.shots),
+          results: Object.values(tx.db.results).filter((r) => outIds.has(r.outputId)),
+        } satisfies RemovedRows;
+        for (const table of Object.keys(removed) as (keyof typeof removed)[]) for (const row of removed[table]) tx.remove(table, keyOf(row));
+        return removed;
+      }),
+    removeIdea: (id: ID): RemovedRows =>
+      w((tx) => {
+        const idea = tx.must('ideas', id);
+        if (isMade(tx.db, idea)) throw new Error('Something is already made from this idea, so it stays.');
+        tx.remove('ideas', id);
+        return { ideas: [idea] };
+      }),
+    restoreRows: (rows: RemovedRows) =>
+      w((tx) => {
+        for (const table of Object.keys(rows) as TableName[]) for (const row of rows[table] ?? []) tx.put(table, keyOf(row), row);
       }),
   };
 }

@@ -65,7 +65,7 @@ export function DebugScreen() {
             ))}
           </Table>
         ) : (
-          <EmptyState>No pieces yet. Approving a plan in Ideas puts pieces here.</EmptyState>
+          <EmptyState>No pieces yet. Making an idea in Ideas puts pieces here.</EmptyState>
         )}
       </Section>
 

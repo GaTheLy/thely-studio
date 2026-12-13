@@ -4,7 +4,7 @@ import { DropZone, Text, type DragItem } from '../../ui';
 import { PieceCard } from './PieceCard';
 
 const HINTS: Record<Stage, string> = {
-  queued: 'Approved plans. Open one to start writing',
+  queued: 'Made from an idea, not started yet',
   writing: 'Scripting, outline, drafting',
   production: 'Shot list and shooting',
   editing: 'Cutting, captions and exports',

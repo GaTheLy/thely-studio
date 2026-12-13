@@ -24,12 +24,12 @@ export function BriefCard({ brief, onPlan }: { brief: Find; onPlan?: () => void 
         </ul>
         <Text variant="caption" tone="muted">We keep a short summary and the link, never the full page.</Text>
         {kept ? (
-          <Text variant="small" tone="muted">Kept in your inbox.</Text>
+          <Text variant="small" tone="muted">Kept in Finds.</Text>
         ) : (
           <div className="flex flex-wrap gap-2">
             {onPlan && <Button size="sm" variant="primary" onClick={onPlan}>Plan around this</Button>}
             <Button size="sm" onClick={(e) => setSourcesAt(e.currentTarget)}>Open sources</Button>
-            <Button size="sm" variant="ghost" onClick={() => setKept(true)}>Keep in inbox only</Button>
+            <Button size="sm" variant="ghost" onClick={() => setKept(true)}>Keep in Finds only</Button>
           </div>
         )}
       </div>

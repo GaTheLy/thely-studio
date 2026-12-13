@@ -1,6 +1,7 @@
 // The scripted agent inside one idea's thread. At the idea stage it researches; the writing
-// (hooks, the script, captions) happens on the piece once a format is on the board.
+// (hooks, the script, captions) happens on the piece once it's made.
 import { FORMAT_NAMES } from '../../domain/format';
+import { piecesOf } from '../../domain/ideas';
 import { research, type IdeasCtx } from './agentIdeas';
 
 export async function replyIdea(ctx: IdeasCtx, thread: string, text: string) {
@@ -11,12 +12,12 @@ export async function replyIdea(ctx: IdeasCtx, thread: string, text: string) {
   if (/research|look into|dig into|find out/i.test(text)) return research(ctx, thread, idea.title, ideaId);
 
   if (/hook|caption|script|main content|draft|write|outline/i.test(text)) {
-    const made = idea.formats.filter((f) => f.pieceId);
+    const made = piecesOf(ctx.store.read(), idea);
     return ctx.say(
       thread,
       made.length
-        ? `That's written on the piece: open the ${made.map((f) => FORMAT_NAMES[f.format].toLowerCase()).join(' or ')} from Formats and ask me there. Here I can research the idea.`
-        : "Hooks, the script and captions are written on the piece, once a format is on the board. Add it to a plan; approving gives the script a starter outline. Here I can research the idea: try \"Research this\".",
+        ? `That's written on the piece: open the ${made.map((p) => FORMAT_NAMES[p.format].toLowerCase()).join(' or ')} on the board and ask me there. Here I can research the idea.`
+        : 'Hooks, the script and captions are written on the piece, once you make it with Make it. Then ask me there for a first draft. Here I can research the idea: try "Research this".',
     );
   }
 

@@ -10,7 +10,7 @@ export function InboxScreen() {
   const create = useCreateIdea();
   const send = useSendMessage();
   const navigate = useNavigate();
-  if (!db.data) return <Skeleton rows={8} label="Loading the inbox" />;
+  if (!db.data) return <Skeleton rows={8} label="Loading finds" />;
   const data = db.data;
   const used = new Set(Object.values(data.ideas).flatMap((i) => i.findIds));
   const finds = Object.values(data.finds).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
@@ -19,7 +19,7 @@ export function InboxScreen() {
     <div className="flex flex-col gap-6">
       <IdeasHeader db={data} />
       {finds.length === 0 ? (
-        <EmptyState>Your inbox is empty. Finds from your research topics arrive each morning, and briefs you ask for land here too.</EmptyState>
+        <EmptyState>No finds yet. Finds from your research topics arrive each morning, and briefs you ask for land here too.</EmptyState>
       ) : (
         <ListGroup>
           {finds.map((f) => (
@@ -33,7 +33,7 @@ export function InboxScreen() {
                 <Chip>Already an idea</Chip>
               ) : (
                 f.kind === 'find' && (
-                  <Button size="sm" onClick={() => create.mutate({ title: f.title, format: 'short', fromFindId: f.id }, { onSuccess: (id) => navigate(`/ideas/${id}`) })}>
+                  <Button size="sm" onClick={() => create.mutate({ title: f.title, fromFindId: f.id }, { onSuccess: (id) => navigate(`/ideas/${id}`) })}>
                     Make it an idea
                   </Button>
                 )

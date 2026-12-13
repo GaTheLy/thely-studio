@@ -1,7 +1,7 @@
 import { availableHours, pieceHoursInWeek } from './capacity';
 import { addDays, datePart, fmtDay, fmtRange, inRange, weekday } from './dates';
 import { familyOf } from './format';
-import type { Db, Format, ISODate, OverloadOption, Plan, PlanIdea, PlanSlot, PlannedWork, Platform } from './types';
+import type { Db, Format, ISODate, OverloadOption, PlanIdea, PlanSlot, PlannedWork, Platform } from './types';
 
 export type { PlanIdea } from './types';
 
@@ -15,7 +15,7 @@ export interface PlanProposal {
   available: number;
 }
 
-/** Reminder times per platform when a plan is queued. */
+/** Reminder times per platform when a piece is made. */
 export const DEFAULT_POST_TIMES: Record<Platform, string> = {
   youtube: '19:00',
   tiktok: '12:00',
@@ -145,14 +145,17 @@ export function proposePlan(
       work,
       findIds: idea.findIds,
       extraOutputs: idea.extraOutputs,
-      ...(idea.ideaId ? { ideaId: idea.ideaId, ideaFormatId: idea.ideaFormatId } : {}),
+      ...(idea.ideaId ? { ideaId: idea.ideaId } : {}),
     });
   }
 
   return { slots, notes, weekNotes, planned, available };
 }
 
-export const planHours = (plan: Pick<Plan, 'slots'>) => plan.slots.reduce((s, x) => s + x.hoursThisWeek, 0);
+/** A week's proposal: its start and the slots in it. */
+type Week = { weekStart: ISODate; slots: Omit<PlanSlot, 'id'>[] };
+
+export const planHours = (plan: Pick<Week, 'slots'>) => plan.slots.reduce((s, x) => s + x.hoursThisWeek, 0);
 
 export type { OverloadOption } from './types';
 
@@ -162,7 +165,7 @@ export type { OverloadOption } from './types';
  * over, offer the choices that fit (a short instead, swapping out the last idea) and
  * always "Add it anyway". Never applies anything.
  */
-export function checkOverload(plan: Pick<Plan, 'slots' | 'weekStart'>, change: { add: PlanIdea }, db: Db, today: ISODate) {
+export function checkOverload(plan: Week, change: { add: PlanIdea }, db: Db, today: ISODate) {
   const planned = planHours(plan);
   const available = availableHours(plan.weekStart, db);
   const weekEnd = addDays(plan.weekStart, 6);

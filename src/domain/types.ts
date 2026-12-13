@@ -22,10 +22,8 @@ export interface Piece {
   targetDate?: ISODate;
   scriptStyle: ScriptStyle;
   hasShotList: boolean;
-  planId?: ID;
-  /** The idea it belongs to (every piece has one), and which of the idea's formats it is. */
-  ideaId?: ID;
-  ideaFormatId?: ID;
+  /** The idea it was made from. Every piece has one; an idea can be made into several pieces. */
+  ideaId: ID;
   findIds: ID[];
   topicId?: ID;
   createdBy: Author;
@@ -146,7 +144,7 @@ export interface Find {
   savedAt: ISODateTime;
 }
 
-/** One unit of planned work for a slot; becomes a WorkBlock when the plan is queued. */
+/** One unit of planned work for a slot; becomes a WorkBlock when the piece is made. */
 export interface PlannedWork { kind: 'shoot' | 'edit' | 'export-due'; date: ISODate; hours: number }
 
 export interface PlanSlot {
@@ -158,9 +156,8 @@ export interface PlanSlot {
   hoursThisWeek: number;
   work: PlannedWork[];
   findIds: ID[];
-  /** The idea and which of its formats this slot is. */
+  /** The idea this slot would be made from. */
   ideaId?: ID;
-  ideaFormatId?: ID;
   extraOutputs?: { platform: Platform; kind: Output['kind']; label: string }[];
 }
 
@@ -172,7 +169,6 @@ export interface PlanIdea {
   findIds: ID[];
   extraOutputs?: PlanSlot['extraOutputs'];
   ideaId?: ID;
-  ideaFormatId?: ID;
 }
 
 // ---- Strategy and ideas (M4b) ----
@@ -185,30 +181,24 @@ export interface Strategy {
   patterns: EngagementPattern[];
 }
 
-/**
- * One way to tell the idea: a format and where it goes. The writing (hook, script, captions)
- * happens on the piece it becomes (`pieceId`) once it's on the board.
- */
-export interface IdeaFormat {
-  id: ID;
-  format: Format;
-  platforms: Platform[];
-  pieceId?: ID;
-  /** When it became a piece. */
-  startedAt?: ISODateTime;
-}
-/** The idea's research, shared by all its formats. */
+/** The idea's research, shared by every piece made from it. */
 export interface IdeaBrief {
   sources: { id: ID; title: string; note?: string }[];
   learnFrom: { id: ID; title: string; why: string; done: boolean }[];
   needs: { id: ID; text: string; done: boolean }[];
   sequels: string[];
 }
-/** The story. It can be told in several formats; each becomes its own piece on the board. */
+/**
+ * The story. Formats are picked when it's made (Make it); each becomes its own piece on the
+ * board. What it became is derived from the pieces (`piecesOf`).
+ */
 export interface Idea {
   id: ID;
   title: string;
-  formats: IdeaFormat[];
+  /** The creator's own notes. The agent never writes here. */
+  notes: string;
+  /** From the agent, pre-ticked at Make it. */
+  suggestedFormat?: Format;
   pillarId?: ID;
   patternId?: ID;
   /** Backed by a find: its reason, source and date. */
@@ -216,7 +206,6 @@ export interface Idea {
   listIds: ID[];
   findIds: ID[];
   brief: IdeaBrief;
-  pieceId?: ID;
   createdBy: Author;
   createdAt: ISODateTime;
 }
@@ -242,15 +231,6 @@ export interface ChatChoice {
   options: OverloadOption[];
   /** The option picked, or "dismissed". */
   resolved?: string;
-}
-
-export interface Plan {
-  id: ID;
-  status: 'draft' | 'approved' | 'discarded';
-  weekStart: ISODate;
-  version: number;
-  slots: PlanSlot[];
-  notes: string[];
 }
 
 export interface Task {
@@ -333,7 +313,6 @@ export interface Tables {
   shots: Shot;
   topics: Topic;
   finds: Find;
-  plans: Plan;
   tasks: Task;
   results: Result;
   messages: ChatMessage;
@@ -350,7 +329,7 @@ export interface AgentChange {
   tool: string;
   summary: string;
   detail: string;
-  target?: { kind: 'piece' | 'output' | 'plan' | 'script' | 'shot' | 'task' | 'find' | 'idea'; id: ID };
+  target?: { kind: 'piece' | 'output' | 'script' | 'shot' | 'task' | 'find' | 'idea'; id: ID };
   undo: Patch[];
   undone: boolean;
 }
@@ -358,5 +337,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 8; lastMorning?: ISODate };
+  meta: { version: 9; lastMorning?: ISODate };
 };

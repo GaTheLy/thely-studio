@@ -1,5 +1,5 @@
 import type {
-  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaFormat, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
+  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, ISODate, ISODateTime, Output, Piece, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
 } from '../domain/types';
 import type { ScriptChoice } from '../domain/workspace';
 
@@ -20,6 +20,9 @@ export type DbEvent =
   | { type: 'changed' }
   | { type: 'agent'; thread: string; state: 'idle' | 'working' }
   | { type: 'progress'; thread: string; progress: ResearchProgress | null };
+
+/** Rows a removal took out, as they were. `restoreRows` puts them back (the toast's Undo). */
+export type RemovedRows = { [T in TableName]?: Tables[T][] };
 
 /** Where the agent can move something to. A date for work blocks, a date and time for posts. */
 export type RescheduleTarget = { kind: 'output'; id: ID; to: ISODateTime } | { kind: 'block'; id: ID; to: string };
@@ -43,12 +46,6 @@ export interface CdeApi {
   updateOutput(id: ID, patch: Partial<Output>): Promise<void>;
   resolveOutputSuggestion(outputId: ID, accept: boolean): Promise<void>;
   addTask(pieceId: ID, title: string, due?: ISODateTime): Promise<ID>;
-  /** The user's own "New piece". It starts in Queued with the format's template. */
-  /**
-   * The user's own piece, through the same handoff as an approved plan. Every piece belongs to
-   * an idea: give `ideaId` (and the format), or leave it out to start a new idea with this title.
-   */
-  createPiece(input: { title: string; format: Format; platforms?: Platform[]; ideaId?: ID; ideaFormatId?: ID }): Promise<ID>;
   /** Another platform, a vertical cut, a teaser or a cross-post, named and dated from the main post. */
   addOutput(pieceId: ID, output: Partial<Output> & Pick<Output, 'platform' | 'kind'>): Promise<ID>;
   /** Refuses the last main post, one another post links to, or one already out. */
@@ -85,11 +82,6 @@ export interface CdeApi {
    */
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
-  /** Editing the draft plan by hand. A new date or format redoes that slot's work days. */
-  updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;
-  addPlanSlot(planId: ID, slot?: Partial<Omit<PlanSlot, 'id'>>): Promise<ID>;
-  removePlanSlot(planId: ID, slotId: ID): Promise<void>;
-  reorderPlanSlots(planId: ID, ids: ID[]): Promise<void>;
   setReminders(pieceId: ID): Promise<void>;
   markPosted(outputId: ID): Promise<void>;
   enterResult(r: Result): Promise<void>;
@@ -101,19 +93,22 @@ export interface CdeApi {
   finishFirstRun(answers: FirstRunAnswers | null): Promise<void>;
 
   // ideas (user writes)
-  createIdea(input: { title: string; format: Format; pillarId?: ID; fromFindId?: ID }): Promise<ID>;
-  updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId'>>): Promise<void>;
-  /** Another way to tell the idea. */
-  addIdeaFormat(ideaId: ID, format: Format): Promise<ID>;
-  updateIdeaFormat(ideaId: ID, formatId: ID, patch: Partial<Pick<IdeaFormat, 'platforms'>>): Promise<void>;
-  /** Only a format still in the bank; one that's planned or a piece stays. */
-  removeIdeaFormat(ideaId: ID, formatId: ID): Promise<void>;
+  /** `fromFindId` fills the title and why now from a find; `findIds` links more finds (a follow-up). */
+  createIdea(input: { title: string; pillarId?: ID; notes?: string; fromFindId?: ID; findIds?: ID[]; suggestedFormat?: Format }): Promise<ID>;
+  updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId' | 'notes' | 'suggestedFormat'>>): Promise<void>;
   toggleBriefItem(ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID): Promise<void>;
-  /** Adds one format of the idea to the draft plan, or starts a draft for the next week with room. Returns the plan id. */
-  addIdeaToPlan(ideaId: ID, formatId: ID): Promise<ID>;
+  /**
+   * Make it: one piece per format, in Queued, with its posts dated at each platform's time,
+   * its work days on the calendar and the idea's prep tasks (first piece only). Returns the piece ids.
+   */
+  makeIt(input: { ideaId: ID; pieces: { format: Format; platforms: Platform[]; publishDate: ISODate }[] }): Promise<ID[]>;
+  /** Removes pieces and everything that points at them. Refuses a piece with a post already out. */
+  removePieces(ids: ID[]): Promise<RemovedRows>;
+  /** Only an idea nothing has been made from. */
+  removeIdea(id: ID): Promise<RemovedRows>;
+  restoreRows(rows: RemovedRows): Promise<void>;
 
   // the user decides, the agent's tool does the work (these return the receipt)
-  approvePlan(planId: ID): Promise<AgentChange>; // runs queue_plan
   resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;
   /** "Make a shot list": runs set_shot_list on the script's filming notes. */
   makeShotList(pieceId: ID): Promise<AgentChange>;

@@ -1,7 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import type { ItemOp } from '../../../domain/items';
 import type { Output } from '../../../domain/types';
-import { useUpdateOutput } from '../../../hooks/useDb';
+import { useEditThumbnails } from '../../../hooks/useDb';
 import { useToast } from '../../../shell/Toasts';
 import { Button, EditableText, Input, Text, ThumbnailSketch } from '../../../ui';
 
@@ -9,18 +10,17 @@ type Concept = NonNullable<Output['thumbnails']>[number];
 
 /**
  * Thumbnail ideas for a YouTube post. The agent can suggest some; every one can be edited or
- * removed, and you can add your own.
+ * removed (with Undo), and you can add your own. Each change applies to the concepts as they are now.
  */
 export function ThumbnailConcepts({ output: o }: { output: Output }) {
-  const update = useUpdateOutput();
+  const edit = useEditThumbnails();
+  const toast = useToast();
   const [adding, setAdding] = useState('');
   const concepts = o.thumbnails ?? [];
-  const save = (thumbnails: Concept[]) => update.mutate({ id: o.id, patch: { thumbnails } });
-  const toast = useToast();
-  const set = (id: string, patch: Partial<Concept>) => save(concepts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-  const remove = (t: Concept) => {
-    save(concepts.filter((x) => x.id !== t.id));
-    toast({ text: `Removed the concept "${t.text}".`, undo: () => save(concepts) });
+  const send = (op: ItemOp<Concept>) => edit.mutate({ outputId: o.id, op }, { onError: (e) => toast({ text: e.message }) });
+  const remove = (t: Concept, at: number) => {
+    send({ kind: 'remove', id: t.id });
+    toast({ text: `Removed the concept "${t.text}".`, undo: () => send({ kind: 'add', item: t, at }) });
   };
 
   return (
@@ -28,15 +28,15 @@ export function ThumbnailConcepts({ output: o }: { output: Output }) {
       <Text as="span" variant="caption" tone="muted">Thumbnail concepts</Text>
       {concepts.length > 0 && (
         <div className="grid grid-cols-3 gap-3">
-          {concepts.map((t) => (
+          {concepts.map((t, i) => (
             <div key={t.id} className="flex flex-col gap-1.5">
               <ThumbnailSketch text={t.text} />
               <div className="flex items-start gap-1">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <EditableText label="Thumbnail text" value={t.text} size="small" onCommit={(text) => (text.trim() ? set(t.id, { text: text.trim() }) : remove(t))} />
-                  <EditableText label="Why it works" value={t.why} placeholder="Why it works" size="caption" tone="muted" onCommit={(why) => set(t.id, { why: why.trim() })} />
+                  <EditableText label={`Thumbnail ${i + 1} text`} value={t.text} size="small" onCommit={(text) => (text.trim() ? text.trim() !== t.text && send({ kind: 'edit', id: t.id, patch: { text: text.trim() } }) : remove(t, i))} />
+                  <EditableText label={`Thumbnail ${i + 1}, why it works`} value={t.why} placeholder="Why it works" size="caption" tone="muted" onCommit={(why) => why.trim() !== t.why && send({ kind: 'edit', id: t.id, patch: { why: why.trim() } })} />
                 </div>
-                <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Remove the concept "${t.text}"`} onClick={() => remove(t)} />
+                <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Remove the concept "${t.text}"`} onClick={() => remove(t, i)} />
               </div>
             </div>
           ))}
@@ -47,7 +47,7 @@ export function ThumbnailConcepts({ output: o }: { output: Output }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!adding.trim()) return;
-          save([...concepts, { id: crypto.randomUUID(), text: adding.trim(), why: '' }]);
+          send({ kind: 'add', item: { id: crypto.randomUUID(), text: adding.trim(), why: '' } });
           setAdding('');
         }}
       >

@@ -4,12 +4,14 @@ import { aFormat } from '../../domain/format';
 import { defaultPlatforms, emptyBrief, FORMAT_PLATFORMS, isMade, toPlanIdea } from '../../domain/ideas';
 import { placeAt } from '../../domain/placement';
 import { reworkSlot } from '../../domain/planner';
-import type { Format, ID, Idea, IdeaBrief, ISODate, Platform, TableName, Tables } from '../../domain/types';
+import { applyItemOp, applyResearchChange, type ItemOp, type ResearchChange } from '../../domain/items';
+import type { Format, ID, Idea, ISODate, Output, Platform, TableName, Tables } from '../../domain/types';
 import type { RemovedRows } from '../types';
 import { MOCK_TODAY, mockNow } from './clock';
 import { makePieces } from './handoff';
 import { newId, type Store, type Tx } from './store';
 
+type Concept = NonNullable<Output['thumbnails']>[number];
 const touch = (tx: Tx, id: ID, fn: (idea: Idea) => Idea) => tx.put('ideas', id, fn(tx.must('ideas', id)));
 
 /** Where a row lives in its table: scripts are keyed by pieceId, results by outputId, the rest by id. */
@@ -31,9 +33,6 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
         return id;
       }),
     updateIdea: (id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId' | 'notes' | 'suggestedFormat'>>) => w((tx) => touch(tx, id, (i) => ({ ...i, ...patch }))),
-
-    toggleBriefItem: (ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID) =>
-      w((tx) => touch(tx, ideaId, (i) => ({ ...i, brief: { ...i.brief, [list]: i.brief[list].map((x) => (x.id === itemId ? { ...x, done: !x.done } : x)) } }))),
 
     /** The dates are the user's: each piece's work days go on the open days before its date. */
     makeIt: ({ ideaId, pieces }: { ideaId: ID; pieces: { format: Format; platforms: Platform[]; publishDate: ISODate }[] }): ID[] =>
@@ -95,8 +94,14 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
         tx.remove('ideas', id);
         return { ideas: [idea] };
       }),
-    /** The idea's research as the user edited it: items added, changed or removed by hand. */
-    updateResearch: (ideaId: ID, research: IdeaBrief) => w((tx) => touch(tx, ideaId, (i) => ({ ...i, brief: research }))),
+    /** One line of the idea's research added, changed, ticked or removed by hand, applied to the research as it is now. */
+    editResearch: (ideaId: ID, change: ResearchChange) => w((tx) => touch(tx, ideaId, (i) => ({ ...i, brief: applyResearchChange(i.brief, change) }))),
+    /** One thumbnail concept added, changed or removed by hand, applied to the post's concepts as they are now. */
+    editThumbnails: (outputId: ID, op: ItemOp<Concept>) =>
+      w((tx) => {
+        const o = tx.must('outputs', outputId);
+        tx.put('outputs', outputId, { ...o, thumbnails: applyItemOp(o.thumbnails ?? [], op) });
+      }),
     setIdeaLists: (ideaId: ID, listIds: ID[]) => w((tx) => touch(tx, ideaId, (i) => ({ ...i, listIds: [...new Set(listIds)].filter((l) => tx.db.ideaLists[l]) }))),
     createList: (name: string): ID =>
       w((tx) => {

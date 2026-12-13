@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
 import type { ProposalRowPatch, RemovedRows, ResearchProgress } from '../api/types';
-import type { ChatMessage, Db, ID, IdeaBrief, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
+import { applyItemOp, applyResearchChange, type ItemOp, type ResearchChange } from '../domain/items';
+import type { ChatMessage, Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -37,10 +38,12 @@ export function useResetDemo() {
 export const useSendMessage = () => useMutation({ mutationFn: (v: { thread: string; text: string }) => api.sendMessage(v.thread, v.text) });
 
 /** Writes that should show at once (drags). The cache updates now; the db event confirms it. */
-function useOptimistic<V>(fn: (v: V) => Promise<unknown>, apply: (db: Db, v: V) => void) {
+function useOptimistic<V>(fn: (v: V) => Promise<unknown>, apply: (db: Db, v: V) => void, scope?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    // Writes with the same scope reach the backend in the order they were made.
+    ...(scope ? { scope: { id: scope } } : {}),
     onMutate: async (v: V) => {
       await qc.cancelQueries({ queryKey: keys.snapshot });
       const prev = qc.getQueryData<Db>(keys.snapshot);
@@ -122,20 +125,31 @@ export const useStopAgent = () => useMutation({ mutationFn: (thread: string) => 
 // Ideas (M4b) and Make it
 export const useCreateIdea = () => useMutation({ mutationFn: (v: Parameters<typeof api.createIdea>[0]) => api.createIdea(v) });
 export const useUpdateIdea = () => useMutation({ mutationFn: (v: { id: ID; patch: Parameters<typeof api.updateIdea>[1] }) => api.updateIdea(v.id, v.patch) });
-export const useToggleBriefItem = () =>
-  useOptimistic(
-    (v: { ideaId: ID; list: 'learnFrom' | 'needs'; itemId: ID }) => api.toggleBriefItem(v.ideaId, v.list, v.itemId),
-    (db, v) => {
-      const i = db.ideas[v.ideaId];
-      if (i) db.ideas[v.ideaId] = { ...i, brief: { ...i.brief, [v.list]: i.brief[v.list].map((x) => (x.id === v.itemId ? { ...x, done: !x.done } : x)) } };
-    },
-  );
 export const useMakeIt = () => useMutation({ mutationFn: (v: Parameters<typeof api.makeIt>[0]) => api.makeIt(v) });
 export const useRemovePieces = () => useMutation({ mutationFn: (ids: ID[]) => api.removePieces(ids) });
 export const useRemoveIdea = () => useMutation({ mutationFn: (id: ID) => api.removeIdea(id) });
 /** The Undo for a removal: puts back the rows it returned. */
 export const useRestoreRows = () => useMutation({ mutationFn: (rows: RemovedRows) => api.restoreRows(rows) });
-export const useUpdateResearch = () => useMutation({ mutationFn: (v: { ideaId: ID; research: IdeaBrief }) => api.updateResearch(v.ideaId, v.research) });
+/** A change to one research line: shows at once, applied to the research as it is now. */
+export const useEditResearch = () =>
+  useOptimistic(
+    (v: { ideaId: ID; change: ResearchChange }) => api.editResearch(v.ideaId, v.change),
+    (db, v) => {
+      const i = db.ideas[v.ideaId];
+      if (i) db.ideas[v.ideaId] = { ...i, brief: applyResearchChange(i.brief, v.change) };
+    },
+    'research',
+  );
+/** A change to one thumbnail concept: shows at once, applied to the concepts as they are now. */
+export const useEditThumbnails = () =>
+  useOptimistic(
+    (v: { outputId: ID; op: ItemOp<NonNullable<Db['outputs'][string]['thumbnails']>[number]> }) => api.editThumbnails(v.outputId, v.op),
+    (db, v) => {
+      const o = db.outputs[v.outputId];
+      if (o) db.outputs[v.outputId] = { ...o, thumbnails: applyItemOp(o.thumbnails ?? [], v.op) };
+    },
+    'thumbnails',
+  );
 export const useSetIdeaLists = () => useMutation({ mutationFn: (v: { ideaId: ID; listIds: ID[] }) => api.setIdeaLists(v.ideaId, v.listIds) });
 export const useCreateList = () => useMutation({ mutationFn: (name: string) => api.createList(name) });
 export const useRemoveList = () => useMutation({ mutationFn: (id: ID) => api.removeList(id) });

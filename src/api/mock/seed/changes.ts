@@ -1,4 +1,4 @@
-import type { AgentChange, ChatMessage, Plan } from '../../../domain/types';
+import type { AgentChange, ChatMessage } from '../../../domain/types';
 import { morningYoutube, pieces, teaser } from './pieces';
 
 const morning = pieces.find((p) => p.id === 'piece-morning-routine');
@@ -70,19 +70,5 @@ export const messages: ChatMessage[] = [
     text: 'Added a LinkedIn teaser for Thu 17 at 08:30. The video is not live then, so the teaser says "out Friday at 19:00", and there is a task to add the link on Fri 18 at 19:00.',
     changeIds: ['ch-mr-teaser', 'ch-mr-teaser-draft'],
     at: '2026-12-12T08:12',
-  },
-];
-
-export const plans: Plan[] = [
-  {
-    id: 'plan-w50',
-    status: 'approved',
-    weekStart: '2026-12-14',
-    version: 2,
-    notes: [],
-    slots: [
-      { id: 'slot-w50-1', publishDate: '2026-12-16', format: 'article', title: 'Why I stopped batch-filming on Sundays', platforms: ['linkedin'], hoursThisWeek: 2, work: [], findIds: [] },
-      { id: 'slot-w50-2', publishDate: '2026-12-17', format: 'short', title: 'My three-tab browser rule', platforms: ['tiktok', 'reels', 'shorts'], hoursThisWeek: 3, work: [], findIds: [] },
-    ],
   },
 ];

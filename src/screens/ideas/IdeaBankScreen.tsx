@@ -1,20 +1,31 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { availableHours } from '../../domain/capacity';
 import { fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES } from '../../domain/format';
-import { formatState, fullyMade, piecesOf, planOrder } from '../../domain/ideas';
+import { isMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
-import { planHours } from '../../domain/planner';
+import type { Db, Idea } from '../../domain/types';
 import { useDb, useToday } from '../../hooks/useDb';
-import { Banner, Button, EmptyState, LinkButton, ListGroup, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
+import { Button, EmptyState, ListGroup, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
 import { WorkingSheet } from './WorkingSheet';
 
+/** What an idea was made as: each piece as "Format · Stage", linking to it. */
+function MadeAs({ db, idea }: { db: Db; idea: Idea }) {
+  const pieces = piecesOf(db, idea);
+  if (pieces.length === 0) return <Text as="span" variant="caption" tone="muted">Not made yet</Text>;
+  return pieces.map((p) => (
+    <Link key={p.id} to={`/pieces/${p.id}`} onClick={(e) => e.stopPropagation()} className="block whitespace-nowrap rounded-tag">
+      <Text as="span" variant="caption" tone="muted">{FORMAT_NAMES[p.format]} · {STAGE_NAMES[p.stage]}</Text>
+    </Link>
+  ));
+}
+
 /**
- * The idea bank: ideas with something still to plan, their why now and where each format stands. Ideas whose formats are all on the board move to "Made into pieces" below.
+ * The idea bank: ideas with nothing made yet, their why now, and what each was made as. Ideas
+ * something was made from move to "Made into pieces" below.
  */
 export function IdeaBankScreen() {
   const db = useDb();
@@ -30,23 +41,17 @@ export function IdeaBankScreen() {
   const { pillars, patterns } = data.settings.strategy;
   // Newest reason first.
   const everything = planOrder(Object.values(data.ideas));
-  const made = everything.filter((i) => fullyMade(data, i));
-  const all = everything.filter((i) => !fullyMade(data, i));
+  const made = everything.filter((i) => isMade(data, i));
+  const all = everything.filter((i) => !isMade(data, i));
   const shown = all.filter(
     (i) =>
       (list === 'all' || i.listIds.includes(list)) &&
       (!pillar || i.pillarId === pillar),
   );
-  const draft = Object.values(data.plans).filter((p) => p.status === 'draft').pop();
 
   return (
     <div className="flex flex-col gap-6">
       <IdeasHeader db={data} />
-      {draft && (
-        <Banner action={<LinkButton size="sm" to={`/ideas/plans/${draft.id}`}>Open plan</LinkButton>}>
-          Draft plan for the week of {fmtDay(draft.weekStart, true)}: {draft.slots.length} ideas, {planHours(draft)} h of {availableHours(draft.weekStart, data)} h.
-        </Banner>
-      )}
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
           label="List"
@@ -61,7 +66,7 @@ export function IdeaBankScreen() {
       {shown.length === 0 ? (
         <EmptyState>{all.length === 0 ? "No ideas yet. Ask the agent for ideas from this morning's finds, or add your own with New idea." : 'No ideas match these filters.'}</EmptyState>
       ) : (
-        <Table label="Ideas" head={<><Th>Idea</Th><Th>Why now</Th><Th>Formats</Th></>}>
+        <Table label="Ideas" head={<><Th>Idea</Th><Th>Why now</Th><Th>Made as</Th></>}>
           {shown.map((i) => {
             return (
               <Tr key={i.id} onClick={() => navigate(`/ideas/${i.id}`)}>
@@ -79,17 +84,7 @@ export function IdeaBankScreen() {
                     </>
                   ) : <Text as="span" variant="caption" tone="faint">No find yet</Text>}
                 </Td>
-                <Td>
-                  {i.formats.map((f) => {
-                    const st = formatState(data, f);
-                    return (
-                      <span key={f.id} className="block whitespace-nowrap">
-                        <Text as="span" variant="caption" tone={st.kind === 'bank' ? 'secondary' : 'muted'}>{FORMAT_NAMES[f.format]} · </Text>
-                        <Text as="span" variant="caption" tone="muted">{st.kind === 'bank' ? 'not planned' : st.kind === 'plan' ? 'in a plan' : STAGE_NAMES[st.piece.stage].toLowerCase()}</Text>
-                      </span>
-                    );
-                  })}
-                </Td>
+                <Td><MadeAs db={data} idea={i} /></Td>
               </Tr>
             );
           })}
@@ -103,9 +98,7 @@ export function IdeaBankScreen() {
               {made.map((i) => (
                 <div key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <Link to={`/ideas/${i.id}`} className="min-w-48 flex-1 rounded-tag"><Text as="span" variant="small">{i.title}</Text></Link>
-                  {piecesOf(data, i).map((p) => (
-                    <Link key={p.id} to={`/pieces/${p.id}`} className="rounded-tag"><Text as="span" variant="caption" tone="muted">{FORMAT_NAMES[p.format]} · {STAGE_NAMES[p.stage]}</Text></Link>
-                  ))}
+                  <MadeAs db={data} idea={i} />
                 </div>
               ))}
             </ListGroup>

@@ -1,8 +1,5 @@
-// Agent tools for the Ideas flow: research_topic, and propose_plan when adding to a plan.
-import { FORMAT_PLATFORMS } from '../../domain/ideas';
-import { fmtDay } from '../../domain/dates';
-import { proposePlan } from '../../domain/planner';
-import type { AgentChange, Format, ID, ISODate, PlanIdea } from '../../domain/types';
+// Agent tools for the Ideas flow: research_topic, suggest_ideas and write_brief.
+import type { AgentChange, Format, ID, ISODate } from '../../domain/types';
 import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store } from './store';
 
@@ -11,7 +8,7 @@ const must = (c: AgentChange | undefined) => {
   return c;
 };
 
-/** research_topic: saves a brief (a Find of kind "brief") to the inbox. */
+/** research_topic: saves a brief (a Find of kind "brief") to Finds. */
 export function researchTopic(store: Store, question: string, findings: { text: string; sourceCount: number }[], sources: string[]) {
   const id = newId('brief');
   const { change } = store.write(
@@ -23,31 +20,6 @@ export function researchTopic(store: Store, question: string, findings: { text: 
     { tool: 'research_topic', summary: `Brief: ${question}`, detail: `${sources.length} sources · ${findings.length} findings`, target: { kind: 'find', id } },
   );
   return { briefId: id, change: must(change) };
-}
-
-/**
- * propose_plan, adding one idea to the draft (a new version). `replace` swaps out a slot;
- * `ignoreCapacity` is "Add it anyway". Returns nothing added if it doesn't fit.
- */
-export function addToPlan(store: Store, planId: ID, idea: PlanIdea, opts: { replace?: ID; ignoreCapacity?: boolean; today?: ISODate } = {}) {
-  const db = store.read();
-  const plan = db.plans[planId];
-  if (!plan || plan.status !== 'draft') throw new Error('That plan is no longer a draft.');
-  const kept = plan.slots.filter((s) => s.id !== opts.replace);
-  const proposal = proposePlan({ weekStart: plan.weekStart, ideas: [idea], taken: kept, ignoreCapacity: opts.ignoreCapacity }, db, opts.today ?? MOCK_TODAY);
-  const added = proposal.slots[0];
-  if (!added) return { added: undefined, proposal };
-  const replaced = plan.slots.find((s) => s.id === opts.replace);
-  const { change } = store.write(
-    (tx) => tx.put('plans', planId, { ...plan, version: plan.version + 1, slots: [...kept, { ...added, id: newId('slot') }] }),
-    {
-      tool: 'propose_plan',
-      summary: replaced ? `Swapped "${replaced.title}" for "${idea.title}"` : `Added "${idea.title}" to the plan`,
-      detail: `${fmtDay(added.publishDate, true)} · ${proposal.planned} h of ${proposal.available} h · v${plan.version + 1}`,
-      target: { kind: 'plan', id: planId },
-    },
-  );
-  return { added, proposal, change: must(change) };
 }
 
 // ---- Ideas (M4b) ----
@@ -74,8 +46,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
         const pillarId = f.topicId ? PILLAR_FOR_TOPIC[f.topicId] : undefined;
         const pillar = tx.db.settings.strategy.pillars.find((p) => p.id === pillarId);
         tx.put('ideas', id, {
-          id, title: f.title, pillarId: pillar?.id,
-          formats: [{ id: newId('fmt'), format, platforms: FORMAT_PLATFORMS[format].filter((p) => tx.db.settings.templates[format].platforms.includes(p)) }],
+          id, title: f.title, notes: '', suggestedFormat: format, pillarId: pillar?.id,
           patternId: counted ? 'pattern-number' : news ? 'pattern-news' : 'pattern-side',
           whyNow: { text: f.why, source: f.source, at: f.savedAt, findIds: [f.id] },
           listIds: [listId], findIds: [f.id],

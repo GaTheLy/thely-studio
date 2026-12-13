@@ -1,15 +1,10 @@
-// The scripted agent on Ideas: research, plans, adding to a plan, and talking about a find.
+// The scripted agent on Ideas: research, ideas from finds, and talking about a find.
 // It only claims what CDE has: topic matches, public counts, numbers the user typed in.
-import { FORMAT_NAMES } from '../../domain/format';
-import { checkOverload, planWeek } from '../../domain/planner';
-import { fmtDay } from '../../domain/dates';
-import type { ChatChoice, ChatMessage, ID, ISODate, PlanIdea } from '../../domain/types';
-import { parseAdd, quotedTitle } from './intents';
+import type { ChatMessage, ID, ISODate } from '../../domain/types';
+import { quotedTitle } from './intents';
 import { scriptedResearch } from './research';
 import type { Store } from './store';
-import { proposePlanTool } from './tools';
-import { addToPlan, researchTopic, suggestIdeas, writeBrief } from './toolsIdeas';
-import { planOrder, toPlanIdea } from '../../domain/ideas';
+import { researchTopic, suggestIdeas, writeBrief } from './toolsIdeas';
 
 export interface IdeasCtx {
   store: Store;
@@ -19,9 +14,6 @@ export interface IdeasCtx {
   step: () => Promise<void>;
   stopped: (thread: string) => boolean;
 }
-
-const draftPlan = (store: Store) => Object.values(store.read().plans).filter((p) => p.status === 'draft').pop();
-const posts = (slots: { platforms: unknown[]; extraOutputs?: unknown[] }[]) => slots.reduce((n, s) => n + s.platforms.length + (s.extraOutputs?.length ?? 0), 0);
 
 /** Research a question. With `ideaId`, the sources and a reading list also go onto that idea's brief. */
 export async function research(ctx: IdeasCtx, thread: string, question: string, ideaId?: ID) {
@@ -61,82 +53,10 @@ export async function research(ctx: IdeasCtx, thread: string, question: string, 
   }
   await ctx.say(
     thread,
-    `I read ${progress.pagesRead} pages across ${sources.length} sources. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} The brief is in your inbox.`,
+    `I read ${progress.pagesRead} pages across ${sources.length} sources. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} The brief is in Finds.`,
     [change.id],
     { attachments: [{ kind: 'brief', id: briefId }] },
   );
-}
-
-export async function plan(ctx: IdeasCtx, thread: string, briefId?: ID) {
-  const db = ctx.store.read();
-  if (!Object.values(db.finds).some((f) => f.kind === 'find')) {
-    return ctx.say(thread, "Your inbox is empty, so I have nothing to plan from yet. Add a research topic in Workspace, and new finds arrive each morning. You can also ask me to research a question with \"Research: …\".");
-  }
-  // Each format still in the bank is a candidate (re-planning reconsiders the draft's own too); pieces stay out.
-  const bank = planOrder(Object.values(db.ideas)).flatMap((i) => i.formats.filter((f) => !f.pieceId).map((f) => toPlanIdea(i, f)));
-  if (bank.length === 0) {
-    return ctx.say(thread, 'There are no ideas in your bank to plan yet. Ask me for ideas from this morning\'s finds, or add your own with New idea.');
-  }
-  const { weekStart, skipped } = planWeek(db, ctx.today);
-  const ideas: PlanIdea[] = bank.map((idea, i) => (briefId && i === 0 ? { ...idea, findIds: [...idea.findIds, briefId] } : idea));
-  const { proposal, change } = proposePlanTool(ctx.store, { weekStart, ideas }, ctx.today);
-  const full = skipped
-    ? `The week of ${fmtDay(skipped.weekStart, true)} is already full (${skipped.committed} h planned of your ${db.settings.weeklyHours}), so this is for the week of ${fmtDay(weekStart, true)}.`
-    : `This is for the week of ${fmtDay(weekStart, true)}.`;
-  await ctx.say(
-    thread,
-    `${full} ${proposal.slots.length} pieces and ${posts(proposal.slots)} posts, ${proposal.planned} h of the ${proposal.available} h you have left. ${foldLeftOut(proposal.notes).join(' ')} Open the plan to edit anything, then approve it when it looks right.`,
-    [change.id],
-  );
-}
-
-/** "Add …" with a draft plan: add it if it fits; if not, change nothing and offer choices. */
-export async function add(ctx: IdeasCtx, thread: string, text: string) {
-  const parsed = parseAdd(text);
-  const draft = draftPlan(ctx.store);
-  if (!parsed || !draft) return false;
-  const db = ctx.store.read();
-  const idea: PlanIdea = { title: parsed.title || `New ${FORMAT_NAMES[parsed.format].toLowerCase()}`, format: parsed.format, platforms: db.settings.templates[parsed.format].platforms, findIds: [] };
-  const check = checkOverload(draft, { add: idea }, db, ctx.today);
-  if (check.ok) {
-    const { added, proposal, change } = addToPlan(ctx.store, draft.id, idea, { today: ctx.today });
-    if (added && change) await ctx.say(thread, `Added "${idea.title}" for ${fmtDay(added.publishDate, true)}. It fits: ${proposal.planned} h of ${proposal.available} h.`, [change.id]);
-    return true;
-  }
-  const choice: ChatChoice = { kind: 'overload', planId: draft.id, idea, plannedAfter: check.plannedAfter, available: check.available, options: check.options };
-  await ctx.say(
-    thread,
-    `"${idea.title}" would add ${check.added} h this week. That makes ${check.plannedAfter} h planned of ${check.available} h, ${check.plannedAfter - check.available} h over. I haven't added it. Pick what you'd like:`,
-    [],
-    { choice },
-  );
-  return true;
-}
-
-export async function choose(ctx: IdeasCtx, messageId: ID, optionId: string) {
-  const msg = ctx.store.read().messages[messageId];
-  const choice = msg?.choice;
-  if (!msg || !choice || choice.resolved) throw new Error('That choice is already made.');
-  ctx.store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved: optionId } }));
-  if (optionId === 'dismissed') return ctx.say(msg.thread, 'Okay. The plan stays as it is.');
-
-  const db = ctx.store.read();
-  const draft = db.plans[choice.planId];
-  const last = draft?.slots[draft.slots.length - 1];
-  const idea = optionId === 'smaller' ? { ...choice.idea, format: 'short' as const, platforms: db.settings.templates.short.platforms } : choice.idea;
-  // Choices were offered because they fit; only "anyway" ignores capacity.
-  const { added, proposal, change } = addToPlan(ctx.store, choice.planId, idea, {
-    replace: optionId === 'swap' ? last?.id : undefined,
-    ignoreCapacity: optionId === 'anyway',
-    today: ctx.today,
-  });
-  if (!added || !change) return ctx.say(msg.thread, `I couldn't fit "${idea.title}" after all. The plan hasn't changed.`);
-  const total = `${proposal.planned} h of ${proposal.available} h`;
-  const text =
-    optionId === 'smaller' ? `Added "${idea.title}" as a short, for ${fmtDay(added.publishDate, true)}. ${total}.`
-    : optionId === 'swap' ? `Swapped "${last?.title}" for "${idea.title}". "${last?.title}" is still in your inbox. ${total}.`
-    : `Added "${idea.title}" anyway, for ${fmtDay(added.publishDate, true)}. The week is ${proposal.planned - proposal.available} h over: ${total}.`;
-  await ctx.say(msg.thread, text, [change.id]);
 }
 
 /** "Talk about this" on a find: what CDE knows about it, and nothing more. */
@@ -161,7 +81,7 @@ export async function ideas(ctx: IdeasCtx, thread: string) {
 }
 
 /** "Left out" notes, one per idea, read badly in a row: keep the first and count the rest. */
-function foldLeftOut(notes: string[]) {
+export function foldLeftOut(notes: string[]) {
   const left = notes.filter((n) => n.startsWith('Left out'));
   if (left.length <= 1) return notes;
   const rest = notes.filter((n) => !n.startsWith('Left out'));

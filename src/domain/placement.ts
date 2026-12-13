@@ -43,8 +43,8 @@ export function placePiece(req: PlanIdea, db: Db, today: ISODate, taken: Slot[] 
 export function placeAt(req: PlanIdea, publishDate: ISODate, db: Db, today: ISODate): Placement {
   const weekStart = weekStartOf(publishDate);
   const { work, hoursThisWeek } = reworkSlot({ format: req.format, publishDate }, weekStart, db, today);
-  const { ideaId, ideaFormatId } = req;
-  return placed({ publishDate, format: req.format, title: req.title, platforms: req.platforms, hoursThisWeek, work, findIds: req.findIds, extraOutputs: req.extraOutputs, ...(ideaId ? { ideaId, ideaFormatId } : {}) }, weekStart, db);
+  const { ideaId } = req;
+  return placed({ publishDate, format: req.format, title: req.title, platforms: req.platforms, hoursThisWeek, work, findIds: req.findIds, extraOutputs: req.extraOutputs, ...(ideaId ? { ideaId } : {}) }, weekStart, db);
 }
 
 /** Does the week hold this placement? If not, the choices: the next date that fits, a short, or going ahead. */

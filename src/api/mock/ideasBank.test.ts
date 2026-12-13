@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { createMockApi } from '.';
-import { formatState, inPlan } from '../../domain/ideas';
 
 const fast = () => createMockApi({ latency: [0, 0], agentDelay: [0, 0] });
 const settle = () => new Promise((r) => setTimeout(r, 30));
@@ -34,82 +33,50 @@ test('an idea is researched in its own thread; the writing waits for the piece',
   expect(thread.at(-1)?.text).toContain('written on the piece');
 });
 
-test('a plan from ideas approves into pieces with a starter script for their format, and prep tasks; Undo removes it all', async () => {
+test('Make it turns one idea into two pieces with dated posts, work days and prep once; Undo removes them', async () => {
   const api = fast();
-  await api.sendMessage('ideas', 'Plan next week');
-  await settle();
+  const ids = await api.makeIt({ ideaId: 'idea-desk-300', pieces: [
+    { format: 'carousel', platforms: ['instagram', 'linkedin'], publishDate: '2026-12-13' },
+    { format: 'short', platforms: ['tiktok', 'reels', 'shorts'], publishDate: '2026-12-26' },
+  ] });
   let db = await api.getSnapshot();
-  const plan = Object.values(db.plans).find((p) => p.status === 'draft');
-  expect(plan?.slots.map((s) => s.ideaFormatId)).toEqual(['fmt-four-day-short', 'fmt-calendar-article', 'fmt-desk-300-carousel', 'fmt-calendar-video']);
-  // The desk idea's carousel is planned; its short didn't fit this week, so it stays in the bank.
-  const deskIdea = db.ideas['idea-desk-300'];
-  if (!deskIdea) throw new Error('missing idea');
-  expect(deskIdea.formats.map((f) => formatState(db, f).kind)).toEqual(['plan', 'bank']);
-  expect(inPlan(deskIdea, db)).toBe(false);
-
-  const change = await api.approvePlan(plan?.id ?? '');
+  expect(ids.map((id) => [db.pieces[id]?.format, db.pieces[id]?.stage, db.pieces[id]?.ideaId])).toEqual([['carousel', 'queued', 'idea-desk-300'], ['short', 'queued', 'idea-desk-300']]);
+  expect(Object.values(db.outputs).filter((o) => ids.includes(o.pieceId)).map((o) => o.scheduledAt)).toEqual(['2026-12-13T12:00', '2026-12-13T08:30', '2026-12-26T12:00', '2026-12-26T12:00', '2026-12-26T18:00']);
+  expect(Object.values(db.blocks).filter((b) => b.pieceId === ids[1]).map((b) => `${b.kind} ${b.date}`)).toEqual(['shoot 2026-12-23', 'edit 2026-12-24']);
+  expect(Object.values(db.tasks).filter((t) => ids.includes(t.pieceId)).map((t) => t.pieceId)).toEqual([ids[0], ids[0]]);
+  expect(ids.every((id) => db.scripts[id]?.blocks.length === 0)).toBe(true);
+  expect(Object.values(db.changes).some((c) => c.target && ids.includes(c.target.id))).toBe(false);
+  await api.removePieces(ids);
   db = await api.getSnapshot();
-  const desk = Object.values(db.pieces).find((p) => p.ideaFormatId === 'fmt-desk-300-carousel');
-  expect(desk?.ideaId).toBe('idea-desk-300');
-  expect(db.ideas['idea-desk-300']?.formats[0]?.pieceId).toBe(desk?.id);
-  const script = db.scripts[desk?.id ?? '']?.blocks ?? [];
-  // The agent's starter for a carousel: a hook from the idea's pattern, the slides, a close; all its own, so it can still refine them.
-  expect(script.filter((b) => b.section).map((b) => b.section)).toEqual(['Hook', 'Slides', 'Close']);
-  expect(script[1]?.audio).toBe("I tried it so you don't have to: a desk under $300 that doesn't look cheap.");
-  expect(script.every((b) => b.author === 'agent' && !b.userEdited)).toBe(true);
-  const tasks = Object.values(db.tasks).filter((t) => t.pieceId === desk?.id).map((t) => t.title);
-  expect(tasks).toEqual(['Read: Wirecutter: the best cheap office chairs', 'Shoot six photos from the same angle at the same time of day']);
-
-  await api.undoChange(change.id);
-  db = await api.getSnapshot();
-  expect(Object.values(db.pieces).some((p) => p.planId === plan?.id)).toBe(false);
-  expect(db.ideas['idea-desk-300']?.formats.some((f) => f.pieceId)).toBe(false);
-  expect(Object.values(db.tasks).some((t) => t.title.startsWith('Read: Wirecutter'))).toBe(false);
+  expect(ids.some((id) => db.pieces[id] || Object.values(db.outputs).some((o) => o.pieceId === id) || Object.values(db.blocks).some((b) => b.pieceId === id) || Object.values(db.tasks).some((t) => t.pieceId === id))).toBe(false);
 });
 
-test('Add to plan starts a draft when there is none, without a receipt', async () => {
+test('a piece with a post already out can\'t be removed', async () => {
   const api = fast();
-  const before = Object.keys((await api.getSnapshot()).changes).length;
-  const planId = await api.addIdeaToPlan('idea-monitor-arm', 'fmt-monitor-arm');
-  const db = await api.getSnapshot();
-  expect(db.plans[planId]?.slots.map((s) => s.ideaId)).toEqual(['idea-monitor-arm']);
-  // Its work fills Wed 23 and Thu 24, so Thursday (the desk pillar's day) is taken; the next free day is Sat 26.
-  expect(db.plans[planId]?.slots[0]?.publishDate).toBe('2026-12-26');
-  expect(Object.keys(db.changes)).toHaveLength(before);
+  await expect(api.removePieces(['piece-desk-tour'])).rejects.toThrow('already out');
 });
 
-test('two formats of one idea become two pieces; reading and needs come once, with the first', async () => {
+test('an idea is removed only while nothing is made from it, and comes back with restore', async () => {
   const api = fast();
-  const p1 = await api.addIdeaToPlan('idea-desk-300', 'fmt-desk-300-carousel');
-  await api.addIdeaToPlan('idea-desk-300', 'fmt-desk-300-short');
-  await api.approvePlan(p1);
-  const db = await api.getSnapshot();
-  const pieces = Object.values(db.pieces).filter((p) => p.ideaId === 'idea-desk-300');
-  expect(pieces.map((p) => p.format).sort()).toEqual(['carousel', 'short']);
-  const prep = Object.values(db.tasks).filter((t) => pieces.some((p) => p.id === t.pieceId) && t.title.startsWith('Read:'));
-  expect(prep).toHaveLength(1);
-  expect(db.ideas['idea-desk-300']?.formats.every((f) => f.pieceId && f.startedAt)).toBe(true);
+  const rows = await api.removeIdea('idea-phone-room');
+  expect((await api.getSnapshot()).ideas['idea-phone-room']).toBeUndefined();
+  await api.restoreRows(rows);
+  expect((await api.getSnapshot()).ideas['idea-phone-room']?.title).toBe('Phone in another room: what 30 days did to my focus');
+  const made = Object.values((await api.getSnapshot()).pieces)[0]?.ideaId ?? '';
+  await expect(api.removeIdea(made)).rejects.toThrow('already made');
 });
 
-test('a new piece from the board belongs to an idea: one you pick, or a new one', async () => {
-  const api = fast();
-  const fromIdea = await api.createPiece({ title: '', format: 'carousel', ideaId: 'idea-desk-300', ideaFormatId: 'fmt-desk-300-carousel' });
-  const fresh = await api.createPiece({ title: 'Cooking for one', format: 'short' });
-  const db = await api.getSnapshot();
-  const a = db.pieces[fromIdea];
-  expect([a?.title, a?.ideaFormatId]).toEqual(["A desk under $300 that doesn't look cheap", 'fmt-desk-300-carousel']);
-  // The user's own piece starts empty; asking the agent for a first draft fills it.
-  expect(db.scripts[fromIdea]?.blocks).toEqual([]);
-  const b = db.pieces[fresh];
-  const idea = b?.ideaId ? db.ideas[b.ideaId] : undefined;
-  expect([idea?.title, idea?.formats.map((f) => [f.format, f.pieceId])]).toEqual(['Cooking for one', [['short', fresh]]]);
-  // Every piece in the seed belongs to an idea too.
-  expect(Object.values(db.pieces).every((p) => p.ideaId && db.ideas[p.ideaId])).toBe(true);
+test('every seed piece belongs to an idea, and ideas carry notes', async () => {
+  const db = await fast().getSnapshot();
+  expect(Object.values(db.pieces).every((p) => db.ideas[p.ideaId])).toBe(true);
+  expect(Object.values(db.ideas).every((i) => typeof i.notes === 'string' && !('formats' in i))).toBe(true);
+  expect('plans' in db).toBe(false);
 });
 
 test('a first draft on an empty piece is a starter script with a receipt; it never writes over lines', async () => {
   const api = fast();
-  const id = await api.createPiece({ title: 'Cooking for one', format: 'short' });
+  const ideaId = await api.createIdea({ title: 'Cooking for one' });
+  const [id = ''] = await api.makeIt({ ideaId, pieces: [{ format: 'short', platforms: ['tiktok'], publishDate: '2026-12-26' }] });
   await api.sendMessage(`piece:${id}`, 'Write a first draft');
   await settle();
   const db = await api.getSnapshot();

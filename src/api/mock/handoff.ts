@@ -1,45 +1,38 @@
-// The handoff: one format of an idea becomes a piece. Plan approval and Board > New piece both
+// The handoff: an idea is made into a piece. The user's Make it and the agent's make_pieces both
 // come through here. The idea's finds come along and its reading and needs become prep tasks;
-// the writing (script, captions) starts here, on the piece.
+// the writing (script, captions) starts here, on the piece, from an empty script.
 import { PLATFORM_NAMES } from '../../domain/board';
-import { firstToBoard, formatOf, prepTasks } from '../../domain/ideas';
-import { starterScript } from './starter';
+import { firstToBoard, prepTasks } from '../../domain/ideas';
 import { DEFAULT_POST_TIMES } from '../../domain/planner';
-import type { Author, Format, ID, IdeaFormat, ISODate, Output, PlanSlot, Platform } from '../../domain/types';
-import { mockNow } from './clock';
+import type { Author, Format, ID, ISODate, Output, PlanSlot, Platform } from '../../domain/types';
 import { newId, type Tx } from './store';
 
 export interface StartPiece {
   ideaId: ID;
-  /** Which format of the idea. A missing one, or a plan row whose format was changed, adds that format to the idea. */
-  ideaFormatId?: ID;
-  title: string;
+  /** Defaults to the idea's title. */
+  title?: string;
   format: Format;
   platforms: Platform[];
   extraOutputs?: PlanSlot['extraOutputs'];
   publishDate?: ISODate;
-  planId?: ID;
   findIds: ID[];
   createdBy: Author;
-  /** The agent starts the script with an outline for the format (plan approval); otherwise it starts empty. */
-  starter?: boolean;
 }
 
 export function startPiece(tx: Tx, s: StartPiece): ID {
   const idea = tx.must('ideas', s.ideaId);
-  const existing = formatOf(idea, s.ideaFormatId);
-  const fmt: IdeaFormat = existing && existing.format === s.format ? existing : { id: newId('fmt'), format: s.format, platforms: s.platforms };
+  // Before the piece exists: only the first piece made from the idea gets its prep.
+  const first = firstToBoard(tx.db, idea);
   const pieceId = newId('piece');
   const t = tx.db.settings.templates[s.format];
   const findIds = [...new Set([...s.findIds, ...idea.findIds])];
   const topicId = findIds.map((f) => tx.db.finds[f]?.topicId).find(Boolean);
 
   tx.put('pieces', pieceId, {
-    id: pieceId, title: s.title.trim() || idea.title, format: s.format, stage: 'queued', targetDate: s.publishDate,
-    scriptStyle: t.scriptStyle, hasShotList: t.shotList, planId: s.planId, findIds, topicId, createdBy: s.createdBy,
-    ideaId: idea.id, ideaFormatId: fmt.id,
+    id: pieceId, title: s.title?.trim() || idea.title, format: s.format, stage: 'queued', targetDate: s.publishDate,
+    scriptStyle: t.scriptStyle, hasShotList: t.shotList, findIds, topicId, createdBy: s.createdBy, ideaId: idea.id,
   });
-  tx.put('scripts', pieceId, { pieceId, version: 1, blocks: s.starter ? starterScript(idea, s.format, newId) : [] });
+  tx.put('scripts', pieceId, { pieceId, version: 1, blocks: [] });
   const add = (platform: Platform, kind: Output['kind'], label: string) => {
     const id = newId('out');
     tx.put('outputs', id, {
@@ -49,14 +42,23 @@ export function startPiece(tx: Tx, s: StartPiece): ID {
   };
   s.platforms.forEach((p) => add(p, 'main', PLATFORM_NAMES[p]));
   s.extraOutputs?.forEach((x) => add(x.platform, x.kind, x.label));
-  // Reading and needs belong to the idea: only its first piece gets them, so nothing is done twice.
-  if (s.publishDate && firstToBoard(idea)) {
+  if (s.publishDate && first) {
     for (const p of prepTasks(idea, s.publishDate)) {
       const id = newId('task');
       tx.put('tasks', id, { id, pieceId, title: p.title, due: p.due, done: false, source: { kind: 'agent' } });
     }
   }
-  const started = { ...fmt, pieceId, startedAt: mockNow() };
-  tx.put('ideas', idea.id, { ...idea, formats: existing && existing.id === fmt.id ? idea.formats.map((f) => (f.id === fmt.id ? started : f)) : [...idea.formats, started] });
   return pieceId;
+}
+
+/** One piece per row, each with its work days on the calendar (shoots at 07:00, exports due at 18:00). */
+export function makePieces(tx: Tx, ideaId: ID, rows: Omit<PlanSlot, 'id'>[], createdBy: Author): ID[] {
+  return rows.map((r) => {
+    const pieceId = startPiece(tx, { ideaId, title: r.title, format: r.format, platforms: r.platforms, extraOutputs: r.extraOutputs, publishDate: r.publishDate, findIds: r.findIds, createdBy });
+    for (const w of r.work) {
+      const id = newId('wb');
+      tx.put('blocks', id, { id, pieceId, kind: w.kind, date: w.date, hours: w.hours, time: w.kind === 'shoot' ? '07:00' : w.kind === 'export-due' ? '18:00' : undefined });
+    }
+    return pieceId;
+  });
 }

@@ -240,9 +240,21 @@ describe('ideas', () => {
     const brief = emptyBrief();
     brief.needs = [{ id: 'n1', text: 'Shoot the desk at golden hour', done: false }];
     brief.learnFrom = [{ id: 'l1', title: 'Wirecutter guide', why: 'prices', done: true }];
-    const idea = { id: 'i1', title: 'Desk', formats: [], listIds: [], findIds: [], brief, createdBy: 'agent' as const, createdAt: '2026-12-12T07:00' };
+    const idea = { id: 'i1', title: 'Desk', notes: '', listIds: [], findIds: [], brief, createdBy: 'agent' as const, createdAt: '2026-12-12T07:00' };
     expect(prepTasks(idea, '2026-12-24')).toEqual([{ title: 'Shoot the desk at golden hour', due: '2026-12-22T09:00' }]);
     expect(FORMAT_PLATFORMS.short).not.toContain('medium');
     expect(FORMAT_PLATFORMS.article).toEqual(['linkedin', 'medium']);
+  });
+
+  test('what an idea became comes from its pieces; the rest are still to make, newest reason first', async () => {
+    const { isMade, piecesOf, platformsFor, toMake } = await import('./ideas');
+    const made = db.ideas['idea-morning-routine'];
+    if (!made) throw new Error('idea-morning-routine');
+    expect(piecesOf(db, made).map((p) => p.id)).toEqual(['piece-morning-routine']);
+    expect(isMade(db, made)).toBe(true);
+    expect(toMake(db).map((i) => i.id)).toEqual(['idea-four-day', 'idea-calendar-article', 'idea-desk-300', 'idea-calendar-video', 'idea-monitor-arm', 'idea-phone-room']);
+    expect(platformsFor(db, 'short')).toEqual(['tiktok', 'reels', 'shorts']);
+    const odd = { ...db, settings: { ...db.settings, templates: { ...db.settings.templates, article: { ...db.settings.templates.article, platforms: ['youtube' as const] } } } };
+    expect(platformsFor(odd, 'article')).toEqual(['linkedin']);
   });
 });

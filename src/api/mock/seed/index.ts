@@ -1,5 +1,5 @@
 import type { Db, ID } from '../../../domain/types';
-import { changes, messages, plans } from './changes';
+import { changes, messages } from './changes';
 import { finds, topics } from './finds';
 import { ideaLists, ideas, ideasForPieces } from './ideas';
 import { historyOutputs, historyPieces, results } from './history';
@@ -13,25 +13,23 @@ const by = <T,>(rows: T[], key: (r: T) => ID): Record<ID, T> => Object.fromEntri
 
 /** "Mira's studio" on Sat 12 Dec 2026. A fresh copy every call. */
 export function seedDb(): Db {
-  const allOutputs = [...outputs, ...historyOutputs];
-  const board = ideasForPieces([...pieces, ...historyPieces], allOutputs);
+  const allPieces = [...pieces, ...historyPieces];
   return structuredClone({
     settings: seedSettings,
-    pieces: byId(board.pieces),
-    outputs: byId(allOutputs),
+    pieces: byId(allPieces),
+    outputs: byId([...outputs, ...historyOutputs]),
     blocks: byId(blocks),
     scripts: by(scripts, (s) => s.pieceId),
     shots: byId(shots),
     topics: byId(topics),
     finds: byId(finds),
-    plans: byId(plans),
     tasks: byId(tasks),
     results: by(results, (r) => r.outputId),
     messages: byId(messages),
     changes: byId(changes),
-    ideas: byId([...ideas, ...board.ideas]),
+    ideas: byId([...ideas, ...ideasForPieces(allPieces)]),
     ideaLists: byId(ideaLists),
-    meta: { version: 8 },
+    meta: { version: 9 },
   });
 }
 
@@ -40,7 +38,7 @@ export function emptyDb(): Db {
   return structuredClone({
     settings: emptySettings,
     pieces: {}, outputs: {}, blocks: {}, scripts: {}, shots: {}, topics: {}, finds: {},
-    plans: {}, tasks: {}, results: {}, messages: {}, changes: {}, ideas: {}, ideaLists: {},
-    meta: { version: 8 },
+    tasks: {}, results: {}, messages: {}, changes: {}, ideas: {}, ideaLists: {},
+    meta: { version: 9 },
   });
 }

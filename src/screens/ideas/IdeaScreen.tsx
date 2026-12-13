@@ -3,12 +3,11 @@ import { fmtDay } from '../../domain/dates';
 import { useDb, useUpdateIdea } from '../../hooks/useDb';
 import { EditableText, EmptyState, Field, Select, Skeleton, Text } from '../../ui';
 import { BriefLists } from './BriefLists';
-import { IdeaFormats } from './IdeaFormats';
 
 /**
- * One idea, zoomed in: the story (pillar, pattern, why now), the formats it'll be told in and
- * where each stands, and the research they share. The writing happens on each piece once it's
- * on the board. Its own conversation with the agent (research) is beside it.
+ * One idea, zoomed in: the story (pillar, pattern, why now) and its research, shared by every
+ * piece made from it. The writing happens on each piece once it's made. Its own conversation
+ * with the agent (research) is beside it.
  */
 export function IdeaScreen() {
   const { ideaId = '' } = useParams();
@@ -49,7 +48,6 @@ export function IdeaScreen() {
         </Text>
       </div>
 
-      <IdeaFormats db={data} idea={idea} />
       <BriefLists idea={idea} />
     </div>
   );

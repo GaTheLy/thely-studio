@@ -2,9 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { boardColumns } from '../../domain/board';
 import { createMockApi } from '.';
 import { MOCK_TODAY } from './clock';
+import { proposePlan } from '../../domain/planner';
 import { WEEK_IDEAS } from './planIdeas';
+import { seedDb } from './seed';
 import { createStore } from './store';
-import { DayOffError, proposePlanTool, queuePlan, reschedule, resolveSlip } from './tools';
+import { DayOffError, makePiecesTool, reschedule, resolveSlip } from './tools';
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -22,6 +24,21 @@ describe('seed', () => {
     expect(Object.values(db.changes).filter((c) => c.at.startsWith(MOCK_TODAY))).toHaveLength(3);
     expect(Object.values(db.shots).filter((s) => s.pieceId === 'piece-shortcut')).toHaveLength(9);
   });
+});
+
+test('saved data from before ideas lost their formats is replaced by the seed', async () => {
+  // Node has no localStorage, so this goes through the same load path with storage in memory:
+  // an old save under the old key, and the old shape saved under the new key while the app was changing.
+  const seed = seedDb();
+  const v8 = { meta: { version: 8 }, plans: {}, ideas: { x: { formats: [] } } };
+  const oldShape = { ...seed, plans: {}, ideas: Object.fromEntries(Object.values(seed.ideas).map((i) => [i.id, { ...i, notes: undefined, formats: [] }])) };
+  for (const [key, data] of [['cde.db.v8', v8], ['cde.db.v9', oldShape]] as const) {
+    const storage = memory();
+    storage.setItem(key, JSON.stringify(data));
+    const db = await createMockApi({ storage, latency: [0, 0], agentDelay: [0, 0] }).getSnapshot();
+    expect(db.ideas['idea-desk-300']?.notes).toBeTypeOf('string');
+    expect('plans' in db).toBe(false);
+  }
 });
 
 describe('writes and undo', () => {
@@ -90,29 +107,27 @@ describe('writes and undo', () => {
 });
 
 describe('agent tools', () => {
-  test('approving the plan queues 4 pieces and 7 posts, nothing on days off, all undoable', () => {
+  test('make_pieces makes the week\'s 4 pieces and 7 posts, nothing on days off, all undoable', () => {
     const store = createStore();
-    const { planId } = proposePlanTool(store, { weekStart: '2026-12-21', ideas: WEEK_IDEAS });
-    const before = Object.keys(store.read().pieces).length;
-    const change = queuePlan(store, planId);
     const db = store.read();
-    const created = Object.values(db.pieces).filter((p) => p.planId === planId);
-    expect(change).toMatchObject({ tool: 'queue_plan', summary: 'Queued 4 pieces, 7 posts' });
-    expect(created).toHaveLength(4);
-    expect(created.every((p) => p.stage === 'queued' && p.createdBy === 'agent')).toBe(true);
-    const ids = new Set(created.map((p) => p.id));
-    const outs = Object.values(db.outputs).filter((o) => ids.has(o.pieceId));
-    const blocks = Object.values(db.blocks).filter((b) => ids.has(b.pieceId));
+    const ideaOf = (title: string) => Object.values(db.ideas).find((i) => i.title === title)?.id ?? '';
+    const rows = proposePlan({ weekStart: '2026-12-21', ideas: WEEK_IDEAS }, db, MOCK_TODAY).slots.map((s) => ({ ...s, ideaId: ideaOf(s.title) }));
+    const before = Object.keys(db.pieces).length;
+    const { ids, change } = makePiecesTool(store, rows, { summary: 'Made 4 pieces, 7 posts', detail: 'Week of Mon 21 Dec' });
+    const after = store.read();
+    expect(change.tool).toBe('make_pieces');
+    const created = ids.map((id) => after.pieces[id]);
+    expect(created.map((p) => [p?.stage, p?.createdBy, p?.ideaId])).toEqual(rows.map((r) => ['queued', 'agent', r.ideaId]));
+    const outs = Object.values(after.outputs).filter((o) => ids.includes(o.pieceId));
+    const blocks = Object.values(after.blocks).filter((b) => ids.includes(b.pieceId));
     expect(outs).toHaveLength(7);
+    expect(blocks.length).toBeGreaterThan(0);
     const days = [...outs.map((o) => o.scheduledAt?.slice(0, 10)), ...blocks.map((b) => b.date)];
     expect(days).not.toContain('2026-12-25');
     expect(days).not.toContain('2026-12-31');
-    expect(db.plans[planId]?.status).toBe('approved');
-    expect(() => queuePlan(store, planId)).toThrow('Only a draft plan');
 
     store.undo(change.id);
     expect(Object.keys(store.read().pieces)).toHaveLength(before);
-    expect(store.read().plans[planId]?.status).toBe('draft');
   });
 
   test('reschedule refuses a day off unless told', () => {

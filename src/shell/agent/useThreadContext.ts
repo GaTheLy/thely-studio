@@ -8,7 +8,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /**
  * Which conversation the panel shows, and what the agent is looking at:
  * each piece and each idea has its own thread; the board and calendar share one;
- * the idea bank, inbox and plans share another.
+ * the idea bank and finds share another.
  */
 export function useThreadContext(db: Db | undefined) {
   const matches = useMatches();
@@ -17,7 +17,6 @@ export function useThreadContext(db: Db | undefined) {
   const leaf = matches[matches.length - 1];
   const path = leaf?.pathname ?? '';
   const ideaId = path.startsWith('/ideas/') && leaf?.params.ideaId ? leaf.params.ideaId : undefined;
-  const planId = leaf?.params.planId;
   const pieceId = path.startsWith('/pieces/') ? leaf?.params.id : undefined;
 
   if (pieceId) {
@@ -28,10 +27,7 @@ export function useThreadContext(db: Db | undefined) {
     return { thread: `piece:${pieceId}`, context: script ? `${what} v${script.version}${comments ? `, ${comments} ${comments === 1 ? 'comment' : 'comments'}` : ''}` : (db?.pieces[pieceId]?.title ?? 'this piece') };
   }
   if (ideaId) return { thread: `idea:${ideaId}`, context: db?.ideas[ideaId]?.title ?? 'this idea' };
-  if (path.startsWith('/ideas')) {
-    const plan = planId ? db?.plans[planId] : undefined;
-    return { thread: 'ideas', context: plan ? `plan for the week of ${fmtDay(plan.weekStart, true)}` : 'your idea bank, inbox and plans' };
-  }
+  if (path.startsWith('/ideas')) return { thread: 'ideas', context: 'your ideas and finds' };
   if (path === '/calendar') {
     const date = params.get('date') ?? `${params.get('month') ?? today.slice(0, 7)}-01`;
     return { thread: 'board', context: params.get('view') === 'week' ? `week of ${fmtDay(weekStartOf(date), true)}` : (MONTHS[Number(date.slice(5, 7)) - 1] ?? 'calendar') };

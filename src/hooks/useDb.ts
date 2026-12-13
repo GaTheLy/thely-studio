@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
-import type { ResearchProgress } from '../api/types';
-import type { Db, Format, ID, ISODate, ISODateTime, PlanSlot, Settings, Stage } from '../domain/types';
+import type { RemovedRows, ResearchProgress } from '../api/types';
+import type { Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -92,7 +92,6 @@ export const useToggleTask = () =>
     },
   );
 
-export const useCreatePiece = () => useMutation({ mutationFn: (v: Parameters<typeof api.createPiece>[0]) => api.createPiece(v) });
 export const useAddOutput = () => useMutation({ mutationFn: (v: { pieceId: ID; output: Parameters<typeof api.addOutput>[1] }) => api.addOutput(v.pieceId, v.output) });
 export const useRemoveOutput = () => useMutation({ mutationFn: (id: ID) => api.removeOutput(id) });
 
@@ -101,24 +100,10 @@ export function useResearchProgress(thread: string) {
   return useQuery({ queryKey: keys.progress(thread), queryFn: () => null as ResearchProgress | null, initialData: null, staleTime: Infinity });
 }
 
-export const useApprovePlan = () => useMutation({ mutationFn: (planId: ID) => api.approvePlan(planId) });
 export const useChooseOption = () => useMutation({ mutationFn: (v: { messageId: ID; optionId: string }) => api.chooseOption(v.messageId, v.optionId) });
 export const useStopAgent = () => useMutation({ mutationFn: (thread: string) => api.stopAgent(thread) });
-export const useUpdatePlanSlot = () => useMutation({ mutationFn: (v: { planId: ID; slotId: ID; patch: Partial<PlanSlot> }) => api.updatePlanSlot(v.planId, v.slotId, v.patch) });
-export const useAddPlanSlot = () => useMutation({ mutationFn: (v: { planId: ID; slot?: Partial<Omit<PlanSlot, 'id'>> }) => api.addPlanSlot(v.planId, v.slot) });
-export const useRemovePlanSlot = () => useMutation({ mutationFn: (v: { planId: ID; slotId: ID }) => api.removePlanSlot(v.planId, v.slotId) });
-export const useReorderPlanSlots = () =>
-  useOptimistic(
-    (v: { planId: ID; ids: ID[] }) => api.reorderPlanSlots(v.planId, v.ids),
-    (db, v) => {
-      const p = db.plans[v.planId];
-      if (!p) return;
-      const byId = new Map(p.slots.map((s) => [s.id, s]));
-      db.plans[v.planId] = { ...p, slots: v.ids.flatMap((i) => byId.get(i) ?? []) };
-    },
-  );
 
-// Ideas (M4b)
+// Ideas (M4b) and Make it
 export const useCreateIdea = () => useMutation({ mutationFn: (v: Parameters<typeof api.createIdea>[0]) => api.createIdea(v) });
 export const useUpdateIdea = () => useMutation({ mutationFn: (v: { id: ID; patch: Parameters<typeof api.updateIdea>[1] }) => api.updateIdea(v.id, v.patch) });
 export const useToggleBriefItem = () =>
@@ -129,10 +114,11 @@ export const useToggleBriefItem = () =>
       if (i) db.ideas[v.ideaId] = { ...i, brief: { ...i.brief, [v.list]: i.brief[v.list].map((x) => (x.id === v.itemId ? { ...x, done: !x.done } : x)) } };
     },
   );
-export const useAddIdeaToPlan = () => useMutation({ mutationFn: (v: { ideaId: ID; formatId: ID }) => api.addIdeaToPlan(v.ideaId, v.formatId) });
-export const useAddIdeaFormat = () => useMutation({ mutationFn: (v: { ideaId: ID; format: Format }) => api.addIdeaFormat(v.ideaId, v.format) });
-export const useUpdateIdeaFormat = () => useMutation({ mutationFn: (v: { ideaId: ID; formatId: ID; patch: Parameters<typeof api.updateIdeaFormat>[2] }) => api.updateIdeaFormat(v.ideaId, v.formatId, v.patch) });
-export const useRemoveIdeaFormat = () => useMutation({ mutationFn: (v: { ideaId: ID; formatId: ID }) => api.removeIdeaFormat(v.ideaId, v.formatId) });
+export const useMakeIt = () => useMutation({ mutationFn: (v: Parameters<typeof api.makeIt>[0]) => api.makeIt(v) });
+export const useRemovePieces = () => useMutation({ mutationFn: (ids: ID[]) => api.removePieces(ids) });
+export const useRemoveIdea = () => useMutation({ mutationFn: (id: ID) => api.removeIdea(id) });
+/** The Undo for a removal: puts back the rows it returned. */
+export const useRestoreRows = () => useMutation({ mutationFn: (rows: RemovedRows) => api.restoreRows(rows) });
 export const useUpdateSettings = () =>
   useOptimistic(
     (patch: Partial<Settings>) => api.updateSettings(patch),

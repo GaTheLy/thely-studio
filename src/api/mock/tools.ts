@@ -1,81 +1,27 @@
 // Agent tools. Each mutates the db through the store with change metadata, so it
 // records an AgentChange with undo patches. Names match docs/DOMAIN.md and the future cde-mcp.
 import { addDays, datePart, fmtDay, timePart } from '../../domain/dates';
-import { proposePlan, type PlanIdea } from '../../domain/planner';
-import { emptyBrief } from '../../domain/ideas';
-import { startPiece } from './handoff';
+import { makePieces } from './handoff';
 import { outputMoveEffects } from '../../domain/moves';
 import { slips } from '../../domain/slips';
-import type { AgentChange, ID, ISODate } from '../../domain/types';
+import type { AgentChange, ID, ISODate, PlanSlot } from '../../domain/types';
 import type { RescheduleTarget } from '../types';
-import { MOCK_TODAY, mockNow } from './clock';
-import { newId, type Store } from './store';
+import { MOCK_TODAY } from './clock';
+import { newId, type ChangeMeta, type Store } from './store';
 
 const mustChange = (c: AgentChange | undefined) => {
   if (!c) throw new Error('The tool ran without recording a change.');
   return c;
 };
 
-/** propose_plan: creates a draft plan, or a new version of the current draft. Nothing reaches the board. */
-export function proposePlanTool(store: Store, req: { weekStart: ISODate; ideas: PlanIdea[] }, today: ISODate = MOCK_TODAY) {
-  const db = store.read();
-  const proposal = proposePlan(req, db, today);
-  const draft = Object.values(db.plans).find((p) => p.status === 'draft' && p.weekStart === req.weekStart);
-  const id = draft?.id ?? newId('plan');
-  const { change } = store.write(
-    (tx) =>
-      tx.put('plans', id, {
-        id,
-        status: 'draft',
-        weekStart: req.weekStart,
-        version: (draft?.version ?? 0) + 1,
-        slots: proposal.slots.map((s) => ({ ...s, id: newId('slot') })),
-        notes: proposal.weekNotes,
-      }),
-    {
-      tool: 'propose_plan',
-      summary: `Draft plan for the week of ${fmtDay(req.weekStart, true)}`,
-      detail: `${proposal.slots.length} pieces · ${proposal.planned} h of ${proposal.available} h`,
-      target: { kind: 'plan', id },
-    },
-  );
-  return { planId: id, proposal, change: mustChange(change) };
-}
-
-/** queue_plan: only after the user approves. Each row is one format of an idea; the handoff makes it a piece (a starter script for its format, posts, prep), then its work blocks go on the calendar. */
-export function queuePlan(store: Store, planId: ID): AgentChange {
-  const plan = store.read().plans[planId];
-  if (!plan || plan.status !== 'draft') throw new Error('Only a draft plan can be approved.');
-  const posts = plan.slots.reduce((n, s) => n + s.platforms.length + (s.extraOutputs?.length ?? 0), 0);
-
-  const { change } = store.write(
-    (tx) => {
-      for (const slot of plan.slots) {
-        // Every piece belongs to an idea: a plan row typed in by hand starts a new one.
-        let ideaId = slot.ideaId && tx.db.ideas[slot.ideaId] ? slot.ideaId : undefined;
-        if (!ideaId) {
-          ideaId = newId('idea');
-          tx.put('ideas', ideaId, { id: ideaId, title: slot.title, formats: [], listIds: [], findIds: slot.findIds, brief: emptyBrief(), createdBy: 'agent', createdAt: mockNow() });
-        }
-        const pieceId = startPiece(tx, {
-          ideaId, ideaFormatId: slot.ideaFormatId, title: slot.title, format: slot.format, platforms: slot.platforms, extraOutputs: slot.extraOutputs,
-          publishDate: slot.publishDate, planId, findIds: slot.findIds, createdBy: 'agent', starter: true,
-        });
-        for (const w of slot.work) {
-          const id = newId('wb');
-          tx.put('blocks', id, { id, pieceId, kind: w.kind, date: w.date, hours: w.hours, time: w.kind === 'shoot' ? '07:00' : w.kind === 'export-due' ? '18:00' : undefined });
-        }
-      }
-      tx.update('plans', planId, { status: 'approved' });
-    },
-    {
-      tool: 'queue_plan',
-      summary: `Queued ${plan.slots.length} pieces, ${posts} posts`,
-      detail: `Week of ${fmtDay(plan.weekStart, true)}`,
-      target: { kind: 'plan', id: planId },
-    },
-  );
-  return mustChange(change);
+/**
+ * make_pieces: only after the user approves the agent's proposal. Each row is one piece of an
+ * idea, made through the same handoff as Make it (empty script, posts, prep, work days).
+ * One receipt for all of them.
+ */
+export function makePiecesTool(store: Store, rows: (Omit<PlanSlot, 'id'> & { ideaId: ID })[], meta: Omit<ChangeMeta, 'tool'>) {
+  const { result: ids, change } = store.write((tx) => rows.flatMap((r) => makePieces(tx, r.ideaId, [r], 'agent')), { ...meta, tool: 'make_pieces' });
+  return { ids, change: mustChange(change) };
 }
 
 export class DayOffError extends Error {}

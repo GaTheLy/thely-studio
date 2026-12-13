@@ -65,6 +65,6 @@ export function voiceFromAnswers(audience: string, words: string[], sample = '')
 
 /** The agent's tools (docs/DOMAIN.md). The real cde-mcp will expose the same names. */
 export const AGENT_TOOLS = [
-  'research_topic', 'save_find', 'propose_plan', 'queue_plan', 'suggest_ideas', 'write_brief', 'create_content', 'add_output', 'reschedule',
+  'research_topic', 'save_find', 'propose_plan', 'make_pieces', 'suggest_ideas', 'write_brief', 'create_content', 'add_output', 'reschedule',
   'save_draft', 'suggest_edit', 'propose_variations', 'set_shot_list', 'set_cut_list', 'add_task', 'enter_results', 'get_analytics',
 ] as const;

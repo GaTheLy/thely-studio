@@ -4,13 +4,16 @@ import { fmtDay, datePart, timePart } from '../../domain/dates';
 import { linkOrderProblems } from '../../domain/links';
 import { slips } from '../../domain/slips';
 import type { ChatMessage, ID, ISODate, ISODateTime } from '../../domain/types';
-import { add, choose, ideas as suggest, plan, research, talk, type IdeasCtx } from './agentIdeas';
+import { ideas as suggest, research, talk, type IdeasCtx } from './agentIdeas';
 import { replyIdea } from './agentIdea';
 import { replyComment, replyPiece, watchLine } from './agentPiece';
 import { mockNow } from './clock';
-import { isNo, isYes, parseMove } from './intents';
+import { isNo, isYes, parseAdd, parseMove } from './intents';
 import { newId, type Store } from './store';
 import { DayOffError, reschedule } from './tools';
+
+/** Until the agent proposes pieces again, a request to plan or add gets this. */
+export const PLANNING_LATER = 'Planning a week is coming back in a moment. You can make any idea from its page with Make it.';
 
 export const FALLBACK_REPLY = "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Plan next week'.";
 
@@ -47,13 +50,8 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
   async function replyIdeas(thread: string, text: string) {
     const research_ = /^\s*research:\s*(.+)$/i.exec(text);
     if (research_?.[1]) return research(ideas, thread, research_[1].trim());
-    if (/plan around this/i.test(text)) {
-      const brief = Object.values(store.read().finds).filter((f) => f.kind === 'brief').pop();
-      return plan(ideas, thread, brief?.id);
-    }
     if (await talk(ideas, thread, text)) return;
-    if (await add(ideas, thread, text)) return;
-    if (/\bplan\b|post next week|what should i post/i.test(text)) return plan(ideas, thread);
+    if (parseAdd(text) || /\bplan\b|post next week|what should i post/i.test(text)) return say(thread, PLANNING_LATER);
     if (/\bideas?\b|banger|suggest/i.test(text)) return suggest(ideas, thread);
     await say(thread, FALLBACK_REPLY);
   }
@@ -106,13 +104,17 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
       }
     },
 
-    /** The user answered a choice in a message. */
-    async choose(messageId: ID, optionId: string) {
-      const thread = store.read().messages[messageId]?.thread ?? 'ideas';
+    /** The user answered a choice in a message. The only choices were about plans, so it's closed. */
+    async choose(messageId: ID) {
+      const msg = store.read().messages[messageId];
+      const choice = msg?.choice;
+      const thread = msg?.thread ?? 'ideas';
       store.emit({ type: 'agent', thread, state: 'working' });
       try {
         await opts.think();
-        await choose(ideas, messageId, optionId);
+        if (!msg || !choice) return;
+        store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved: 'dismissed' } }));
+        await say(thread, PLANNING_LATER);
       } catch (err) {
         await say(thread, `That didn't work: ${err instanceof Error ? err.message : 'something went wrong'}. Nothing changed.`);
       } finally {

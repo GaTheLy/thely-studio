@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { CalendarDays, ChevronUp, Lightbulb, PanelLeftClose, Search, SlidersHorizontal, SquareKanban } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { boardColumns } from '../domain/board';
+import { toMake } from '../domain/ideas';
 import { useDb, useToday } from '../hooks/useDb';
 import { Button, Kbd } from '../ui';
 
@@ -25,7 +26,8 @@ function NavRow({ to, icon: Icon, label, count }: { to: string; icon: LucideIcon
 export function Sidebar({ onClose }: { onClose: () => void }) {
   const today = useToday();
   const db = useDb();
-  const inbox = db.data && Object.values(db.data.finds).filter((f) => f.kind === 'find').length;
+  // Ideas with nothing made yet.
+  const ideas = db.data && toMake(db.data).length;
   const onBoard = db.data && Object.values(boardColumns(Object.values(db.data.pieces), Object.values(db.data.outputs), today)).flat().length;
   return (
     <nav aria-label="Main" className="flex w-sidebar shrink-0 flex-col gap-4 border-r border-line bg-raised p-3">
@@ -45,7 +47,7 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
         <Kbd>K</Kbd>
       </button>
       <div className="flex flex-col gap-1">
-        <NavRow to="/ideas" icon={Lightbulb} label="Ideas" count={inbox} />
+        <NavRow to="/ideas" icon={Lightbulb} label="Ideas" count={ideas} />
         <NavRow to="/board" icon={SquareKanban} label="Board" count={onBoard} />
         <NavRow to="/calendar" icon={CalendarDays} label="Calendar" />
       </div>

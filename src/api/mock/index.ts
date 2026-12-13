@@ -3,7 +3,7 @@ import type { CdeApi } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId } from './store';
-import { queuePlan, resolveSlip } from './tools';
+import { resolveSlip } from './tools';
 import { setShotList } from './toolsScript';
 import { fixLinkOrder, readScreenshot } from './toolsPublish';
 import { chooseFolder } from './folders';
@@ -28,7 +28,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
   const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });
-  const writes = { ...userWrites(store), ...ideaWrites(store) };
+  const writes = { ...userWrites(store), ...ideaWrites(store, today) };
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
     async (...a: A): Promise<R> => {
@@ -90,7 +90,6 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (!change) throw new Error('Every post that has gone out already has its numbers.');
       return announce(pieceId, 'I read the 48-hour numbers from your screenshot. Check them against it; you can change any number on the Results tab.', change);
     }),
-    approvePlan: delayed((planId: string) => queuePlan(store, planId)),
     // The pick is applied by the agent's tool; its receipt goes in the piece's conversation.
     resolveSlip: delayed((slipId: string, optionId: string) => {
       const pieceId = store.read().tasks[slipId]?.pieceId;
@@ -105,10 +104,10 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       });
       void agent.reply(thread, text);
     }),
-    chooseOption: delayed((messageId: string, optionId: string) => {
+    chooseOption: delayed((messageId: string) => {
       const choice = store.read().messages[messageId]?.choice;
       if (!choice || choice.resolved) throw new Error('That choice is already made.');
-      void agent.choose(messageId, optionId);
+      void agent.choose(messageId);
     }),
     stopAgent: delayed((thread: string) => agent.stop(thread)),
     undoChange: delayed((id: string) => store.undo(id)),

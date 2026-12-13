@@ -43,14 +43,12 @@ test('switching script style back and forth loses nothing', async () => {
 
 test('an agent rewrite never changes a line the user typed in', async () => {
   const api = fast();
-  // A piece from an approved plan: its script starts from the brief, written by the agent.
-  await api.sendMessage('ideas', 'Plan next week');
+  // A piece made from an idea, with a first draft the agent wrote.
+  const [pieceId = ''] = await api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'carousel', platforms: ['instagram'], publishDate: '2026-12-13' }] });
+  await api.sendMessage(`piece:${pieceId}`, 'Write a first draft');
   await settle();
   let db = await api.getSnapshot();
-  const plan = Object.values(db.plans).find((p) => p.status === 'draft');
-  await api.approvePlan(plan?.id ?? '');
-  db = await api.getSnapshot();
-  const piece = Object.values(db.pieces).find((p) => p.ideaId === 'idea-desk-300');
+  const piece = db.pieces[pieceId];
   if (!piece) throw new Error('missing piece');
   const script = db.scripts[piece.id];
   const mine = script?.blocks.find((b) => !b.section);

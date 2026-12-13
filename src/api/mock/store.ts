@@ -3,7 +3,7 @@ import type { DbEvent } from '../types';
 import { mockNow } from './clock';
 import { emptyDb, seedDb } from './seed';
 
-const KEY = 'cde.db.v8';
+const KEY = 'cde.db.v9';
 
 export const newId = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
@@ -58,8 +58,8 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
  */
 function looksCurrent(db: Db) {
   return (
-    !!db.settings?.voice && !!db.settings.phone?.features &&
-    Object.values(db.ideas ?? {}).every((i) => Array.isArray(i.formats)) &&
+    !!db.settings?.voice && !!db.settings.phone?.features && !('plans' in db) &&
+    Object.values(db.ideas ?? {}).every((i) => typeof i.notes === 'string' && !('formats' in i)) &&
     Object.values(db.pieces ?? {}).every((p) => !!p.ideaId) &&
     Object.values(db.scripts ?? {}).every((sc) => Array.isArray(sc.blocks))
   );
@@ -70,7 +70,7 @@ export function createStore(storage?: Storage) {
     try {
       const raw = storage?.getItem(KEY);
       const db = raw ? (JSON.parse(raw) as Db) : undefined;
-      return db?.meta?.version === 8 && looksCurrent(db) ? db : undefined;
+      return db?.meta?.version === 9 && looksCurrent(db) ? db : undefined;
     } catch {
       return undefined;
     }

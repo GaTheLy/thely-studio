@@ -54,6 +54,7 @@ const result = (outputId: string, enteredAt: string, [views, likes, saves, comme
 
 export const historyPieces: Piece[] = rows.map(([id, title, format, topicId, date]) => ({
   id: `piece-h-${id}`,
+  ideaId: `idea-h-${id}`,
   title,
   format,
   stage: 'published',

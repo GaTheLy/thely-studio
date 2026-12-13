@@ -1,4 +1,3 @@
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { STAGE_NAMES, boardColumns, canMoveStage, nextStage, stageFlow } from '../../domain/board';
 import { changedToday } from '../../domain/changes';
@@ -7,9 +6,8 @@ import { STAGES, type FormatFamily, type Piece } from '../../domain/types';
 import { useDb, useMoveStage, useToday } from '../../hooks/useDb';
 import { useChangeLink } from '../../shell/useChangeLink';
 import { useToast } from '../../shell/Toasts';
-import { Button, EmptyState, Kbd, PageHeader, Segmented, Skeleton, Text } from '../../ui';
+import { EmptyState, Kbd, PageHeader, Segmented, Skeleton, Text } from '../../ui';
 import { BoardColumn } from './BoardColumn';
-import { NewPieceSheet } from './NewPieceSheet';
 import { NextSevenDays } from './NextSevenDays';
 
 type Filter = FormatFamily | 'all';
@@ -21,7 +19,6 @@ export function BoardScreen() {
   const toast = useToast();
   const link = useChangeLink();
   const [filter, setFilter] = useState<Filter>('all');
-  const [creating, setCreating] = useState(false);
 
   if (!db.data) return <Skeleton rows={10} label="Loading the board" />;
   const data = db.data;
@@ -59,25 +56,22 @@ export function BoardScreen() {
         title="Board"
         meta={`${visible.length} pieces · ${posts} posts`}
         actions={
-          <>
-            <Segmented<Filter>
-              label="Format"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: 'all', label: 'All', count: onBoard.length },
-                { value: 'video', label: 'Video', count: count('video') },
-                { value: 'article', label: 'Article', count: count('article') },
-                { value: 'photo', label: 'Photo', count: count('photo') },
-              ]}
-            />
-            <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>New piece</Button>
-          </>
+          <Segmented<Filter>
+            label="Format"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: 'All', count: onBoard.length },
+              { value: 'video', label: 'Video', count: count('video') },
+              { value: 'article', label: 'Article', count: count('article') },
+              { value: 'photo', label: 'Photo', count: count('photo') },
+            ]}
+          />
         }
       />
 
       {onBoard.length === 0 ? (
-        <EmptyState>Nothing on the board yet. Approve a plan in Ideas, or add a piece with New piece.</EmptyState>
+        <EmptyState>Nothing on the board yet. Pieces are made from your ideas, in Ideas.</EmptyState>
       ) : (
         <>
           <NextSevenDays db={data} today={today} family={filter} marks={marks} />
@@ -107,7 +101,6 @@ export function BoardScreen() {
           </div>
         </>
       )}
-      <NewPieceSheet db={data} open={creating} onClose={() => setCreating(false)} />
     </div>
   );
 }

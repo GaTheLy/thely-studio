@@ -1,9 +1,11 @@
 import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 
 /** Hairline rows, 12 px muted headers. Compose with Th, Tr, Td. */
-export function Table({ label, head, children }: { label: string; head: ReactNode; children: ReactNode }) {
+/** `cols` fixes the column widths (one width class per column, '' for the one that takes the rest), so long text wraps instead of moving columns. */
+export function Table({ label, head, children, cols }: { label: string; head: ReactNode; children: ReactNode; cols?: string[] }) {
   return (
-    <table aria-label={label} className="w-full border-collapse text-left text-body">
+    <table aria-label={label} className={`w-full border-collapse text-left text-body ${cols ? 'table-fixed' : ''}`}>
+      {cols && <colgroup>{cols.map((c, i) => <col key={i} className={c} />)}</colgroup>}
       <thead>
         <tr className="border-b border-line">{head}</tr>
       </thead>
@@ -20,9 +22,9 @@ export function Th({ children, ...rest }: Omit<ThHTMLAttributes<HTMLTableCellEle
   );
 }
 
-export function Tr({ children, ...rest }: { children: ReactNode } & Omit<HTMLAttributes<HTMLTableRowElement>, 'className'>) {
+export function Tr({ children, selected, ...rest }: { children: ReactNode; selected?: boolean } & Omit<HTMLAttributes<HTMLTableRowElement>, 'className'>) {
   return (
-    <tr className={`border-b border-line align-top last:border-b-0 ${rest.onClick ? 'cursor-pointer hover:bg-bg' : ''}`} {...rest}>
+    <tr className={`border-b border-line align-top last:border-b-0 ${rest.onClick ? 'cursor-pointer hover:bg-bg' : ''} ${selected ? 'bg-raised' : ''}`} {...rest}>
       {children}
     </tr>
   );

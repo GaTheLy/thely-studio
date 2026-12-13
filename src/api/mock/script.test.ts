@@ -156,3 +156,36 @@ test('saving a line that promises a pinned comment adds an after-posting task wi
   expect(task?.due).toBe('2026-12-17T12:00');
   expect(Object.values(db.changes).some((c) => c.tool === 'add_task' && c.target?.id === task?.id)).toBe(true);
 });
+
+test('one line of a rewrite can be accepted or rejected on its own', async () => {
+  const api = fast();
+  await api.reviewChanges('piece-note-takers', true, ['sb-nt-02', 'sb-nt-03']);
+  await api.reviewChanges('piece-note-takers', false, ['sb-nt-05', 'sb-nt-06']);
+  const blocks = (await api.getSnapshot()).scripts['piece-note-takers']?.blocks ?? [];
+  const ids = blocks.map((b) => b.id);
+  expect(ids).toContain('sb-nt-03');
+  expect(ids).not.toContain('sb-nt-02');
+  expect(ids).toContain('sb-nt-05');
+  expect(ids).not.toContain('sb-nt-06');
+  expect(blocks.find((b) => b.id === 'sb-nt-05')?.change).toBeUndefined();
+  expect(blocks.filter((b) => b.change)).toHaveLength(6); // the other two rewrites and two cuts still wait
+});
+
+test('restoring a version brings it back as a new one and keeps the current one', async () => {
+  const api = fast();
+  await api.restoreVersion('piece-note-takers', 1);
+  const s = (await api.getSnapshot()).scripts['piece-note-takers'];
+  expect(s?.version).toBe(4);
+  expect(s?.blocks.some((b) => b.change)).toBe(false);
+  expect(s?.blocks.map((b) => b.id)).not.toContain('sb-nt-07');
+  expect(s?.versions?.at(-1)?.version).toBe(3);
+});
+
+test('stages move one step forward at a time, and back freely', async () => {
+  const api = fast();
+  await expect(api.moveStage('piece-three-tab', 'editing')).rejects.toThrow('goes to Writing next');
+  await api.moveStage('piece-three-tab', 'writing');
+  await api.moveStage('piece-three-tab', 'production');
+  await api.moveStage('piece-three-tab', 'queued');
+  expect((await api.getSnapshot()).pieces['piece-three-tab']?.stage).toBe('queued');
+});

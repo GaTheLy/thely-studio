@@ -36,6 +36,7 @@ export function EditableText({
   change,
   id,
   onEnterAtEnd,
+  onBackspaceEmpty,
 }: {
   value: string;
   onCommit: (text: string) => void;
@@ -47,6 +48,8 @@ export function EditableText({
   change?: 'insert' | 'delete';
   id?: string;
   onEnterAtEnd?: () => void;
+  /** Backspace in an empty line: delete it (scripts). */
+  onBackspaceEmpty?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -78,6 +81,9 @@ export function EditableText({
       const next = onEnterAtEnd && atEnd();
       el.blur();
       if (next) onEnterAtEnd();
+    } else if (e.key === 'Backspace' && onBackspaceEmpty && !(el.textContent ?? '').length) {
+      e.preventDefault();
+      onBackspaceEmpty();
     } else if (e.key === 'Escape') {
       el.textContent = value;
       el.blur();
@@ -107,4 +113,16 @@ export function EditableText({
       className={`-mx-1 rounded-tag px-1 whitespace-pre-wrap outline-none hover:bg-bg focus:bg-surface focus:ring-2 focus:ring-line-focus ${TONE[tone]} ${SIZE[size]} ${change ? CHANGE[change] : ''}`}
     />
   );
+}
+
+/** Puts the caret at the end of an editable line, e.g. after deleting the line below it. */
+export function focusEnd(el: HTMLElement | null) {
+  if (!el) return;
+  el.focus();
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
 }

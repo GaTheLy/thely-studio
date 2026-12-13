@@ -184,8 +184,14 @@ export const useReorderScriptBlocks = () =>
       }),
   );
 export const useResolveSuggestion = () => useMutation({ mutationFn: (v: { kind: 'script' | 'shot'; id: ID; accept: boolean }) => api.resolveSuggestion(v.kind, v.id, v.accept) });
-export const useReviewChanges = () => useMutation({ mutationFn: (v: { pieceId: ID; accept: boolean }) => api.reviewChanges(v.pieceId, v.accept) });
-export const useAddComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; text: string }) => api.addComment(v.pieceId, v.blockId, v.text) });
+export const useReviewChanges = () => useMutation({ mutationFn: (v: { pieceId: ID; accept: boolean; ids?: ID[] }) => api.reviewChanges(v.pieceId, v.accept, v.ids) });
+export const useReplaceScriptBlocks = () =>
+  useOptimistic(
+    (v: { pieceId: ID; blocks: Block[] }) => api.replaceScriptBlocks(v.pieceId, v.blocks),
+    (db, v) => patchBlocks(db, v.pieceId, () => v.blocks),
+  );
+export const useRestoreVersion = () => useMutation({ mutationFn: (v: { pieceId: ID; version: number }) => api.restoreVersion(v.pieceId, v.version) });
+export const useAddComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; text: string; lines?: ID[] }) => api.addComment(v.pieceId, v.blockId, v.text, v.lines) });
 export const useRemoveComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; commentId: ID }) => api.removeComment(v.pieceId, v.blockId, v.commentId) });
 export const useSendComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; commentId: ID }) => api.sendComment(v.pieceId, v.blockId, v.commentId) });
 export const usePickScriptHook = () => useMutation({ mutationFn: (v: { pieceId: ID; optionId: ID }) => api.pickScriptHook(v.pieceId, v.optionId) });

@@ -90,7 +90,8 @@ export interface ScriptBlock {
   userEdited: boolean;
   change?: { kind: 'insert' | 'delete'; by: 'agent'; version: number };
   suggestion?: { id: ID; text: string; by: 'agent' };
-  comments?: { id: ID; author: Author; text: string; sentToAgent: boolean }[];
+  /** `lines`: every line a comment covers, when it was made on a selection. */
+  comments?: { id: ID; author: Author; text: string; sentToAgent: boolean; lines?: ID[] }[];
 }
 
 export interface Script {

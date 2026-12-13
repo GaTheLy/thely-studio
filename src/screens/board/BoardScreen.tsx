@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { boardColumns, STAGE_NAMES } from '../../domain/board';
+import { STAGE_NAMES, boardColumns, canMoveStage, nextStage, stageFlow } from '../../domain/board';
 import { changedToday } from '../../domain/changes';
 import { familyOf } from '../../domain/format';
 import { STAGES, type FormatFamily, type Piece } from '../../domain/types';
@@ -34,15 +34,22 @@ export function BoardScreen() {
   const count = (f: FormatFamily) => onBoard.filter((p) => familyOf(p.format) === f).length;
   const marks = changedToday(data, today);
 
+  // Stages flow like a waterfall: one step forward at a time, back to any earlier one.
   const setStage = (piece: Piece, stage: Piece['stage']) => {
     if (piece.stage === stage) return;
+    if (!canMoveStage(piece, stage)) {
+      const next = nextStage(piece);
+      toast({ text: next ? `"${piece.title}" goes to ${STAGE_NAMES[next]} next. Stages go one at a time.` : `"${piece.title}" is already out.` });
+      return;
+    }
     const prev = piece.stage;
     moveStage.mutate({ id: piece.id, stage });
     setTimeout(() => document.getElementById(`card-${piece.id}`)?.focus(), 50);
     toast({ text: `"${piece.title}" moved to ${STAGE_NAMES[stage]}.`, undo: () => moveStage.mutate({ id: piece.id, stage: prev }) });
   };
   const step = (piece: Piece, dir: -1 | 1) => {
-    const next = STAGES[STAGES.indexOf(piece.stage) + dir];
+    const flow = stageFlow(piece);
+    const next = flow[flow.indexOf(piece.stage) + dir];
     if (next) setStage(piece, next);
   };
 

@@ -1,15 +1,16 @@
-import { Clapperboard, Heading, List, MessageSquare, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { Clapperboard, Heading, List, MessageSquare, Plus, Trash2, X } from 'lucide-react';
+import { useState, type KeyboardEvent } from 'react';
 import { changedToday } from '../../domain/changes';
-import { fmtDay, timePart } from '../../domain/dates';
-import { afterChanges, beforeChanges, estimateTimes, hookBlock, isHeading, readAloud, reviewSummary, wordCount } from '../../domain/script';
+import { timePart } from '../../domain/dates';
+import { afterChanges, estimateTimes, hookBlock, isHeading, readAloud, reviewSummary, scriptRows, wordCount, type ScriptRow } from '../../domain/script';
 import type { Db, ID, Piece, ScriptStyle, Task } from '../../domain/types';
 import { useMakeShotList, useReviewChanges, useSetScriptStyle, useToday } from '../../hooks/useDb';
-import { Button, EmptyState, ReviewBar, Segmented, Select, Text } from '../../ui';
+import { Button, EmptyState, ReviewBar, Segmented, SelectionBar, Text } from '../../ui';
 import { ScriptCompare } from './ScriptCompare';
 import { ScriptDoc } from './ScriptDoc';
 import { ScriptTable } from './ScriptTable';
-import { useScriptOps } from './useScriptOps';
+import { ScriptVersions } from './ScriptVersions';
+import { handleId, lineId, useRowSelection, useScriptOps, type LinesProps } from './useScriptOps';
 
 const STYLES: { value: Exclude<ScriptStyle, 'none'>; label: string }[] = [
   { value: 'doc', label: 'Doc' },
@@ -19,20 +20,23 @@ const STYLES: { value: Exclude<ScriptStyle, 'none'>; label: string }[] = [
 
 /**
  * The script (or an article's draft). Style is per piece and switching never loses text:
- * every line keeps its audio and visual whatever the style shows.
+ * every line keeps its audio and visual whatever the style shows. Lines can be selected
+ * (click a handle, Shift for a range, or Space and Shift with arrows) to comment on or delete.
  */
 export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
   const today = useToday();
   const article = piece.format === 'article';
   const script = db.scripts[piece.id] ?? { pieceId: piece.id, version: 1, blocks: [] };
+  const rows = scriptRows(script.blocks);
   const ops = useScriptOps(piece.id, script.blocks);
+  const selection = useRowSelection(rows);
   const setStyle = useSetScriptStyle();
   const review = useReviewChanges();
   const makeShots = useMakeShotList();
   const [active, setActive] = useState<ID>();
-  const [commenting, setCommenting] = useState<ID>();
+  const [commenting, setCommenting] = useState<LinesProps['commenting']>();
   const [byHand, setByHand] = useState(false);
-  const [compareWith, setCompareWith] = useState<number>();
+  const [comparing, setComparing] = useState<number>();
   const [error, setError] = useState<string>();
   const style: ScriptStyle = article ? 'doc' : piece.scriptStyle === 'none' ? 'doc' : piece.scriptStyle;
   const wps = db.settings.readingWordsPerSecond;
@@ -46,11 +50,12 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
   const changedTasks = new Set([...tasks.values()].filter((t) => marks.has(t.id)).map((t) => t.id));
   const times = new Map(estimateTimes(script.blocks.filter((b) => b.change?.kind !== 'delete'), wps).flatMap((b) => (b.time ? [[b.id, b.time]] : [])));
   const hasNotes = !article && script.blocks.some((b) => b.visual?.trim() && !isHeading(b) && !Object.values(db.shots).some((s) => s.scriptBlockId === b.id));
-  const versions = script.versions ?? [];
-  const older = compareWith === undefined ? undefined : compareWith === script.version - 1 && pending.pending ? beforeChanges(script.blocks) : versions.find((v) => v.version === compareWith)?.blocks;
   const activeBlock = script.blocks.find((b) => b.id === active);
   const lastId = script.blocks.at(-1)?.id ?? null;
   const onError = (e: Error) => setError(e.message);
+  // Line numbers count lines, not headings, so "On lines 4 to 6" matches what you see.
+  const numbers = new Map(rows.filter((r) => !isHeading(r.block)).map((r, i) => [r.block.id, i + 1]));
+  const lineNumber = (id: ID) => numbers.get(id) ?? numbers.get(rows.find((r) => r.kind === 'rewrite' && r.was.id === id)?.block.id ?? '') ?? 0;
 
   const toggleHeading = () => {
     if (!activeBlock) return;
@@ -62,37 +67,59 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
     const t = activeBlock.audio;
     ops.set(activeBlock.id, { audio: t.startsWith('• ') ? t.slice(2) : `• ${t}` });
   };
+  const commentOn = (picked: ScriptRow[]) => {
+    const first = picked[0];
+    if (first) setCommenting({ blockId: first.block.id, lines: picked.map((r) => r.block.id) });
+  };
+  const deleteRows = (picked: ScriptRow[]) => {
+    const last = picked.at(-1);
+    const after = last ? rows[rows.indexOf(last) + 1] : undefined;
+    ops.removeRows(picked);
+    selection.clear();
+    setTimeout(() => after && document.getElementById(handleId(after.id))?.focus(), 50);
+  };
 
-  const props = { pieceId: piece.id, script, ops, hookId: hookBlock(script.blocks)?.id, tasks, changedTasks, commenting, setCommenting, active, setActive };
+  /** Keys on a handle: arrows move between rows (with Shift they extend the selection), Delete deletes, Enter edits, Escape clears. */
+  const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>, row: ScriptRow) => {
+    const i = rows.indexOf(row);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const to = rows[i + (e.key === 'ArrowDown' ? 1 : -1)];
+      if (!to) return;
+      if (e.shiftKey) selection.extend(row.id, to.id);
+      document.getElementById(handleId(to.id))?.focus();
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      deleteRows(selection.selected.has(row.id) ? selection.rowsSelected : [row]);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById(lineId(row.id))?.focus();
+    } else if (e.key === 'Escape') selection.clear();
+  };
+
+  const props: LinesProps = { pieceId: piece.id, script, rows, ops, selection, hookId: hookBlock(script.blocks)?.id, tasks, changedTasks, commenting, setCommenting, active, setActive, onHandleKey, lineNumber };
 
   return (
-    <div className={`flex flex-col gap-5 ${style === 'doc' ? 'mx-auto w-full max-w-doc' : ''}`}>
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
         {!article && <Segmented label="Script style" value={style} onChange={(s) => setStyle.mutate({ pieceId: piece.id, style: s })} options={STYLES} />}
         {style === 'timed' && <Segmented label="Times" value={byHand ? 'hand' : 'estimated'} onChange={(v) => setByHand(v === 'hand')} options={[{ value: 'estimated', label: 'Estimated' }, { value: 'hand', label: 'Set by hand' }]} />}
         <span className="flex items-center">
           <Button size="sm" variant="ghost" icon={Heading} aria-label="Heading: turn the line you were in into a heading, or back" disabled={!activeBlock} onClick={toggleHeading} />
           <Button size="sm" variant="ghost" icon={List} aria-label="List item: add or remove a bullet on the line you were in" disabled={!activeBlock || isHeading(activeBlock)} onClick={toggleList} />
-          <Button size="sm" variant="ghost" icon={MessageSquare} aria-label="Comment on the line you were in" disabled={!activeBlock || isHeading(activeBlock)} onClick={() => setCommenting(active)} />
+          <Button size="sm" variant="ghost" icon={MessageSquare} aria-label="Comment on the line you were in" disabled={!activeBlock || isHeading(activeBlock)} onClick={() => activeBlock && setCommenting({ blockId: activeBlock.id, lines: [activeBlock.id] })} />
         </span>
         <span className="flex-1" />
         <Text as="span" variant="caption" tone="muted" mono>{words.toLocaleString('en-GB')} words · {readAloud(live, wps)} read aloud</Text>
-        {versions.length > 0 && (
-          <div className="w-44">
-            <Select aria-label="Versions" value={compareWith ?? ''} onChange={(e) => setCompareWith(e.target.value ? Number(e.target.value) : undefined)}>
-              <option value="">v{script.version}, current</option>
-              {[...versions].reverse().map((v) => <option key={v.version} value={v.version}>Compare with v{v.version} · {fmtDay(v.at.slice(0, 10))}</option>)}
-            </Select>
-          </div>
-        )}
+        <ScriptVersions pieceId={piece.id} script={script} comparing={comparing} onCompare={setComparing} pendingVersion={pending.pending ? script.version - 1 : undefined} />
       </div>
 
-      {pending.pending && compareWith === undefined && (
+      {pending.pending && comparing === undefined && (
         <ReviewBar
           actions={
             <>
-              <Button size="sm" variant="ghost" onClick={() => setCompareWith(script.version - 1)}>Compare with v{script.version - 1}</Button>
-              <Button size="sm" onClick={() => review.mutate({ pieceId: piece.id, accept: false }, { onError })}>Reject</Button>
+              <Button size="sm" variant="ghost" onClick={() => setComparing(script.version - 1)}>Compare with v{script.version - 1}</Button>
+              <Button size="sm" onClick={() => review.mutate({ pieceId: piece.id, accept: false }, { onError })}>Reject all</Button>
               <Button size="sm" variant="primary" onClick={() => review.mutate({ pieceId: piece.id, accept: true }, { onError })}>Accept all</Button>
             </>
           }
@@ -100,10 +127,17 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
           The agent rewrote {pending.rewrote} {pending.rewrote === 1 ? 'line' : 'lines'}{pending.cut ? ` and cut ${pending.cut}` : ''} in v{pending.version}{draftChange ? ` · ${timePart(draftChange.at)}` : ''}. Lines you typed in are untouched.
         </ReviewBar>
       )}
+      {selection.selected.size > 0 && comparing === undefined && (
+        <SelectionBar count={selection.selected.size}>
+          <Button size="sm" icon={MessageSquare} onClick={() => commentOn(selection.rowsSelected)}>Comment</Button>
+          <Button size="sm" icon={Trash2} onClick={() => deleteRows(selection.rowsSelected)}>Delete</Button>
+          <Button size="sm" variant="ghost" icon={X} aria-label="Clear selection" onClick={selection.clear} />
+        </SelectionBar>
+      )}
       {error && <Text variant="small" tone="secondary">{error}</Text>}
 
-      {older && compareWith !== undefined ? (
-        <ScriptCompare older={{ title: `v${compareWith}`, blocks: older }} newer={{ title: pending.pending ? `v${script.version} with the agent's changes` : `v${script.version}, current`, blocks: live }} onClose={() => setCompareWith(undefined)} />
+      {comparing !== undefined ? (
+        <ScriptCompare pieceId={piece.id} script={script} version={comparing} onClose={() => setComparing(undefined)} />
       ) : script.blocks.length === 0 ? (
         <EmptyState action={<Button icon={Plus} onClick={() => ops.addAfter(null)}>Start writing</Button>}>
           {article ? 'No draft yet. Start writing, or ask the agent in the panel.' : 'No script yet. Start writing, or ask the agent in the panel.'}
@@ -114,7 +148,7 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
         <ScriptTable {...props} timed={style === 'timed'} times={times} byHand={byHand} />
       )}
 
-      {compareWith === undefined && script.blocks.length > 0 && (
+      {comparing === undefined && script.blocks.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" icon={Plus} onClick={() => ops.addAfter(lastId)}>Add line</Button>
           <Button size="sm" icon={Heading} onClick={() => ops.addAfter(lastId, { section: 'New section', audio: '' })}>Add section</Button>

@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { useRef, type KeyboardEvent } from 'react';
 import { NavLink } from 'react-router';
 
@@ -7,6 +8,8 @@ export interface TabItem {
   count?: number;
   /** Set for tabs that are pages (piece tabs, workspace tabs). */
   to?: string;
+  /** A page tab that isn't open yet; the reason shows on hover and to screen readers. */
+  locked?: string;
 }
 
 const tabClass = (current: boolean) =>
@@ -43,11 +46,19 @@ export function Tabs({
   if (items.every((i) => i.to)) {
     return (
       <nav aria-label={label} className="flex gap-6 border-b border-line">
-        {items.map((item) => (
-          <NavLink key={item.id} to={item.to ?? ''} className={({ isActive }) => tabClass(isActive)}>
-            <Label item={item} />
-          </NavLink>
-        ))}
+        {items.map((item) =>
+          item.locked ? (
+            <span key={item.id} aria-disabled="true" title={item.locked} className="-mb-px flex h-10 cursor-not-allowed items-center gap-1.5 border-b-2 border-transparent text-body text-ink-4">
+              <Lock size={12} strokeWidth={2} aria-hidden />
+              {item.label}
+              <span className="sr-only">, {item.locked}</span>
+            </span>
+          ) : (
+            <NavLink key={item.id} to={item.to ?? ''} className={({ isActive }) => tabClass(isActive)}>
+              <Label item={item} />
+            </NavLink>
+          ),
+        )}
       </nav>
     );
   }

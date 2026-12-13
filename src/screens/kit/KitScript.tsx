@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Shot } from '../../domain/types';
-import { Button, CopyButton, DragHandle, EditableText, FeedPreview, FileDrop, FilmingNote, FramingIcon, FramingSelect, ReviewBar, RowTools, ScriptComment, Section, Text, ThumbnailSketch } from '../../ui';
+import { Button, CopyButton, DiffText, DragHandle, SelectionBar, StageSteps, EditableText, FeedPreview, FileDrop, FilmingNote, FramingIcon, FramingSelect, ReviewBar, RowTools, ScriptComment, Section, Text, ThumbnailSketch } from '../../ui';
 import { Demo } from './Demo';
 
 export function KitScript() {
@@ -17,6 +17,18 @@ export function KitScript() {
           <EditableText label="Removed line" change="delete" size="reading" value="I recorded about sixty meetings in total, give or take a few." onCommit={() => undefined} />
           <EditableText label="Added line" change="insert" size="reading" value="That's 62 meetings, from stand-ups to workshops." onCommit={() => undefined} />
         </div>
+      </Demo>
+      <Demo label="DiffText (a pending rewrite as one sentence)">
+        <div className="w-160">
+          <DiffText parts={[{ kind: 'same', text: 'The first one was ' }, { kind: 'del', text: 'honestly pretty ' }, { kind: 'same', text: 'disappointing.' }]} />
+          <DiffText parts={[{ kind: 'del', text: 'Here is what I found out about each one of them.' }, { kind: 'same', text: ' ' }, { kind: 'ins', text: 'Only one of them is still on my laptop.' }]} />
+        </div>
+      </Demo>
+      <Demo label="SelectionBar">
+        <div className="w-160"><SelectionBar count={3}><Button size="sm">Comment</Button><Button size="sm">Delete</Button></SelectionBar></div>
+      </Demo>
+      <Demo label="StageSteps">
+        <StageSteps current="writing" onBack={() => undefined} steps={[{ id: 'idea', label: 'Idea', to: '/ideas' }, { id: 'queued', label: 'Queued' }, { id: 'writing', label: 'Writing' }, { id: 'production', label: 'Production' }, { id: 'scheduled', label: 'Scheduled' }, { id: 'published', label: 'Published' }]} />
       </Demo>
       <Demo label="ReviewBar">
         <div className="w-160">

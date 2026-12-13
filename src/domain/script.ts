@@ -1,5 +1,5 @@
 import { isTimecode } from './time';
-import type { ScriptBlock, Shot } from './types';
+import type { ID, ScriptBlock, Shot } from './types';
 
 export const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
 
@@ -101,3 +101,83 @@ export function reviewSummary(blocks: ScriptBlock[]) {
 /** The script as it was before the pending changes, and as it will be once they're accepted. */
 export const beforeChanges = (blocks: ScriptBlock[]) => blocks.filter((b) => b.change?.kind !== 'insert').map((b) => ({ ...b, change: undefined }));
 export const afterChanges = (blocks: ScriptBlock[]) => blocks.filter((b) => b.change?.kind !== 'delete').map((b) => ({ ...b, change: undefined }));
+
+export type DiffPart = { kind: 'same' | 'del' | 'ins'; text: string };
+
+/**
+ * A word diff, like suggestion mode in a doc: removed words struck, added ones underlined,
+ * in one sentence. When the two lines share little, the old one is struck whole, then the new.
+ */
+export function wordDiff(before: string, after: string): DiffPart[] {
+  // Words keep their trailing space, so spaces never match on their own.
+  const a = before.match(/\S+\s*/g) ?? [];
+  const b = after.match(/\S+\s*/g) ?? [];
+  const same = (x?: string, y?: string) => x?.trim() === y?.trim();
+  // lcs[i][j]: longest common run of tokens from a[i..] and b[j..].
+  const lcs: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  const at = (i: number, j: number) => lcs[i]?.[j] ?? 0;
+  for (let i = a.length - 1; i >= 0; i--) {
+    const row = lcs[i];
+    if (!row) continue;
+    for (let j = b.length - 1; j >= 0; j--) row[j] = same(a[i], b[j]) ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+  }
+  const wordsShared = (() => {
+    let n = 0;
+    for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+      if (same(a[i], b[j])) {
+        n++;
+        i++;
+        j++;
+      } else if (at(i + 1, j) >= at(i, j + 1)) i++;
+      else j++;
+    }
+    return n;
+  })();
+  const longest = Math.max(a.length, b.length, 1);
+  if (wordsShared / longest < 0.4) return [{ kind: 'del', text: before }, { kind: 'same', text: ' ' }, { kind: 'ins', text: after }];
+
+  const out: DiffPart[] = [];
+  const push = (kind: DiffPart['kind'], text: string) => {
+    const last = out.at(-1);
+    if (last?.kind === kind) last.text += text;
+    else out.push({ kind, text });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    // Removed words come before added ones, as in a doc's suggestion mode.
+    if (i < a.length && j < b.length && same(a[i], b[j])) {
+      push('same', b[j] ?? '');
+      i++;
+      j++;
+    } else if (i < a.length && (j >= b.length || at(i + 1, j) >= at(i, j + 1))) push('del', a[i++] ?? '');
+    else push('ins', b[j++] ?? '');
+  }
+  return out;
+}
+
+/** What the script shows: a line, a rewrite (a cut line paired with the line that replaces it), a cut, or an added line. */
+export type ScriptRow =
+  | { kind: 'line'; id: ID; block: ScriptBlock }
+  | { kind: 'rewrite'; id: ID; block: ScriptBlock; was: ScriptBlock }
+  | { kind: 'cut'; id: ID; block: ScriptBlock }
+  | { kind: 'added'; id: ID; block: ScriptBlock };
+
+export function scriptRows(blocks: ScriptBlock[]): ScriptRow[] {
+  const rows: ScriptRow[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (!b) continue;
+    const next = blocks[i + 1];
+    if (b.change?.kind === 'delete' && next?.change?.kind === 'insert') {
+      rows.push({ kind: 'rewrite', id: next.id, block: next, was: b });
+      i++;
+    } else if (b.change?.kind === 'delete') rows.push({ kind: 'cut', id: b.id, block: b });
+    else if (b.change?.kind === 'insert') rows.push({ kind: 'added', id: b.id, block: b });
+    else rows.push({ kind: 'line', id: b.id, block: b });
+  }
+  return rows;
+}
+
+/** The block ids a row stands for (a rewrite is two). */
+export const rowBlockIds = (r: ScriptRow): ID[] => (r.kind === 'rewrite' ? [r.was.id, r.block.id] : [r.block.id]);

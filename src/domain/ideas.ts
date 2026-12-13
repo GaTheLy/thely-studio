@@ -14,7 +14,7 @@ export const FORMAT_PLATFORMS: Record<Format, Platform[]> = {
   photo: ['instagram', 'linkedin'],
 };
 
-export const emptyBrief = (): IdeaBrief => ({ sources: [], learnFrom: [], needs: [], sequels: [] });
+export const emptyBrief = (): IdeaBrief => ({ prep: [], sources: [] });
 
 /** The pieces made from the idea, in the order they were made. */
 export const piecesOf = (db: Db, idea: Idea): Piece[] => Object.values(db.pieces).filter((p) => p.ideaId === idea.id);
@@ -38,14 +38,11 @@ export function defaultPlatforms(db: Db, format: Format): Platform[] {
 }
 
 /**
- * At the handoff: reading three days before, needs two days before. They belong to the
- * idea, so only the first piece made from it gets them.
+ * At the handoff: everything still open in "Before you make it", due two days before the post.
+ * It belongs to the idea, so only the first piece made from it gets it.
  */
 export function prepTasks(idea: Idea, publishDate: ISODate): { title: string; due: ISODateTime }[] {
-  return [
-    ...idea.brief.learnFrom.filter((l) => !l.done).map((l) => ({ title: `Read: ${l.title}`, due: `${addDays(publishDate, -3)}T09:00` })),
-    ...idea.brief.needs.filter((n) => !n.done).map((n) => ({ title: n.text, due: `${addDays(publishDate, -2)}T09:00` })),
-  ];
+  return idea.brief.prep.filter((p) => !p.done).map((p) => ({ title: p.text, due: `${addDays(publishDate, -2)}T09:00` }));
 }
 export const firstToBoard = (db: Db, idea: Idea) => !isMade(db, idea);
 

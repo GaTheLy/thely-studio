@@ -47,13 +47,13 @@ export async function research(ctx: IdeasCtx, thread: string, question: string, 
       ideaId,
       {
         sources: sources.map((s) => ({ title: s.name })),
-        learnFrom: sources.slice(0, 3).map((s, i) => ({ title: s.name, why: findings[i]?.text ?? 'Background for the main content' })),
+        prep: sources.slice(0, 3).map((s, i) => ({ text: `Read ${s.name}`, note: findings[i]?.text ?? 'Background for the main content' })),
       },
       { tool: 'write_brief', summary: 'Research added to the brief', detail: `${sources.length} sources · 3 to read` },
     );
     return ctx.say(
       thread,
-      `I read ${progress.pagesRead} pages across ${sources.length} sources. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} I added the sources and a reading list of three to the brief, in the order I'd read them.`,
+      `I read ${progress.pagesRead} pages across ${sources.length} sources. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} I added the sources, and three things to read before you make it, in the order I'd read them.`,
       [change.id, attached.change.id],
       { attachments: [{ kind: 'brief', id: briefId }] },
     );

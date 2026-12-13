@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Checkbox, DateField, EditableText, Field, Input, Radio, Section, Select, Table, Td, Textarea, Th, TimeField, Toggle, Tr,
+  Checkbox, DateField, EditableText, Field, TagInput, Input, Radio, Section, Select, Table, Td, Textarea, Th, TimeField, Toggle, Tr,
 } from '../../ui';
 import { Demo } from './Demo';
 
@@ -16,6 +16,7 @@ export function KitForms() {
   const [rows, setRows] = useState(ROWS);
   const [para, setPara] = useState('Edit me. Enter commits, Escape reverts.\nShift+Enter adds a line.');
   const [day, setDay] = useState('2026-12-18');
+  const [tags, setTags] = useState(['This week']);
   const [check, setCheck] = useState(true);
   const [radio, setRadio] = useState('weekly');
   const [toggle, setToggle] = useState(false);
@@ -66,6 +67,19 @@ export function KitForms() {
         <Demo label="TimeField">
           <TimeField label="Start" value="00:06" pinned={false} onCommit={() => undefined} />
           <TimeField label="Start" value="00:28" pinned onCommit={() => undefined} />
+        </Demo>
+        <Demo label="TagInput (type to filter; Enter picks or creates)">
+          <div className="w-100">
+            <TagInput
+              label="Lists"
+              placeholder="Add to a list…"
+              values={tags.map((id) => ({ id, label: id }))}
+              options={['This week', 'Maybe in January', 'Collabs'].map((id) => ({ id, label: id }))}
+              onAdd={(id) => setTags([...tags, id])}
+              onRemove={(id) => setTags(tags.filter((t) => t !== id))}
+              onCreate={(name) => setTags([...tags, name])}
+            />
+          </div>
         </Demo>
         <Demo label="DateField (saves on leave or Enter)">
           <div className="w-40"><DateField label="Publish date" value={day} min="2026-12-13" onCommit={setDay} /></div>

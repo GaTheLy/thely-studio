@@ -26,7 +26,7 @@ test('an idea is researched in its own thread; the writing waits for the piece',
   await settle();
   const db = await api.getSnapshot();
   const idea = db.ideas['idea-calendar-article'];
-  expect(idea?.brief.learnFrom).toHaveLength(3);
+  expect(idea?.brief.prep.map((p) => p.text.startsWith('Read '))).toEqual([true, true, true]);
   expect(idea?.brief.sources.length).toBeGreaterThanOrEqual(5);
   const thread = await api.getThread(t);
   expect(thread.flatMap((m) => m.changeIds.map((id) => db.changes[id]?.tool))).toEqual(['research_topic', 'write_brief']);
@@ -310,16 +310,18 @@ test('research the agent added can be edited, added to and removed by hand', asy
   const api = fast();
   const idea = (await api.getSnapshot()).ideas['idea-desk-300'];
   if (!idea) throw new Error('idea');
-  const first = idea.brief.learnFrom[0];
-  if (!first) throw new Error('reading');
-  // Two changes made from the same starting point both land: each applies to the research as it is now.
+  const first = idea.brief.prep[0];
+  const source = idea.brief.sources[0];
+  if (!first || !source) throw new Error('research');
+  // Changes made from the same starting point all land: each applies to the research as it is now.
   await Promise.all([
-    api.editResearch(idea.id, { list: 'needs', op: { kind: 'add', item: { id: 'n-mine', text: 'Borrow a tripod', done: false } } }),
-    api.editResearch(idea.id, { list: 'learnFrom', op: { kind: 'remove', id: first.id } }),
+    api.editResearch(idea.id, { list: 'prep', op: { kind: 'add', item: { id: 'p-mine', text: 'Borrow a tripod', done: false } } }),
+    api.editResearch(idea.id, { list: 'prep', op: { kind: 'remove', id: first.id } }),
+    api.editResearch(idea.id, { list: 'sources', op: { kind: 'edit', id: source.id, patch: { note: 'Mine now' } } }),
   ]);
   const after = (await api.getSnapshot()).ideas['idea-desk-300']?.brief;
-  expect(after?.needs.at(-1)?.text).toBe('Borrow a tripod');
-  expect(after?.learnFrom).toHaveLength(idea.brief.learnFrom.length - 1);
+  expect(after?.prep.map((p) => p.text)).toEqual([...idea.brief.prep.slice(1).map((p) => p.text), 'Borrow a tripod']);
+  expect(after?.sources[0]?.note).toBe('Mine now');
 });
 
 test("lists: the user files ideas, makes lists and removes the agent's", async () => {

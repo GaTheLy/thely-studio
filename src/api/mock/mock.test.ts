@@ -32,11 +32,14 @@ test('saved data from before ideas lost their formats is replaced by the seed', 
   const seed = seedDb();
   const v8 = { meta: { version: 8 }, plans: {}, ideas: { x: { formats: [] } } };
   const oldShape = { ...seed, plans: {}, ideas: Object.fromEntries(Object.values(seed.ideas).map((i) => [i.id, { ...i, notes: undefined, formats: [] }])) };
-  for (const [key, data] of [['cde.db.v8', v8], ['cde.db.v9', oldShape]] as const) {
+  // v10 changed an idea's research to "before you make it" and sources; a v10 save in the v9 shape is replaced too.
+  const v9Research = { ...seed, ideas: Object.fromEntries(Object.values(seed.ideas).map((i) => [i.id, { ...i, brief: { sources: [], learnFrom: [], needs: [], sequels: [] } }])) };
+  for (const [key, data] of [['cde.db.v8', v8], ['cde.db.v10', oldShape], ['cde.db.v10', v9Research]] as const) {
     const storage = memory();
     storage.setItem(key, JSON.stringify(data));
     const db = await createMockApi({ storage, latency: [0, 0], agentDelay: [0, 0] }).getSnapshot();
     expect(db.ideas['idea-desk-300']?.notes).toBeTypeOf('string');
+    expect(db.ideas['idea-desk-300']?.brief.prep.length).toBeGreaterThan(0);
     expect('plans' in db).toBe(false);
   }
 });

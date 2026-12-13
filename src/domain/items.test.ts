@@ -16,9 +16,9 @@ test('adding an item that is already there changes nothing; a position past the 
   expect(applyItemOp(list, { kind: 'add', item: { id: 'd', t: 'D' }, at: 9 }).map((x) => x.id)).toEqual(['a', 'b', 'c', 'd']);
 });
 
-test('sequel angles are changed by their text', () => {
-  const brief: IdeaBrief = { sources: [], learnFrom: [], needs: [], sequels: ['Part 2', 'A year later'] };
-  const edited = applyResearchChange(brief, { list: 'sequels', op: { kind: 'edit', id: 'Part 2', patch: { text: 'Part two' } } });
-  expect(edited.sequels).toEqual(['Part two', 'A year later']);
-  expect(applyResearchChange(edited, { list: 'sequels', op: { kind: 'remove', id: 'A year later' } }).sequels).toEqual(['Part two']);
+test('a research change touches only its own list', () => {
+  const brief: IdeaBrief = { prep: [{ id: 'p', text: 'Buy a tripod', done: false }], sources: [{ id: 's', title: 'Wirecutter' }] };
+  const ticked = applyResearchChange(brief, { list: 'prep', op: { kind: 'edit', id: 'p', patch: { done: true } } });
+  expect(ticked.prep[0]?.done).toBe(true);
+  expect(ticked.sources).toBe(brief.sources);
 });

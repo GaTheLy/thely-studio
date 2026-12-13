@@ -2,10 +2,10 @@ import { Link } from 'react-router';
 import { PLATFORM_NAMES, STAGE_NAMES } from '../../domain/board';
 import { FORMAT_NAMES } from '../../domain/format';
 import type { Db, Piece } from '../../domain/types';
-import { Button, FormatIcon, ListGroup, Section, Text } from '../../ui';
+import { FormatIcon, ListGroup, Section, Text } from '../../ui';
 
 /** What the idea became: each piece, where it goes and where it stands. */
-export function MadeAs({ db, ideaTitle, pieces, onMakeAnother }: { db: Db; ideaTitle: string; pieces: Piece[]; onMakeAnother: () => void }) {
+export function MadeAs({ db, ideaTitle, pieces }: { db: Db; ideaTitle: string; pieces: Piece[] }) {
   const platforms = (p: Piece) => [...new Set(Object.values(db.outputs).filter((o) => o.pieceId === p.id && o.kind === 'main').map((o) => PLATFORM_NAMES[o.platform]))].join(', ');
   return (
     <Section title="Made as">
@@ -21,7 +21,6 @@ export function MadeAs({ db, ideaTitle, pieces, onMakeAnother }: { db: Db; ideaT
           </Link>
         ))}
       </ListGroup>
-      <div><Button size="sm" onClick={onMakeAnother}>Make another format</Button></div>
     </Section>
   );
 }

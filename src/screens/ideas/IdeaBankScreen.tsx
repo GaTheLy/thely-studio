@@ -45,7 +45,7 @@ export function IdeaBankScreen() {
 
   if (!db.data) return <Skeleton rows={8} label="Loading ideas" />;
   const data = db.data;
-  const { pillars, patterns } = data.settings.strategy;
+  const { pillars } = data.settings.strategy;
   // Newest reason first.
   const everything = planOrder(Object.values(data.ideas));
   const made = everything.filter((i) => isMade(data, i));
@@ -104,7 +104,7 @@ export function IdeaBankScreen() {
                 <Td>
                   <Link to={`/ideas/${i.id}`} onClick={(e) => e.stopPropagation()} className="rounded-tag"><Text as="span" variant="small">{i.title}</Text></Link>
                   <Text variant="caption" tone="muted">
-                    {[pillars.find((x) => x.id === i.pillarId)?.name, patterns.find((x) => x.id === i.patternId)?.name].filter(Boolean).join(' · ') || 'No pillar yet'}
+                    {pillars.find((x) => x.id === i.pillarId)?.name ?? 'No pillar yet'}
                   </Text>
                 </Td>
                 <Td>
@@ -142,10 +142,7 @@ export function IdeaBankScreen() {
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Text variant="caption" tone="muted">Patterns are general advice from the agent, not something your numbers have shown yet.</Text>
-        {insights(data, today).length > 0 && <Button size="sm" variant="ghost" onClick={() => setWorking(true)}>What's working lately</Button>}
-      </div>
+      {insights(data, today).length > 0 && <div><Button size="sm" variant="ghost" onClick={() => setWorking(true)}>What's working lately</Button></div>}
       <WorkingSheet db={data} today={today} open={working} onClose={() => setWorking(false)} />
       {making && data.ideas[making] && <MakeItSheet db={data} idea={data.ideas[making]} open onClose={() => setMaking(undefined)} />}
     </div>

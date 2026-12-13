@@ -27,7 +27,7 @@ export const seedStrategy: Strategy = {
 export const emptyStrategy: Strategy = { pillars: [], guardrails: [], patterns: PATTERNS };
 
 const AT = '2026-12-12T07:05';
-const brief = (b: Partial<IdeaBrief>): IdeaBrief => ({ sources: [], learnFrom: [], needs: [], sequels: [], ...b });
+const brief = (b: Partial<IdeaBrief>): IdeaBrief => ({ prep: [], sources: [], ...b });
 const idea = (i: Omit<Idea, 'listIds' | 'createdBy' | 'createdAt' | 'brief' | 'notes'> & Partial<Idea>): Idea => ({
   listIds: ['list-bangers'], createdBy: 'agent', createdAt: AT, brief: brief({}), notes: '', ...i,
 });
@@ -47,7 +47,6 @@ export const ideas: Idea[] = [
     findIds: ['find-four-day'],
     brief: brief({
       sources: [{ id: 'src-fd-1', title: 'r/WorkFromHome: People who tried a four-day week, and what changed', note: 'The find this came from' }],
-      sequels: ['What I would do with a fifth day off'],
     }),
   }),
   idea({
@@ -74,12 +73,11 @@ export const ideas: Idea[] = [
         { id: 'src-d-1', title: "r/battlestations: A desk under $300 that doesn't look cheap", note: 'The find this came from' },
         { id: 'src-d-2', title: 'Your Results: desk posts got 3x the saves this month', note: '5 desk posts, 9 others' },
       ],
-      learnFrom: [{ id: 'lf-d-1', title: 'Wirecutter: the best cheap office chairs', why: 'Check your chair price before slide 6', done: false }],
-      needs: [
-        { id: 'nd-d-1', text: 'Shoot six photos from the same angle at the same time of day', done: false },
-        { id: 'nd-d-2', text: 'List the price of every item', done: true },
+      prep: [
+        { id: 'prep-d-1', text: 'Read Wirecutter: the best cheap office chairs', note: 'Check your chair price before slide 6', done: false },
+        { id: 'prep-d-2', text: 'Shoot six photos from the same angle at the same time of day', done: false },
+        { id: 'prep-d-3', text: 'List the price of every item', done: true },
       ],
-      sequels: ['The same desk, one year later', 'Three desk upgrades under $50'],
     }),
   }),
   idea({

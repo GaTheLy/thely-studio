@@ -10,6 +10,7 @@ import type { Db, Idea } from '../../domain/types';
 import { useDb, useToday } from '../../hooks/useDb';
 import { Button, EmptyState, ListGroup, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
+import { MakeItSheet } from './MakeItSheet';
 import { WorkingSheet } from './WorkingSheet';
 
 /** What an idea was made as: each piece as "Format · Stage", linking to it. */
@@ -24,7 +25,7 @@ function MadeAs({ db, idea }: { db: Db; idea: Idea }) {
 }
 
 /**
- * The idea bank: ideas with nothing made yet, their why now, and what each was made as. Ideas
+ * The idea bank: ideas with nothing made yet, their why now, and Make it on each row. Ideas
  * something was made from move to "Made into pieces" below.
  */
 export function IdeaBankScreen() {
@@ -35,6 +36,7 @@ export function IdeaBankScreen() {
   const [pillar, setPillar] = useState('');
   const [working, setWorking] = useState(false);
   const [showMade, setShowMade] = useState(false);
+  const [making, setMaking] = useState<string>();
 
   if (!db.data) return <Skeleton rows={8} label="Loading ideas" />;
   const data = db.data;
@@ -64,9 +66,9 @@ export function IdeaBankScreen() {
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState>{all.length === 0 ? "No ideas yet. Ask the agent for ideas from this morning's finds, or add your own with New idea." : 'No ideas match these filters.'}</EmptyState>
+        <EmptyState>{all.length === 0 ? 'No ideas yet. Add one, or ask the agent for ideas from your research.' : 'No ideas match these filters.'}</EmptyState>
       ) : (
-        <Table label="Ideas" head={<><Th>Idea</Th><Th>Why now</Th><Th>Made as</Th></>}>
+        <Table label="Ideas" head={<><Th>Idea</Th><Th>Why now</Th><Th>Make</Th></>}>
           {shown.map((i) => {
             return (
               <Tr key={i.id} onClick={() => navigate(`/ideas/${i.id}`)}>
@@ -84,7 +86,13 @@ export function IdeaBankScreen() {
                     </>
                   ) : <Text as="span" variant="caption" tone="faint">No find yet</Text>}
                 </Td>
-                <Td><MadeAs db={data} idea={i} /></Td>
+                <Td>
+                  {/* A real button, outside the row's link: it opens Make it, not the idea. */}
+                  <div className="flex flex-col items-start gap-1">
+                    <Button size="sm" onClick={(e) => { e.stopPropagation(); setMaking(i.id); }}>Make it</Button>
+                    {i.suggestedFormat && <Text as="span" variant="caption" tone="muted">{FORMAT_NAMES[i.suggestedFormat]} suggested</Text>}
+                  </div>
+                </Td>
               </Tr>
             );
           })}
@@ -110,6 +118,7 @@ export function IdeaBankScreen() {
         {insights(data, today).length > 0 && <Button size="sm" variant="ghost" onClick={() => setWorking(true)}>What's working lately</Button>}
       </div>
       <WorkingSheet db={data} today={today} open={working} onClose={() => setWorking(false)} />
+      {making && data.ideas[making] && <MakeItSheet db={data} idea={data.ideas[making]} open onClose={() => setMaking(undefined)} />}
     </div>
   );
 }

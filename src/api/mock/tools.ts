@@ -1,14 +1,14 @@
 // Agent tools. Each mutates the db through the store with change metadata, so it
 // records an AgentChange with undo patches. Names match docs/DOMAIN.md and the future cde-mcp.
-import { PLATFORM_NAMES } from '../../domain/board';
 import { addDays, datePart, fmtDay, timePart } from '../../domain/dates';
-import { DEFAULT_POST_TIMES, proposePlan, type PlanIdea } from '../../domain/planner';
-import { prepTasks, scriptFromBrief } from '../../domain/ideas';
+import { proposePlan, type PlanIdea } from '../../domain/planner';
+import { emptyBrief } from '../../domain/ideas';
+import { startPiece } from './handoff';
 import { outputMoveEffects } from '../../domain/moves';
 import { slips } from '../../domain/slips';
-import type { AgentChange, ID, ISODate, Output } from '../../domain/types';
+import type { AgentChange, ID, ISODate } from '../../domain/types';
 import type { RescheduleTarget } from '../types';
-import { MOCK_TODAY } from './clock';
+import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store } from './store';
 
 const mustChange = (c: AgentChange | undefined) => {
@@ -42,7 +42,7 @@ export function proposePlanTool(store: Store, req: { weekStart: ISODate; ideas: 
   return { planId: id, proposal, change: mustChange(change) };
 }
 
-/** queue_plan: only after the user approves. Pieces in Queued, outputs with dates, work blocks, finds attached. */
+/** queue_plan: only after the user approves. Each row is one format of an idea; the handoff makes it a piece (script and captions from its brief, posts, prep), then its work blocks go on the calendar. */
 export function queuePlan(store: Store, planId: ID): AgentChange {
   const plan = store.read().plans[planId];
   if (!plan || plan.status !== 'draft') throw new Error('Only a draft plan can be approved.');
@@ -50,32 +50,17 @@ export function queuePlan(store: Store, planId: ID): AgentChange {
 
   const { change } = store.write(
     (tx) => {
-      const { templates } = tx.db.settings;
       for (const slot of plan.slots) {
-        const pieceId = newId('piece');
-        const t = templates[slot.format];
-        const topicId = slot.findIds.map((f) => tx.db.finds[f]?.topicId).find(Boolean);
-        const idea = slot.ideaId ? tx.db.ideas[slot.ideaId] : undefined;
-        tx.put('pieces', pieceId, {
-          id: pieceId, title: slot.title, format: slot.format, stage: 'queued', targetDate: slot.publishDate,
-          scriptStyle: t.scriptStyle, hasShotList: t.shotList, planId, findIds: slot.findIds, topicId, createdBy: 'agent', ideaId: idea?.id,
-        });
-        // The script starts from the brief; the caption goes onto the main posts; Needs and reading become prep tasks.
-        tx.put('scripts', pieceId, { pieceId, version: 1, blocks: idea ? scriptFromBrief(idea, newId) : [] });
-        const caption = idea?.brief.fields.caption?.text.trim() || undefined;
-        const add = (platform: Output['platform'], kind: Output['kind'], label: string) => {
-          const id = newId('out');
-          tx.put('outputs', id, { id, pieceId, platform, kind, label, status: 'draft', scheduledAt: `${slot.publishDate}T${DEFAULT_POST_TIMES[platform]}`, ...(kind === 'main' && caption ? { caption } : {}) });
-        };
-        if (idea) {
-          for (const p of prepTasks(idea, slot.publishDate)) {
-            const id = newId('task');
-            tx.put('tasks', id, { id, pieceId, title: p.title, due: p.due, done: false, source: { kind: 'agent' } });
-          }
-          tx.put('ideas', idea.id, { ...idea, pieceId });
+        // Every piece belongs to an idea: a plan row typed in by hand starts a new one.
+        let ideaId = slot.ideaId && tx.db.ideas[slot.ideaId] ? slot.ideaId : undefined;
+        if (!ideaId) {
+          ideaId = newId('idea');
+          tx.put('ideas', ideaId, { id: ideaId, title: slot.title, formats: [], listIds: [], findIds: slot.findIds, brief: emptyBrief(), createdBy: 'agent', createdAt: mockNow() });
         }
-        slot.platforms.forEach((p) => add(p, 'main', PLATFORM_NAMES[p]));
-        slot.extraOutputs?.forEach((x) => add(x.platform, x.kind, x.label));
+        const pieceId = startPiece(tx, {
+          ideaId, ideaFormatId: slot.ideaFormatId, title: slot.title, format: slot.format, platforms: slot.platforms, extraOutputs: slot.extraOutputs,
+          publishDate: slot.publishDate, planId, findIds: slot.findIds, createdBy: 'agent',
+        });
         for (const w of slot.work) {
           const id = newId('wb');
           tx.put('blocks', id, { id, pieceId, kind: w.kind, date: w.date, hours: w.hours, time: w.kind === 'shoot' ? '07:00' : w.kind === 'export-due' ? '18:00' : undefined });

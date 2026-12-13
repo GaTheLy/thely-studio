@@ -145,7 +145,7 @@ export function proposePlan(
       work,
       findIds: idea.findIds,
       extraOutputs: idea.extraOutputs,
-      ...(idea.ideaId ? { ideaId: idea.ideaId } : {}),
+      ...(idea.ideaId ? { ideaId: idea.ideaId, ideaFormatId: idea.ideaFormatId } : {}),
     });
   }
 

@@ -2,13 +2,14 @@ import type { Idea } from '../../domain/types';
 import { useToggleBriefItem } from '../../hooks/useDb';
 import { Checkbox, ListGroup, Section, Text } from '../../ui';
 
-/** Sources, the reading list, what to get first, and where it could go next. */
+/** The idea's research, shared by its formats: sources, the reading list, what to get first, and where it could go next. */
 export function BriefLists({ idea }: { idea: Idea }) {
   const toggle = useToggleBriefItem();
   const { sources, learnFrom, needs, sequels } = idea.brief;
   const none = (text: string) => <Text variant="small" tone="faint">{text}</Text>;
   return (
     <div className="flex flex-col gap-8">
+      <Text variant="small" tone="muted">The research below belongs to the idea, so every format shares it. Reading and needs become prep tasks for its first piece.</Text>
       <Section title="Learn from">
         {learnFrom.length === 0 ? none('No reading yet. Ask the agent to research this idea.') : (
           <ListGroup>

@@ -1,12 +1,14 @@
 // User writes. They go through the same store but record no AgentChange.
 import { outputMoveEffects } from '../../domain/moves';
 import type { Format, ID, ISODate, ISODateTime, Output, OutputField, Piece, Platform, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage, Topic } from '../../domain/types';
-import { canMoveStage, nextStage, PLATFORM_NAMES, STAGE_NAMES } from '../../domain/board';
+import { canMoveStage, nextStage, STAGE_NAMES } from '../../domain/board';
 import { addDays } from '../../domain/dates';
 import { reworkSlot } from '../../domain/planner';
 import { hookBlock } from '../../domain/script';
 import { afterPostingTasks } from '../../domain/publish';
 import { cantRemove, newOutput } from '../../domain/outputs';
+import { emptyBrief, FORMAT_PLATFORMS } from '../../domain/ideas';
+import { startPiece } from './handoff';
 import { matchFiles } from '../../domain/footage';
 import { applyScriptChoice, shortNameOf, voiceFromAnswers } from '../../domain/workspace';
 import type { FirstRunAnswers } from '../types';
@@ -80,18 +82,21 @@ export function userWrites(store: Store) {
         if (why) throw new Error(why);
         tx.remove('outputs', id);
       }),
-    createPiece({ title, format, platforms }: { title: string; format: Format; platforms?: Platform[] }): ID {
-      const id = newId('piece');
+    /** The user's own piece: from an idea they pick, or a new idea with this title. Same handoff as an approved plan. */
+    createPiece({ title, format, platforms, ideaId, ideaFormatId }: { title: string; format: Format; platforms?: Platform[]; ideaId?: ID; ideaFormatId?: ID }): ID {
+      let pieceId = '';
       w((tx) => {
-        const t = tx.db.settings.templates[format];
-        tx.put('pieces', id, { id, title: title.trim() || 'Untitled piece', format, stage: 'queued', scriptStyle: t.scriptStyle, hasShotList: t.shotList, findIds: [], createdBy: 'user' });
-        tx.put('scripts', id, { pieceId: id, version: 1, blocks: [] });
-        for (const platform of platforms?.length ? platforms : t.platforms) {
-          const oid = newId('out');
-          tx.put('outputs', oid, { id: oid, pieceId: id, platform, kind: 'main', label: PLATFORM_NAMES[platform], status: 'draft' });
+        let id = ideaId && tx.db.ideas[ideaId] ? ideaId : undefined;
+        if (!id) {
+          id = newId('idea');
+          tx.put('ideas', id, { id, title: title.trim() || 'Untitled idea', formats: [], listIds: [], findIds: [], brief: emptyBrief(), createdBy: 'user', createdAt: mockNow() });
         }
+        const idea = tx.must('ideas', id);
+        const fmt = idea.formats.find((f) => f.id === ideaFormatId);
+        const picked = platforms?.length ? platforms : (fmt?.platforms ?? FORMAT_PLATFORMS[format].filter((p) => tx.db.settings.templates[format].platforms.includes(p)));
+        pieceId = startPiece(tx, { ideaId: id, ideaFormatId, title: title.trim() || idea.title, format, platforms: picked.length ? picked : FORMAT_PLATFORMS[format].slice(0, 1), findIds: [], createdBy: 'user' });
       });
-      return id;
+      return pieceId;
     },
     moveOutput: (id: ID, to: ISODateTime | null) =>
       w((tx) => {

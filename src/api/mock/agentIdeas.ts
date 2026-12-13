@@ -195,7 +195,7 @@ export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
   const msg = ctx.store.read().messages[messageId];
   const choice = msg?.choice;
   if (!msg || !choice || choice.resolved) throw new Error('That choice is already made.');
-  const close = (resolved: 'made' | 'dismissed') => ctx.store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved } }));
+  const close = (resolved: 'made' | 'dismissed', made?: number) => ctx.store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved, ...(made === undefined ? {} : { made }) } }));
   if (optionId === 'dismissed') {
     close('dismissed');
     return ctx.say(msg.thread, 'Okay. Nothing was made.');
@@ -223,10 +223,10 @@ export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
   const rows = ticked.filter((r) => !gone(r));
   const left = ticked.flatMap((r) => (gone(r) ? [`"${r.title}" ${gone(r)}, so I left it.`] : []));
   if (rows.length === 0) {
-    close('dismissed');
+    close('dismissed', 0);
     return ctx.say(msg.thread, [...left, 'Nothing was made.'].join(' '));
   }
   const { change, text } = make(ctx, rows, choice.weekStart);
-  close('made');
+  close('made', rows.length);
   await ctx.say(msg.thread, [text, ...left].join(' '), [change.id]);
 }

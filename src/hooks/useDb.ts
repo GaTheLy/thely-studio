@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
-import type { RemovedRows, ResearchProgress } from '../api/types';
+import type { ProposalRowPatch, RemovedRows, ResearchProgress } from '../api/types';
 import type { ChatMessage, Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
@@ -105,7 +105,7 @@ export const useChooseOption = () => useMutation({ mutationFn: (v: { messageId: 
 export function useUpdateProposalRow(thread: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { messageId: ID; rowId: ID; patch: Parameters<typeof api.updateProposalRow>[2] }) => api.updateProposalRow(v.messageId, v.rowId, v.patch),
+    mutationFn: (v: { messageId: ID; rowId: ID; patch: ProposalRowPatch }) => api.updateProposalRow(v.messageId, v.rowId, v.patch),
     onMutate: async (v) => {
       const { ticked } = v.patch;
       if (ticked === undefined) return;

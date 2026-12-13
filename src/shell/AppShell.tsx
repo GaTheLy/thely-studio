@@ -19,10 +19,11 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useStoredFlag('cde.layout.sidebar', true);
   const [agentOpen, setAgentOpen] = useStoredFlag('cde.layout.agent', true);
   const showAgent = agentRoute && agentOpen;
-  // A new page starts at its top, not where the last one was scrolled to.
+  // A new page starts at its top, not where the last one was scrolled to. A piece's tabs
+  // (/pieces/:id/:tab) are the same page, so only the first two parts of the path count.
   const main = useRef<HTMLElement>(null);
-  const { pathname } = useLocation();
-  useEffect(() => main.current?.scrollTo(0, 0), [pathname]);
+  const page = useLocation().pathname.split('/').slice(0, 3).join('/');
+  useEffect(() => main.current?.scrollTo(0, 0), [page]);
   // A new creator (an empty db, after "Start empty") starts at first run.
   const firstRun = useDb((db) => !db.settings.firstRunDone);
   if (firstRun.data) return <Navigate to="/welcome" replace />;

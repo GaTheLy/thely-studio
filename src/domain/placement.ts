@@ -65,5 +65,6 @@ export function checkPlacement(p: Placement, req: PlanIdea, db: Db, today: ISODa
     }
     options.push({ id: 'anyway', title: 'Make it anyway', consequence: consequence(planned, p.weekStart), placement: p });
   }
-  return { ok: planned <= available, planned, available, options };
+  // `load`: the week's whole load with this (work already there, the others, this one), for "14 h of your 12 h".
+  return { ok: planned <= available, planned, available, load: committedHours(p.weekStart, db) + planned, options };
 }

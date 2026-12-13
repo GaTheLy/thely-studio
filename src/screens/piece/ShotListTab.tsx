@@ -8,7 +8,7 @@ import { FolderBar } from './FolderBar';
 import type { Db, ID, Piece, Shot, Task } from '../../domain/types';
 import { useMakeShotList, useMoveBlock, useReorderShots, useToday, useUpdatePiece, useUpsertShot } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
-import { Button, EditableText, EmptyState, Input, LinkButton, ListGroup, Popover, ReviewBar, Table, Td, Text, Th, Tr } from '../../ui';
+import { Button, DateField, EditableText, EmptyState, LinkButton, ListGroup, Popover, ReviewBar, Table, Td, Text, Th, Tr } from '../../ui';
 import { SHOT_COLS, ShotRow } from './ShotRow';
 
 const list = (n: number[]) => (n.length < 2 ? `${n[0] ?? ''}` : `${n.slice(0, -1).join(', ')} and ${n.at(-1) ?? ''}`);
@@ -76,7 +76,7 @@ export function ShotListTab({ db, piece }: { db: Db; piece: Piece }) {
           <div className="flex min-w-32 flex-1 flex-col gap-1">
             <Text variant="caption" tone="muted">Day</Text>
             {shoot ? (
-              <Input type="date" aria-label="Shoot day" value={shoot.date} onChange={(e) => e.target.value && moveBlock.mutate({ id: shoot.id, date: e.target.value })} />
+              <DateField label="Shoot day" value={shoot.date} onCommit={(date) => moveBlock.mutate({ id: shoot.id, date })} />
             ) : <Text variant="small" tone="muted">No shoot day yet</Text>}
             {shoot && <Text variant="caption" tone="muted" mono>{fmtDay(shoot.date)}{shoot.time ? `, ${shoot.time}` : ''}</Text>}
           </div>

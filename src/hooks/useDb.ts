@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
 import type { RemovedRows, ResearchProgress } from '../api/types';
-import type { Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
+import type { ChatMessage, Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -101,8 +101,22 @@ export function useResearchProgress(thread: string) {
 }
 
 export const useChooseOption = () => useMutation({ mutationFn: (v: { messageId: ID; optionId: Parameters<typeof api.chooseOption>[1] }) => api.chooseOption(v.messageId, v.optionId) });
-export const useUpdateProposalRow = () =>
-  useMutation({ mutationFn: (v: { messageId: ID; rowId: ID; patch: Parameters<typeof api.updateProposalRow>[2] }) => api.updateProposalRow(v.messageId, v.rowId, v.patch) });
+/** Ticking shows at once; a new date or format waits for the work days to be redone. */
+export function useUpdateProposalRow(thread: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { messageId: ID; rowId: ID; patch: Parameters<typeof api.updateProposalRow>[2] }) => api.updateProposalRow(v.messageId, v.rowId, v.patch),
+    onMutate: async (v) => {
+      const { ticked } = v.patch;
+      if (ticked === undefined) return;
+      await qc.cancelQueries({ queryKey: keys.thread(thread) });
+      qc.setQueryData<ChatMessage[]>(keys.thread(thread), (list) =>
+        list?.map((m) => (m.id === v.messageId && m.choice?.kind === 'proposal' ? { ...m, choice: { ...m.choice, rows: m.choice.rows.map((r) => (r.id === v.rowId ? { ...r, ticked } : r)) } } : m)),
+      );
+    },
+    onError: () => qc.invalidateQueries({ queryKey: keys.thread(thread) }),
+  });
+}
 export const useStopAgent = () => useMutation({ mutationFn: (thread: string) => api.stopAgent(thread) });
 
 // Ideas (M4b) and Make it

@@ -27,7 +27,7 @@ export function BriefCard({ brief, onPlan }: { brief: Find; onPlan?: () => void 
           <Text variant="small" tone="muted">Kept in Finds.</Text>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {onPlan && <Button size="sm" variant="primary" onClick={onPlan}>Plan around this</Button>}
+            {onPlan && <Button size="sm" variant="primary" onClick={onPlan}>Fill my week around this</Button>}
             <Button size="sm" onClick={(e) => setSourcesAt(e.currentTarget)}>Open sources</Button>
             <Button size="sm" variant="ghost" onClick={() => setKept(true)}>Keep in Finds only</Button>
           </div>

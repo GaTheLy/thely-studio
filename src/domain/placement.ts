@@ -1,4 +1,4 @@
-import { availableHours } from './capacity';
+import { availableHours, committedHours } from './capacity';
 import { addDays, fmtDay, inRange, weekStartOf } from './dates';
 import { planWeek, proposePlan, reworkSlot } from './planner';
 import type { Db, ISODate, PlacementOption, PlanIdea, PlanSlot } from './types';
@@ -53,7 +53,8 @@ export function checkPlacement(p: Placement, req: PlanIdea, db: Db, today: ISODa
   const available = availableHours(p.weekStart, db);
   const planned = others + p.hoursThisWeek;
   const options: PlacementOption[] = [];
-  const consequence = (hours: number, week: ISODate) => `${hours} h of ${availableHours(week, db)} h that week.`;
+  // The week's whole load against the weekly hours: "hours left" can be negative when a week is already full.
+  const consequence = (hours: number, week: ISODate) => `${committedHours(week, db) + hours} h of your ${db.settings.weeklyHours} h that week.`;
   if (planned > available) {
     const next = placePiece(req, db, today, taken);
     options.push({ id: 'date', title: `Use ${fmtDay(next.publishDate)}`, consequence: consequence(taken.filter((t) => inWeek(t, next.weekStart)).reduce((s, t) => s + t.hoursThisWeek, 0) + next.hoursThisWeek, next.weekStart), placement: next });

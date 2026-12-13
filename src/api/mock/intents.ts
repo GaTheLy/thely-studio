@@ -93,19 +93,38 @@ const FORMAT_WORDS: [RegExp, PlanIdea['format']][] = [
   [/\b(article|linkedin post|post)\b/i, 'article'],
 ];
 
-/** "Add a desk tour video too" → { title: "Desk tour", format: "long-video" }. `null` if it isn't an add. */
-export function parseAdd(text: string): { title: string; format: PlanIdea['format'] } | null {
+/** Words that only say when: "on Wednesday", "for Sat 19", "on 19 Dec". */
+const WHEN = /^(?:on|for|the|next|this|tomorrow|(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\.?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\.?|january|february|march|april|june|july|august|september|october|november|december|\d{1,2}(?:st|nd|rd|th)?,?)$/i;
+
+/** "a desk tour video on Wednesday" → the what and the day. A trailing "on …" that isn't a day stays in the what. */
+function splitWhen(text: string, today: ISODate): { what: string; day?: ISODate } {
+  const when = /^.*\s((?:on|for)\s+.+)$/i.exec(text)?.[1];
+  const day = when && when.split(/\s+/).every((w) => WHEN.test(w)) ? parseDay(when, today) : undefined;
+  return day && when ? { what: text.slice(0, -when.length), day } : { what: text };
+}
+
+/** "Add a desk tour video on Wednesday" → { title: "Desk tour", format: "long-video", day: "2026-12-16" }. `null` if it isn't an add. */
+export function parseAdd(text: string, today: ISODate): { title: string; format: PlanIdea['format']; day?: ISODate } | null {
   const m = /^\s*(?:please\s+)?(?:can you\s+)?(?:also\s+)?add\b\s*(.*?)\s*[.!?]?\s*$/i.exec(text);
   if (!m) return null;
-  const rest = m[1] ?? '';
-  const format = FORMAT_WORDS.find(([re]) => re.test(rest))?.[1] ?? 'article';
-  const title = rest
+  const { what, day } = splitWhen(m[1] ?? '', today);
+  const format = FORMAT_WORDS.find(([re]) => re.test(what))?.[1] ?? 'article';
+  const title = what
     .replace(/\b(an?|another|one more|the)\b/gi, ' ')
     .replace(/\b(long video|youtube video|video|short|reel|tiktok|carousel|photo|picture|article|linkedin post|post)\b/gi, ' ')
     .replace(/\b(too|as well|to (the|my|this) plan|this week|next week)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return { title: title ? title.charAt(0).toUpperCase() + title.slice(1) : '', format };
+  return { title: title ? title.charAt(0).toUpperCase() + title.slice(1) : '', format, ...(day ? { day } : {}) };
+}
+
+/** 'Make "A desk under $300" a short for Thursday' → the idea's title, the format and the day. `null` if it isn't one. */
+export function parseMake(text: string, today: ISODate): { title: string; format: PlanIdea['format']; day?: ISODate } | null {
+  const m = /^\s*(?:please\s+)?make\s+["“](.+?)["”]\s+(?:as\s+)?an?\s+(.+?)\s*[.!?]?\s*$/i.exec(text);
+  if (!m?.[1]) return null;
+  const { what, day } = splitWhen(m[2] ?? '', today);
+  const format = FORMAT_WORDS.find(([re]) => re.test(what))?.[1];
+  return format ? { title: m[1], format, ...(day ? { day } : {}) } : null;
 }
 
 /** A find named in quotes: 'Tell me about "A desk under $300…"'. */

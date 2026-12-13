@@ -1,6 +1,9 @@
 // User writes for ideas: adding, editing, Make it, and removing with a way back. No receipts.
-import { emptyBrief, isMade, toPlanIdea } from '../../domain/ideas';
+import { PLATFORM_NAMES } from '../../domain/board';
+import { aFormat } from '../../domain/format';
+import { defaultPlatforms, emptyBrief, FORMAT_PLATFORMS, isMade, toPlanIdea } from '../../domain/ideas';
 import { placeAt } from '../../domain/placement';
+import { reworkSlot } from '../../domain/planner';
 import type { Format, ID, Idea, ISODate, Platform, TableName, Tables } from '../../domain/types';
 import type { RemovedRows } from '../types';
 import { MOCK_TODAY, mockNow } from './clock';
@@ -37,9 +40,34 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
       w((tx) => {
         if (pieces.length === 0) throw new Error('Pick at least one format to make.');
         if (pieces.some((p) => p.platforms.length === 0)) throw new Error('Pick at least one place for each format to go.');
+        for (const p of pieces) {
+          const wrong = p.platforms.find((x) => !FORMAT_PLATFORMS[p.format].includes(x));
+          const a = aFormat(p.format);
+          if (wrong) throw new Error(`${a.charAt(0).toUpperCase()}${a.slice(1)} can't go to ${PLATFORM_NAMES[wrong]}.`);
+        }
         const idea = tx.must('ideas', ideaId);
         const rows = pieces.map((p) => placeAt(toPlanIdea(idea, p.format, p.platforms), p.publishDate, tx.db, today));
         return makePieces(tx, ideaId, rows, 'user');
+      }),
+
+    /**
+     * The user edits a row of the agent's proposal before approving it. A new date or format redoes
+     * the row's work days (hours counted in the proposal's week); a new format also resets where it goes.
+     */
+    updateProposalRow: (messageId: ID, rowId: ID, patch: { ticked?: boolean; publishDate?: ISODate; format?: Format }) =>
+      w((tx) => {
+        const msg = tx.must('messages', messageId);
+        const choice = msg.choice;
+        if (choice?.kind !== 'proposal' || choice.resolved) throw new Error('That choice is already made.');
+        const rows = choice.rows.map((r) => {
+          if (r.id !== rowId) return r;
+          const format = patch.format ?? r.format;
+          const next = { ...r, ticked: patch.ticked ?? r.ticked, format, platforms: format === r.format ? r.platforms : defaultPlatforms(tx.db, format) };
+          if (!patch.publishDate && format === r.format) return next;
+          const p = placeAt(next, patch.publishDate ?? r.publishDate, tx.db, today);
+          return { ...next, publishDate: p.publishDate, work: p.work, dayOff: p.dayOff, hoursThisWeek: reworkSlot(p, choice.weekStart, tx.db, today).hoursThisWeek };
+        });
+        tx.put('messages', msg.id, { ...msg, choice: { ...choice, rows } });
       }),
 
     /** The pieces and everything that points at them. A piece with a post already out stays. */

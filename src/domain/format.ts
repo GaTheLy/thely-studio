@@ -19,3 +19,6 @@ export const FORMAT_NAMES: Record<Format, string> = {
   carousel: 'Carousel',
   photo: 'Photo',
 };
+
+/** "a short", "an article". */
+export const aFormat = (format: Format) => `${format === 'article' ? 'an' : 'a'} ${FORMAT_NAMES[format].toLowerCase()}`;

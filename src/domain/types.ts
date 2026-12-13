@@ -211,8 +211,6 @@ export interface Idea {
 }
 export interface IdeaList { id: ID; name: string; description?: string; createdBy: Author; createdAt: ISODateTime }
 
-export interface OverloadOption { id: 'smaller' | 'swap' | 'anyway'; title: string; consequence: string }
-
 /** A choice offered when a picked date would overload its week. Nothing changes until the user picks. */
 export interface PlacementOption {
   id: 'date' | 'smaller' | 'anyway';
@@ -221,17 +219,24 @@ export interface PlacementOption {
   placement: Omit<PlanSlot, 'id'> & { weekStart: ISODate; dayOff: boolean };
 }
 
-/** A decision the agent put to the user in chat. Nothing changes until they pick. */
-export interface ChatChoice {
-  kind: 'overload';
-  planId: ID;
-  idea: PlanIdea;
-  plannedAfter: number;
-  available: number;
-  options: OverloadOption[];
-  /** The option picked, or "dismissed". */
-  resolved?: string;
+/** One piece the agent proposes: an idea, its format, where it goes and when. The user can untick or change it. */
+export interface ProposalRow extends Omit<PlanSlot, 'id'> {
+  id: ID;
+  ideaId: ID;
+  ticked: boolean;
+  /** Pieces the idea had when proposed. More by approval time means it was made meanwhile, so the row is skipped. */
+  madeBefore: number;
+  dayOff: boolean;
 }
+
+/**
+ * A decision the agent put to the user in chat. Nothing changes until they pick.
+ * `proposal`: pieces to make (a week, or one idea), edited by the user, then made or dismissed.
+ * `overload`: one piece that would overload its week, with choices; `resolved` is the option picked or "dismissed".
+ */
+export type ChatChoice =
+  | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed' }
+  | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; resolved?: string };
 
 export interface Task {
   id: ID;

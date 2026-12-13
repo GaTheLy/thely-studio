@@ -79,7 +79,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
                     (changes.length > 0 || briefs.length > 0 || m.choice) && (
                       <>
                         {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Plan next week around this brief' }) : undefined} />)}
-                        {m.choice && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
+                        {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {changes.length > 0 && (
                           <ReceiptList>
                             {changes.map((c) => (

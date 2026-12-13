@@ -104,10 +104,10 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       });
       void agent.reply(thread, text);
     }),
-    chooseOption: delayed((messageId: string) => {
+    chooseOption: delayed((messageId: string, optionId: string) => {
       const choice = store.read().messages[messageId]?.choice;
       if (!choice || choice.resolved) throw new Error('That choice is already made.');
-      void agent.choose(messageId);
+      void agent.choose(messageId, optionId);
     }),
     stopAgent: delayed((thread: string) => agent.stop(thread)),
     undoChange: delayed((id: string) => store.undo(id)),

@@ -1,7 +1,7 @@
 import { availableHours, pieceHoursInWeek } from './capacity';
 import { addDays, datePart, fmtDay, fmtRange, inRange, weekday } from './dates';
 import { familyOf } from './format';
-import type { Db, Format, ISODate, OverloadOption, PlanIdea, PlanSlot, PlannedWork, Platform } from './types';
+import type { Db, Format, ISODate, PlanIdea, PlanSlot, PlannedWork, Platform } from './types';
 
 export type { PlanIdea } from './types';
 
@@ -9,7 +9,7 @@ export interface PlanProposal {
   slots: Omit<PlanSlot, 'id'>[];
   /** Every note, for the agent's reply. */
   notes: string[];
-  /** Just the week's facts (days off, existing commitments), for the plan tray. */
+  /** Just the week's facts (days off, existing commitments), for the proposal card. */
   weekNotes: string[];
   planned: number;
   available: number;
@@ -150,51 +150,6 @@ export function proposePlan(
   }
 
   return { slots, notes, weekNotes, planned, available };
-}
-
-/** A week's proposal: its start and the slots in it. */
-type Week = { weekStart: ISODate; slots: Omit<PlanSlot, 'id'>[] };
-
-export const planHours = (plan: Pick<Week, 'slots'>) => plan.slots.reduce((s, x) => s + x.hoursThisWeek, 0);
-
-export type { OverloadOption } from './types';
-
-/**
- * Would adding this idea overload the week? Uses the planner's own placement, so a long
- * video that mostly lands next week only counts the hours it adds this week. If it's
- * over, offer the choices that fit (a short instead, swapping out the last idea) and
- * always "Add it anyway". Never applies anything.
- */
-export function checkOverload(plan: Week, change: { add: PlanIdea }, db: Db, today: ISODate) {
-  const planned = planHours(plan);
-  const available = availableHours(plan.weekStart, db);
-  const weekEnd = addDays(plan.weekStart, 6);
-  // As asked: placed into the week regardless of capacity.
-  const crammed = (idea: PlanIdea, taken: Omit<PlanSlot, 'id'>[]) =>
-    proposePlan({ weekStart: plan.weekStart, ideas: [idea], taken, ignoreCapacity: true }, db, today).slots[0]?.hoursThisWeek ?? db.settings.durations[idea.format].hours;
-  // A choice that works: the planner places it within capacity, and it goes out this week (long pieces may go out later).
-  const fitting = (idea: PlanIdea, taken: Omit<PlanSlot, 'id'>[]) => {
-    const slot = proposePlan({ weekStart: plan.weekStart, ideas: [idea], taken }, db, today).slots[0];
-    const longPiece = db.settings.durations[idea.format].spreadDays >= 3;
-    return slot && (slot.publishDate <= weekEnd || longPiece) ? slot.hoursThisWeek : undefined;
-  };
-  const added = crammed(change.add, plan.slots);
-  const plannedAfter = planned + added;
-  const options: OverloadOption[] = [];
-  if (plannedAfter > available) {
-    if (change.add.format !== 'short') {
-      const short = fitting({ ...change.add, format: 'short', platforms: db.settings.templates.short.platforms }, plan.slots);
-      if (short !== undefined) options.push({ id: 'smaller', title: 'Make it a short instead', consequence: `${planned + short} h planned of ${available} h.` });
-    }
-    const last = plan.slots[plan.slots.length - 1];
-    if (last) {
-      const hours = fitting(change.add, plan.slots.slice(0, -1));
-      const swapped = planned - last.hoursThisWeek + (hours ?? 0);
-      if (hours !== undefined) options.push({ id: 'swap', title: `Swap it for "${last.title}"`, consequence: `${swapped} h planned of ${available} h. "${last.title}" stays in your inbox.` });
-    }
-    options.push({ id: 'anyway', title: 'Add it anyway', consequence: `${plannedAfter} h planned of ${available} h. The week runs ${plannedAfter - available} h over.` });
-  }
-  return { ok: plannedAfter <= available, added, plannedAfter, available, options };
 }
 
 /**

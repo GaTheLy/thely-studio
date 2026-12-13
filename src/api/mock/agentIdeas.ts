@@ -1,10 +1,17 @@
-// The scripted agent on Ideas: research, ideas from finds, and talking about a find.
+// The scripted agent on Ideas: research, ideas from finds, talking about a find, and proposing
+// pieces (Fill my week, add, make one) that the user edits and approves. Nothing is made until then.
 // It only claims what CDE has: topic matches, public counts, numbers the user typed in.
-import type { ChatMessage, ID, ISODate } from '../../domain/types';
-import { quotedTitle } from './intents';
+import { fmtDay } from '../../domain/dates';
+import { aFormat, FORMAT_NAMES } from '../../domain/format';
+import { defaultPlatforms, piecesOf, toMake, toPlanIdea } from '../../domain/ideas';
+import { checkPlacement, placeAt, placePiece } from '../../domain/placement';
+import { planWeek, proposePlan } from '../../domain/planner';
+import type { ChatMessage, Db, Format, ID, Idea, ISODate, PlanSlot, ProposalRow } from '../../domain/types';
+import { parseAdd, parseMake, quotedTitle } from './intents';
 import { scriptedResearch } from './research';
-import type { Store } from './store';
-import { researchTopic, suggestIdeas, writeBrief } from './toolsIdeas';
+import { newId, type Store } from './store';
+import { makePiecesTool } from './tools';
+import { addIdea, researchTopic, suggestIdeas, writeBrief } from './toolsIdeas';
 
 export interface IdeasCtx {
   store: Store;
@@ -81,9 +88,138 @@ export async function ideas(ctx: IdeasCtx, thread: string) {
 }
 
 /** "Left out" notes, one per idea, read badly in a row: keep the first and count the rest. */
-export function foldLeftOut(notes: string[]) {
+function foldLeftOut(notes: string[]) {
   const left = notes.filter((n) => n.startsWith('Left out'));
   if (left.length <= 1) return notes;
   const rest = notes.filter((n) => !n.startsWith('Left out'));
   return [...rest, `${left[0]} ${left.length - 1} more ${left.length === 2 ? 'idea stays' : 'ideas stay'} in your bank for another week.`];
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const posts = (rows: Omit<PlanSlot, 'id'>[]) => rows.reduce((n, r) => n + r.platforms.length + (r.extraOutputs?.length ?? 0), 0);
+const row = (db: Db, slot: Omit<PlanSlot, 'id'>, idea: Idea): ProposalRow => ({
+  ...slot, id: newId('row'), ideaId: idea.id, ticked: true, madeBefore: piecesOf(db, idea).length, dayOff: db.settings.daysOff.includes(slot.publishDate),
+});
+
+/** "Fill my week": every idea with nothing made yet, planned into the week `planWeek` picks. A proposal, not a write. */
+export async function fillWeek(ctx: IdeasCtx, thread: string, briefId?: ID) {
+  const db = ctx.store.read();
+  const bank = toMake(db);
+  if (bank.length === 0) return ctx.say(thread, "There are no ideas in your bank to plan yet. Ask me for ideas from this morning's finds, or add your own with New idea.");
+  const { weekStart, skipped } = planWeek(db, ctx.today);
+  const ideas = bank.map((idea, i) => {
+    const format = idea.suggestedFormat ?? 'short';
+    const req = toPlanIdea(idea, format, defaultPlatforms(db, format));
+    return briefId && i === 0 ? { ...req, findIds: [...req.findIds, briefId] } : req;
+  });
+  const proposal = proposePlan({ weekStart, ideas }, db, ctx.today);
+  const rows = proposal.slots.flatMap((s) => {
+    const idea = s.ideaId ? db.ideas[s.ideaId] : undefined;
+    return idea ? [row(db, s, idea)] : [];
+  });
+  const full = skipped
+    ? `The week of ${fmtDay(skipped.weekStart, true)} is already full (${skipped.committed} h planned of your ${db.settings.weeklyHours}), so this is for the week of ${fmtDay(weekStart, true)}.`
+    : `This is for the week of ${fmtDay(weekStart, true)}.`;
+  const notes = foldLeftOut(proposal.notes);
+  if (rows.length === 0) return ctx.say(thread, [full, `Nothing fits in the ${proposal.available} h you have left.`, ...notes].join(' '));
+  await ctx.say(
+    thread,
+    [full, `${plural(rows.length, 'piece')} and ${plural(posts(rows), 'post')}, ${proposal.planned} h of the ${proposal.available} h you have left.`, ...notes, `Untick or change anything, then Make ${rows.length}.`].join(' '),
+    [],
+    { choice: { kind: 'proposal', weekStart, available: proposal.available, notes: proposal.weekNotes, rows } },
+  );
+}
+
+/** One idea as one piece: a one-row proposal, or the overload choices when its week can't hold it. */
+async function offer(ctx: IdeasCtx, thread: string, idea: Idea, format: Format, day: ISODate | undefined, said: { lead: string; name: string; changeIds: ID[] }) {
+  const db = ctx.store.read();
+  const req = toPlanIdea(idea, format, defaultPlatforms(db, format));
+  const placement = day ? placeAt(req, day, db, ctx.today) : placePiece(req, db, ctx.today);
+  const check = checkPlacement(placement, req, db, ctx.today);
+  const { weekStart, ...slot } = placement;
+  const when = fmtDay(slot.publishDate, true);
+  const left = Math.max(0, check.available);
+  if (!check.ok) {
+    return ctx.say(
+      thread,
+      `${said.lead}As ${aFormat(format)} out ${when}, ${said.name} needs ${check.planned} h that week, and you have ${left} h left, so I haven't made it. Pick what you'd like:`,
+      said.changeIds,
+      { choice: { kind: 'overload', ideaId: idea.id, request: req, planned: check.planned, available: check.available, options: check.options } },
+    );
+  }
+  const off = slot.dayOff ? ` ${fmtDay(slot.publishDate)} is a day off.` : '';
+  await ctx.say(
+    thread,
+    `${said.lead}As ${aFormat(format)}, ${said.name} could go out ${when}. It needs ${check.planned} h that week, of the ${left} h you have left.${off} Change anything, then Make 1.`,
+    said.changeIds,
+    { choice: { kind: 'proposal', weekStart, available: check.available, notes: [], rows: [row(db, slot, idea)] } },
+  );
+}
+
+/** "Add a desk tour video on Wednesday": a new idea (with a receipt), then a one-row proposal for it. */
+export async function add(ctx: IdeasCtx, thread: string, text: string) {
+  const parsed = parseAdd(text, ctx.today);
+  if (!parsed) return false;
+  const title = parsed.title || `New ${FORMAT_NAMES[parsed.format].toLowerCase()}`;
+  const { idea, change } = addIdea(ctx.store, title, parsed.format);
+  await offer(ctx, thread, idea, parsed.format, parsed.day, { lead: `I added "${title}" to your ideas. `, name: 'it', changeIds: [change.id] });
+  return true;
+}
+
+/** 'Make "A desk under $300" a short for Thursday': a one-row proposal for an idea already in the bank. */
+export async function makeOne(ctx: IdeasCtx, thread: string, text: string) {
+  const parsed = parseMake(text, ctx.today);
+  if (!parsed) return false;
+  const asked = parsed.title.toLowerCase();
+  const matches = Object.values(ctx.store.read().ideas).filter((i) => i.title.toLowerCase().includes(asked));
+  const idea = matches.find((i) => i.title.toLowerCase() === asked) ?? (matches.length === 1 ? matches[0] : undefined);
+  if (!idea) await ctx.say(thread, `I can't find one idea called "${parsed.title}". Check its title in Ideas.`);
+  else await offer(ctx, thread, idea, parsed.format, parsed.day, { lead: '', name: `"${idea.title}"`, changeIds: [] });
+  return true;
+}
+
+/** make_pieces for the approved rows: one receipt for all of them. */
+function make(ctx: IdeasCtx, rows: (Omit<PlanSlot, 'id'> & { ideaId: ID })[], weekStart: ISODate) {
+  const counts = `${plural(rows.length, 'piece')} and ${plural(posts(rows), 'post')}`;
+  const { change } = makePiecesTool(ctx.store, rows, { summary: counts, detail: `Week of ${fmtDay(weekStart, true)}` });
+  return { change, text: `Made ${counts}.` };
+}
+
+/**
+ * The user answered a card. A proposal: "make" makes the ticked rows (skipping any whose idea
+ * was made or removed meanwhile) or "dismissed". An overload: the option picked, or "dismissed".
+ * The card closes only after the make, so a failed one leaves it open.
+ */
+export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
+  const msg = ctx.store.read().messages[messageId];
+  const choice = msg?.choice;
+  if (!msg || !choice || choice.resolved) throw new Error('That choice is already made.');
+  const close = (resolved: 'made' | 'dismissed') => ctx.store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved } }));
+  if (optionId === 'dismissed') {
+    close('dismissed');
+    return ctx.say(msg.thread, 'Okay. Nothing was made.');
+  }
+  if (choice.kind === 'overload') {
+    const option = choice.options.find((o) => o.id === optionId);
+    if (!option) throw new Error("That option isn't on the card.");
+    const { change, text } = make(ctx, [{ ...option.placement, ideaId: choice.ideaId }], option.placement.weekStart);
+    ctx.store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved: optionId } }));
+    return ctx.say(msg.thread, text, [change.id]);
+  }
+  const ticked = choice.rows.filter((r) => r.ticked);
+  if (ticked.length === 0) return ctx.say(msg.thread, 'Tick at least one piece, or choose Not now.');
+  const db = ctx.store.read();
+  const gone = (r: ProposalRow) => {
+    const idea = db.ideas[r.ideaId];
+    return !idea ? 'is no longer in your ideas' : piecesOf(db, idea).length > r.madeBefore ? 'was already made' : undefined;
+  };
+  const rows = ticked.filter((r) => !gone(r));
+  const left = ticked.flatMap((r) => (gone(r) ? [`"${r.title}" ${gone(r)}, so I left it.`] : []));
+  if (rows.length === 0) {
+    close('dismissed');
+    return ctx.say(msg.thread, [...left, 'Nothing was made.'].join(' '));
+  }
+  const { change, text } = make(ctx, rows, choice.weekStart);
+  close('made');
+  await ctx.say(msg.thread, [text, ...left].join(' '), [change.id]);
 }

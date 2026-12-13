@@ -31,7 +31,7 @@ export const toMake = (db: Db) => planOrder(Object.values(db.ideas).filter((i) =
 export const toPlanIdea = (idea: Idea, format: Format, platforms: Platform[]): PlanIdea => ({ title: idea.title, format, platforms, findIds: idea.findIds, ideaId: idea.id });
 
 /** Platforms for a format: the template's, limited to what that format can go to (else the first it can). */
-export function platformsFor(db: Db, format: Format): Platform[] {
+export function defaultPlatforms(db: Db, format: Format): Platform[] {
   const fit = FORMAT_PLATFORMS[format];
   const t = db.settings.templates[format].platforms.filter((p) => fit.includes(p));
   return t.length ? t : fit.slice(0, 1);

@@ -17,7 +17,7 @@ export async function replyIdea(ctx: IdeasCtx, thread: string, text: string) {
       thread,
       made.length
         ? `That's written on the piece: open the ${made.map((p) => FORMAT_NAMES[p.format].toLowerCase()).join(' or ')} on the board and ask me there. Here I can research the idea.`
-        : 'Hooks, the script and captions are written on the piece, once you make it with Make it. Then ask me there for a first draft. Here I can research the idea: try "Research this".',
+        : 'Hooks, the script and captions are written on the piece, once it\'s made into a piece. Then ask me there for a first draft. Here I can research the idea: try "Research this".',
     );
   }
 

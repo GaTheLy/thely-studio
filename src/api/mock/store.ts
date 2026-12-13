@@ -111,7 +111,7 @@ export function createStore(storage?: Storage) {
     return { result, change: record };
   }
 
-  /** Restores the state before an agent change. Refuses if a later change touched the same rows. */
+  /** Restores the state before an agent change. Refuses if a later change touched the same rows, or a row it changed was removed since. */
   function undo(id: ID) {
     const all = Object.values(db.changes);
     const index = all.findIndex((c) => c.id === id);
@@ -121,6 +121,9 @@ export function createStore(storage?: Storage) {
     const keys = new Set(change.undo.map((p) => `${p.table}:${p.id}`));
     const later = all.slice(index + 1).find((c) => !c.undone && c.undo.some((p) => keys.has(`${p.table}:${p.id}`)));
     if (later) throw new Error(`A later change touched the same thing. Undo that one first: ${later.summary}.`);
+    // ponytail: agent tools never remove rows, so a row that had a before-state and is gone now was
+    // removed by the user since. If a tool ever removes rows, record after-states to tell the two apart.
+    if (change.undo.some((p) => p.before !== null && !(p.id in db[p.table]))) throw new Error("Something this changed has since been removed, so it can't be undone.");
     applyPatches(db, change.undo);
     db.changes[id] = { ...change, undone: true };
     save();

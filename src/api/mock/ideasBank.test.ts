@@ -86,3 +86,120 @@ test('a first draft on an empty piece is a starter script with a receipt; it nev
   await settle();
   expect((await api.getThread(`piece:${id}`)).at(-1)?.text).toContain("won't write over them");
 });
+
+test('Make it refuses a place the format can\'t go to', async () => {
+  const api = fast();
+  await expect(api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'article', platforms: ['tiktok'], publishDate: '2026-12-26' }] })).rejects.toThrow("An article can't go to TikTok.");
+  await expect(api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'short', platforms: ['youtube'], publishDate: '2026-12-26' }] })).rejects.toThrow("A short can't go to YouTube.");
+});
+
+test('an agent change can\'t be undone once something it changed has been removed', async () => {
+  const api = fast();
+  await api.removePieces(['piece-morning-routine']);
+  await expect(api.undoChange('ch-mr-reschedule')).rejects.toThrow("Something this changed has since been removed, so it can't be undone.");
+  expect((await api.getSnapshot()).pieces['piece-morning-routine']).toBeUndefined();
+});
+
+// ---- The agent proposes, the user approves ----
+
+const card = async (api: ReturnType<typeof fast>) => {
+  const m = (await api.getThread('ideas')).at(-1);
+  if (m?.choice?.kind !== 'proposal') throw new Error('no proposal');
+  return { id: m.id, choice: m.choice };
+};
+
+test('Fill my week proposes ideas with nothing made yet and changes nothing', async () => {
+  const api = fast();
+  const before = await api.getSnapshot();
+  await api.sendMessage('ideas', 'Fill my week');
+  await settle();
+  const { choice } = await card(api);
+  expect(choice.weekStart).toBe('2026-12-21');
+  expect(choice.rows.map((r) => [r.ideaId, r.format])).toEqual([['idea-four-day', 'short'], ['idea-calendar-article', 'article'], ['idea-desk-300', 'carousel'], ['idea-calendar-video', 'long-video']]);
+  expect(choice.rows.reduce((n, r) => n + r.platforms.length, 0)).toBe(7);
+  const after = await api.getSnapshot();
+  expect([Object.keys(after.pieces).length, Object.keys(after.changes).length]).toEqual([Object.keys(before.pieces).length, Object.keys(before.changes).length]);
+});
+
+test('Make 4: four pieces, seven posts, work days, nothing on 25 or 31 Dec; one receipt; Undo removes it all', async () => {
+  const api = fast();
+  await api.sendMessage('ideas', 'Plan next week');
+  await settle();
+  const { id } = await card(api);
+  await api.chooseOption(id, 'make');
+  await settle();
+  let db = await api.getSnapshot();
+  const made = Object.values(db.pieces).filter((p) => ['idea-four-day', 'idea-calendar-article', 'idea-desk-300', 'idea-calendar-video'].includes(p.ideaId));
+  expect(made).toHaveLength(4);
+  expect(Object.values(db.outputs).filter((o) => made.some((p) => p.id === o.pieceId))).toHaveLength(7);
+  const blocks = Object.values(db.blocks).filter((b) => made.some((p) => p.id === b.pieceId));
+  expect(blocks.length).toBeGreaterThan(0);
+  expect(blocks.some((b) => b.date === '2026-12-25' || b.date === '2026-12-31')).toBe(false);
+  const receipt = (await api.getThread('ideas')).at(-1)?.changeIds[0] ?? '';
+  expect(db.changes[receipt]?.tool).toBe('make_pieces');
+  await api.undoChange(receipt);
+  db = await api.getSnapshot();
+  expect(Object.values(db.pieces).some((p) => made.some((m) => m.id === p.id))).toBe(false);
+});
+
+test('a row changed by hand keeps its date and redoes its work; unticked rows are not made', async () => {
+  const api = fast();
+  await api.sendMessage('ideas', 'Fill my week');
+  await settle();
+  const { id } = await card(api);
+  let { choice } = await card(api);
+  const short = choice.rows[0];
+  const video = choice.rows[3];
+  if (!short || !video) throw new Error('rows');
+  await api.updateProposalRow(id, short.id, { publishDate: '2026-12-27' });
+  await api.updateProposalRow(id, video.id, { ticked: false });
+  ({ choice } = await card(api));
+  expect(choice.rows[0]?.publishDate).toBe('2026-12-27');
+  expect(choice.rows[0]?.work.every((w) => w.date < '2026-12-27')).toBe(true);
+  await api.chooseOption(id, 'make');
+  await settle();
+  const db = await api.getSnapshot();
+  expect(Object.values(db.pieces).some((p) => p.ideaId === 'idea-calendar-video')).toBe(false);
+  expect(Object.values(db.pieces).find((p) => p.ideaId === 'idea-four-day')?.targetDate).toBe('2026-12-27');
+});
+
+test('a row whose idea was made by hand meanwhile is skipped and said so', async () => {
+  const api = fast();
+  await api.sendMessage('ideas', 'Fill my week');
+  await settle();
+  const { id } = await card(api);
+  await api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'short', platforms: ['tiktok'], publishDate: '2026-12-26' }] });
+  await api.chooseOption(id, 'make');
+  await settle();
+  const db = await api.getSnapshot();
+  expect(Object.values(db.pieces).filter((p) => p.ideaId === 'idea-desk-300')).toHaveLength(1);
+  expect((await api.getThread('ideas')).at(-1)?.text).toContain('already made');
+});
+
+test('nothing ticked: refused, nothing made', async () => {
+  const api = fast();
+  await api.sendMessage('ideas', 'Fill my week');
+  await settle();
+  const { id, choice } = await card(api);
+  for (const r of choice.rows) await api.updateProposalRow(id, r.id, { ticked: false });
+  const n = Object.keys((await api.getSnapshot()).pieces).length;
+  await api.chooseOption(id, 'make');
+  await settle();
+  expect(Object.keys((await api.getSnapshot()).pieces)).toHaveLength(n);
+  expect((await api.getThread('ideas')).at(-1)?.text).toContain('Tick at least one piece, or choose Not now.');
+});
+
+test('adding into a full week offers choices and changes nothing until one is picked', async () => {
+  const api = fast();
+  const n = Object.keys((await api.getSnapshot()).pieces).length;
+  await api.sendMessage('ideas', 'Add a desk tour video on Wednesday');
+  await settle();
+  const m = (await api.getThread('ideas')).at(-1);
+  if (m?.choice?.kind !== 'overload') throw new Error('no overload');
+  expect(m.choice.options.map((o) => o.id)).toContain('anyway');
+  expect(Object.keys((await api.getSnapshot()).pieces)).toHaveLength(n);
+  await api.chooseOption(m.id, 'anyway');
+  await settle();
+  const db = await api.getSnapshot();
+  expect(Object.values(db.pieces).find((p) => p.title === 'Desk tour')?.targetDate).toBe('2026-12-16');
+});

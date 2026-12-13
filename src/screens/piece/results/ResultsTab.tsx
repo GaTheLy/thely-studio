@@ -1,4 +1,4 @@
-import { ImageUp } from 'lucide-react';
+import { ImageUp, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { datePart, fmtDay } from '../../../domain/dates';
 import { insights, INSIGHTS_MIN_RESULTS } from '../../../domain/insights';
@@ -7,6 +7,7 @@ import type { Db, Piece, Result } from '../../../domain/types';
 import { useEnterResult, useReadScreenshot, useToday } from '../../../hooks/useDb';
 import { Button, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
 import { InsightList } from '../../shared/InsightList';
+import { NewIdeaSheet } from '../../ideas/NewIdeaSheet';
 
 const FIELDS = ['views', 'likes', 'saves', 'comments', 'follows'] as const;
 const LABELS: Record<(typeof FIELDS)[number], string> = { views: 'Views', likes: 'Likes', saves: 'Saves', comments: 'Comments', follows: 'Follows' };
@@ -17,6 +18,10 @@ export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
   const enter = useEnterResult();
   const read = useReadScreenshot();
   const [error, setError] = useState<string>();
+  const [following, setFollowing] = useState(false);
+  const idea = db.ideas[piece.ideaId];
+  // The idea's first sequel angle if it has one, so the follow-up starts from what was already thought of.
+  const followUp = idea?.brief.sequels[0] ?? `${piece.title}, part 2`;
   const outputs = Object.values(db.outputs).filter((o) => o.pieceId === piece.id && o.status === 'posted');
   const list = insights(db, today);
   const onRead = () => read.mutate(piece.id, { onError: (e) => setError(e.message) });
@@ -64,10 +69,16 @@ export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
         )}
       </Section>
 
+      <Section title="Follow it up">
+        <Text variant="small" tone="muted">A new idea that builds on this one, with its finds linked. It goes into your ideas, or straight onto the board with Make it now.</Text>
+        <div><Button icon={Plus} onClick={() => setFollowing(true)}>Make a follow-up</Button></div>
+      </Section>
+
       <Section title="What's working">
         <Text variant="small" tone="muted">From the numbers you typed in over the last 30 days. I can only see those, so these are patterns, not reasons.</Text>
         {list.length === 0 ? <EmptyState>{`Patterns show once at least ${INSIGHTS_MIN_RESULTS} posts from the last 30 days have numbers.`}</EmptyState> : <InsightList list={list} />}
       </Section>
+      <NewIdeaSheet db={db} open={following} initial={{ title: followUp, pillarId: idea?.pillarId, findIds: piece.findIds }} onClose={() => setFollowing(false)} />
     </div>
   );
 }

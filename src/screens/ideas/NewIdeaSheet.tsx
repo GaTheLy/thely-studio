@@ -8,7 +8,7 @@ import { MakeItForm } from './MakeItForm';
 import { madeText, makeLabel, toPieces } from './MakeItSheet';
 import { useMakeItDraft, type MakeItPick } from './useMakeItDraft';
 
-export interface NewIdeaInitial { title?: string; fromFindId?: ID; findIds?: ID[] }
+export interface NewIdeaInitial { title?: string; pillarId?: ID; fromFindId?: ID; findIds?: ID[] }
 const NO_FINDS: ID[] = [];
 
 /**
@@ -27,7 +27,7 @@ export function NewIdeaSheet({ db, open, onClose, initial }: { db: Db; open: boo
 function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial; onDone: () => void }) {
   const today = useToday();
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [pillarId, setPillarId] = useState('');
+  const [pillarId, setPillarId] = useState(initial?.pillarId ?? '');
   const [notes, setNotes] = useState('');
   const [now, setNow] = useState(false);
   const [picks, setPicks] = useState<MakeItPick[]>([]);

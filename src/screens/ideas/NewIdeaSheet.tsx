@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Db, ID } from '../../domain/types';
-import { useCreateIdea, useMakeIt, useRemoveIdea, useRemovePieces, useToday } from '../../hooks/useDb';
+import { useRemovePieces, useToday } from '../../hooks/useDb';
+import { useCreateIdea, useMakeIt, useRemoveIdea } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
 import { Button, Field, Input, Select, Sheet, Text, Textarea, Toggle } from '../../ui';
 import { MakeItForm } from './MakeItForm';

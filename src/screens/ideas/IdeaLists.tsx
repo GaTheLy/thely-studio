@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Db, Idea } from '../../domain/types';
-import { useCreateList, useSetIdeaLists } from '../../hooks/useDb';
+import { useCreateList, useSetIdeaLists } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
 import { Button, Chip, Input, Select, Text } from '../../ui';
 

@@ -4,7 +4,8 @@ import { addDays, fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES, type Format } from '../../domain/format';
 import { hoursByWeek, weekLoads } from '../../domain/placement';
 import type { ChatChoice, Db, ID, ISODate, ProposalRow, WeekLoad } from '../../domain/types';
-import { useToday, useUpdateProposalRow } from '../../hooks/useDb';
+import { useToday } from '../../hooks/useDb';
+import { useUpdateProposalRow } from '../../hooks/useIdeas';
 import { Button, Card, Checkbox, DateField, Select, Text } from '../../ui';
 import { WeekMeters } from './WeekMeters';
 

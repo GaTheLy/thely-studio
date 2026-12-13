@@ -1,7 +1,8 @@
 import { PanelRightClose } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { fmtDay, timePart } from '../domain/dates';
-import { useAgentState, useChooseOption, useDb, useResearchProgress, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../hooks/useDb';
+import { useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../hooks/useDb';
+import { useChooseOption, useResearchProgress } from '../hooks/useIdeas';
 import { Banner, Button, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Tabs, Text } from '../ui';
 import { BriefCard } from './agent/BriefCard';
 import { TerminalLog } from './agent/TerminalLog';

@@ -1,11 +1,12 @@
 // User writes. They go through the same store but record no AgentChange.
 import { outputMoveEffects } from '../../domain/moves';
-import type { Format, ID, ISODate, ISODateTime, Output, OutputField, Piece, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage, Topic } from '../../domain/types';
+import type { Format, ID, ISODate, ISODateTime, Output, OutputField, Piece, Platform, Plan, PlanSlot, Result, Script, ScriptBlock, Settings, Shot, Stage, Topic } from '../../domain/types';
 import { canMoveStage, nextStage, PLATFORM_NAMES, STAGE_NAMES } from '../../domain/board';
 import { addDays } from '../../domain/dates';
 import { reworkSlot } from '../../domain/planner';
 import { hookBlock } from '../../domain/script';
 import { afterPostingTasks } from '../../domain/publish';
+import { cantRemove, newOutput } from '../../domain/outputs';
 import { matchFiles } from '../../domain/footage';
 import { applyScriptChoice, shortNameOf, voiceFromAnswers } from '../../domain/workspace';
 import type { FirstRunAnswers } from '../types';
@@ -63,13 +64,29 @@ export function userWrites(store: Store) {
       return id;
     },
 
-    createPiece({ title, format }: { title: string; format: Format }): ID {
+    /** Adds a post to a piece, named and dated from its main post. `output` can carry everything (Undo puts a removed one back). */
+    addOutput(pieceId: ID, output: Partial<Output> & Pick<Output, 'platform' | 'kind'>): ID {
+      const id = output.id ?? newId('out');
+      w((tx) => {
+        const piece = tx.must('pieces', pieceId);
+        tx.put('outputs', id, { ...newOutput(tx.db, piece, output.kind, output.platform), ...output, id, pieceId });
+      });
+      return id;
+    },
+    removeOutput: (id: ID) =>
+      w((tx) => {
+        const o = tx.must('outputs', id);
+        const why = cantRemove(tx.db, o);
+        if (why) throw new Error(why);
+        tx.remove('outputs', id);
+      }),
+    createPiece({ title, format, platforms }: { title: string; format: Format; platforms?: Platform[] }): ID {
       const id = newId('piece');
       w((tx) => {
         const t = tx.db.settings.templates[format];
         tx.put('pieces', id, { id, title: title.trim() || 'Untitled piece', format, stage: 'queued', scriptStyle: t.scriptStyle, hasShotList: t.shotList, findIds: [], createdBy: 'user' });
         tx.put('scripts', id, { pieceId: id, version: 1, blocks: [] });
-        for (const platform of t.platforms) {
+        for (const platform of platforms?.length ? platforms : t.platforms) {
           const oid = newId('out');
           tx.put('outputs', oid, { id: oid, pieceId: id, platform, kind: 'main', label: PLATFORM_NAMES[platform], status: 'draft' });
         }

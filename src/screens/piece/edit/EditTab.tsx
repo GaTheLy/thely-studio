@@ -1,11 +1,10 @@
-import { Download, Plus, Printer, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Download, Printer } from 'lucide-react';
 import { fmtDay } from '../../../domain/dates';
-import { brollCsv, brollRows, defaultChecklist, exportSlots, type BrollRow } from '../../../domain/edit';
+import { brollCsv, brollRows, exportSlots, type BrollRow } from '../../../domain/edit';
 import { slips } from '../../../domain/slips';
 import type { Db, Piece } from '../../../domain/types';
 import { useToday, useUpdatePiece } from '../../../hooks/useDb';
-import { Button, Checkbox, EditableText, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
+import { Button, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
 import { SlipPanel } from './SlipPanel';
 import { FolderBar } from '../FolderBar';
 
@@ -28,15 +27,12 @@ const printList = (title: string, rows: BrollRow[]) => {
   w.print();
 };
 
-/** Editing prep for a video: the slip if there is one, the B-roll list, a checklist, the hand-off and exports. */
+/** Editing prep for a video: the slip if there is one, the B-roll list, the hand-off and exports. */
 export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   const today = useToday();
   const update = useUpdatePiece();
-  const [draft, setDraft] = useState('');
   const slip = slips(db, today).find((s) => s.pieceId === piece.id);
   const rows = brollRows(db, piece.id);
-  const checklist = piece.editChecklist ?? defaultChecklist(db, piece);
-  const setList = (editChecklist: typeof checklist) => update.mutate({ id: piece.id, patch: { editChecklist } });
 
   return (
     <div className="flex max-w-doc flex-col gap-10">
@@ -55,30 +51,6 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
             ))}
           </Table>
         )}
-      </Section>
-
-      <Section title="Checklist">
-        <div className="flex flex-col gap-2">
-          {checklist.map((item) => (
-            <div key={item.id} className="flex items-start gap-2">
-              <span className="pt-0.5"><Checkbox label={<span className="sr-only">{item.text}</span>} checked={item.done} onChange={() => setList(checklist.map((x) => (x.id === item.id ? { ...x, done: !x.done } : x)))} /></span>
-              <div className="flex-1"><EditableText label="Checklist item" value={item.text} tone={item.done ? 'muted' : 'default'} onCommit={(text) => setList(text.trim() ? checklist.map((x) => (x.id === item.id ? { ...x, text } : x)) : checklist.filter((x) => x.id !== item.id))} /></div>
-              <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Remove "${item.text}"`} onClick={() => setList(checklist.filter((x) => x.id !== item.id))} />
-            </div>
-          ))}
-          <div className="flex items-center gap-2">
-            <div className="flex-1"><Input aria-label="New checklist item" placeholder="Add a step" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => {
-              if (e.key === 'Enter' && draft.trim()) {
-                setList([...checklist, { id: `ck-${Date.now()}`, text: draft.trim(), done: false }]);
-                setDraft('');
-              }
-            }} /></div>
-            <Button size="sm" icon={Plus} disabled={!draft.trim()} onClick={() => {
-              setList([...checklist, { id: `ck-${Date.now()}`, text: draft.trim(), done: false }]);
-              setDraft('');
-            }}>Add</Button>
-          </div>
-        </div>
       </Section>
 
       <Section title="Hand-off">

@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Pencil } from 'lucide-react';
+import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { defaultTab, nextStage, outputsLabel, pieceTabs, STAGE_NAMES, stageFlow, TAB_OPENS, tabOpen, type PieceTab } from '../../domain/board';
 import { datePart, fmtDay } from '../../domain/dates';
@@ -11,6 +12,7 @@ import { ResearchTab } from './ResearchTab';
 import { ScriptTab } from './ScriptTab';
 import { ShotListTab } from './ShotListTab';
 import { PhotosTab } from './PhotosTab';
+import { PostsSheet } from './PostsSheet';
 import { EditTab } from './edit/EditTab';
 import { PublishTab } from './publish/PublishTab';
 import { ResultsTab } from './results/ResultsTab';
@@ -41,6 +43,7 @@ export function PieceScreen() {
   const move = useMoveStage();
   const navigate = useNavigate();
   const toast = useToast();
+  const [postsOpen, setPostsOpen] = useState(false);
 
   if (!db.data) return <Skeleton rows={8} label="Loading the piece" />;
   const data = db.data;
@@ -70,7 +73,10 @@ export function PieceScreen() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <EditableText key={piece.title} label="Title" value={piece.title} size="page" onCommit={(title) => title.trim() && update.mutate({ id, patch: { title } })} />
-            <Text tone="muted">{subtitle(piece, data)}</Text>
+            <div className="flex flex-wrap items-center gap-2">
+              <Text tone="muted">{subtitle(piece, data)}</Text>
+              <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setPostsOpen(true)}>Posts</Button>
+            </div>
           </div>
         </div>
       </div>
@@ -87,6 +93,7 @@ export function PieceScreen() {
       {current === 'shots' && <ShotListTab db={data} piece={piece} />}
       {current === 'photos' && <PhotosTab db={data} piece={piece} />}
       {current === 'research' && <ResearchTab db={data} piece={piece} />}
+      <PostsSheet db={data} piece={piece} open={postsOpen} onClose={() => setPostsOpen(false)} />
       {current === 'edit' && <EditTab db={data} piece={piece} />}
       {current === 'publish' && <PublishTab db={data} piece={piece} />}
       {current === 'results' && <ResultsTab db={data} piece={piece} />}

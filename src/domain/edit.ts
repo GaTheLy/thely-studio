@@ -32,21 +32,6 @@ export function exportSlots(db: Db, pieceId: ID): { slot: ExportSlot; label: str
   return slots;
 }
 
-/** The checklist a piece starts with. Missing shots and each export get their own line. */
-export function defaultChecklist(db: Db, piece: Piece): { id: ID; text: string; done: boolean }[] {
-  const missing = Object.values(db.shots).filter((s) => s.pieceId === piece.id && !s.done).length;
-  const items = [
-    'Rough cut',
-    'B-roll in place',
-    ...(missing ? [`Film the ${missing} missing ${missing === 1 ? 'shot' : 'shots'}`] : []),
-    'Captions',
-    'Sound',
-    'Colour',
-    ...exportSlots(db, piece.id).filter((s) => s.slot !== 'cut').map((s) => `Export the ${s.label}`),
-  ];
-  return items.map((text, i) => ({ id: `ck-${i + 1}`, text, done: false }));
-}
-
 const csv = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 /**

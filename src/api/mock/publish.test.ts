@@ -84,3 +84,24 @@ test('the teaser fix rewords "out Friday" to the new day and adds the link task;
   db = await api.getSnapshot();
   expect(db.outputs['out-mr-teaser']?.caption).toContain('out Friday at 19:00');
 });
+
+test('posts can be added and removed: a vertical cut the day after, a teaser the day before, linked to the main post', async () => {
+  const api = fast();
+  const cut = await api.addOutput('piece-note-takers', { kind: 'vertical-cut', platform: 'reels' });
+  const teaser = await api.addOutput('piece-note-takers', { kind: 'teaser', platform: 'linkedin' });
+  let db = await api.getSnapshot();
+  expect([db.outputs[cut]?.label, db.outputs[cut]?.scheduledAt]).toEqual(['Vertical cut', '2026-12-23T12:00']);
+  expect([db.outputs[teaser]?.label, db.outputs[teaser]?.scheduledAt, db.outputs[teaser]?.linksTo]).toEqual(['LinkedIn teaser', '2026-12-21T08:30', 'out-nt-youtube']);
+  // The main post can't go while the teaser links to it; the teaser can.
+  await expect(api.removeOutput('out-nt-youtube')).rejects.toThrow('links to this post');
+  await api.removeOutput(teaser);
+  db = await api.getSnapshot();
+  expect(db.outputs[teaser]).toBeUndefined();
+});
+
+test('a new piece can pick its platforms', async () => {
+  const api = fast();
+  const id = await api.createPiece({ title: 'Desk lamp test', format: 'short', platforms: ['tiktok', 'shorts'] });
+  const db = await api.getSnapshot();
+  expect(Object.values(db.outputs).filter((o) => o.pieceId === id).map((o) => o.platform)).toEqual(['tiktok', 'shorts']);
+});

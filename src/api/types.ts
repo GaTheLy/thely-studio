@@ -1,5 +1,5 @@
 import type {
-  AgentChange, BriefKey, ChatMessage, Db, FootageFile, Format, ID, Idea, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
+  AgentChange, BriefKey, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
 } from '../domain/types';
 import type { ScriptChoice } from '../domain/workspace';
 
@@ -44,7 +44,11 @@ export interface CdeApi {
   resolveOutputSuggestion(outputId: ID, accept: boolean): Promise<void>;
   addTask(pieceId: ID, title: string, due?: ISODateTime): Promise<ID>;
   /** The user's own "New piece". It starts in Queued with the format's template. */
-  createPiece(input: { title: string; format: Format }): Promise<ID>;
+  createPiece(input: { title: string; format: Format; platforms?: Platform[] }): Promise<ID>;
+  /** Another platform, a vertical cut, a teaser or a cross-post, named and dated from the main post. */
+  addOutput(pieceId: ID, output: Partial<Output> & Pick<Output, 'platform' | 'kind'>): Promise<ID>;
+  /** Refuses the last main post, one another post links to, or one already out. */
+  removeOutput(id: ID): Promise<void>;
   /** Drag on the calendar or board strip. `null` puts it back in the unscheduled tray. */
   moveOutput(id: ID, to: ISODateTime | null): Promise<void>;
   /** `time` places it at an hour (week view); omitted keeps its time; `null` makes it untimed again. */

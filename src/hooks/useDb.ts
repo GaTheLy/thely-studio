@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
 import type { ResearchProgress } from '../api/types';
-import type { BriefKey, Db, Format, ID, ISODate, ISODateTime, PlanSlot, Settings, Stage } from '../domain/types';
+import type { BriefKey, Db, ID, ISODate, ISODateTime, PlanSlot, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -92,7 +92,9 @@ export const useToggleTask = () =>
     },
   );
 
-export const useCreatePiece = () => useMutation({ mutationFn: (v: { title: string; format: Format }) => api.createPiece(v) });
+export const useCreatePiece = () => useMutation({ mutationFn: (v: Parameters<typeof api.createPiece>[0]) => api.createPiece(v) });
+export const useAddOutput = () => useMutation({ mutationFn: (v: { pieceId: ID; output: Parameters<typeof api.addOutput>[1] }) => api.addOutput(v.pieceId, v.output) });
+export const useRemoveOutput = () => useMutation({ mutationFn: (id: ID) => api.removeOutput(id) });
 
 /** Live research progress for a thread, pushed by the agent; null when nothing is running. */
 export function useResearchProgress(thread: string) {

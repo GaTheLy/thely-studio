@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { brollRows, editorFile } from '../../domain/edit';
+import { brollCsv, brollRows } from '../../domain/edit';
 import { chapters, feedPreview } from '../../domain/publish';
 import { seedDb } from './seed';
 import { createMockApi } from './index';
@@ -26,17 +26,15 @@ test('the LinkedIn preview cuts at about 210 characters, on a word', () => {
   expect(feedPreview('short').more).toBe(false);
 });
 
-test('the B-roll list is the B-roll shots, where they go, and what is not shot yet; the CSV lists them', () => {
+test('the B-roll list is the B-roll shots, where they go, and what is not shot yet; the hand-off CSV lists them', () => {
   const db = seedDb();
   const rows = brollRows(db, MR);
   expect(rows.map((r) => [r.n, r.at, r.clip ?? 'Not shot yet'])).toEqual([[5, '00:30', 'Not shot yet'], [6, '03:02', 'Not shot yet']]);
   const piece = db.pieces[MR];
   if (!piece) throw new Error('missing piece');
-  const csv = editorFile('list', piece, rows);
+  const csv = brollCsv(piece, rows);
   expect(csv.filename).toBe('the-morning-routine-that-finally-stuck-broll.csv');
   expect(csv.content.split('\n')[0]).toBe('#,Shot,Where it goes,Clip,Take');
-  const capcut = editorFile('capcut', piece, brollRows(db, 'piece-shortcut'));
-  expect(capcut.content).toContain('SC01_T3.mov -> 01 Face to camera, laptop edge in frame.mov');
 });
 
 test('the morning routine goes from Editing to Published through the UI\'s writes, posts from reminder-set to posted', async () => {

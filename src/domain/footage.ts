@@ -39,3 +39,8 @@ export function folderSummary(db: Db, piece: Piece) {
   const open = unlinkedFiles(db, piece).length;
   return { all, open };
 }
+
+const VIDEO = /\.(mov|mp4|m4v|avi|mkv|mts|m2ts|webm)$/i;
+const PHOTO = /\.(jpe?g|png|heic|heif|tiff?|dng|raw|cr2|cr3|nef|arw|webp)$/i;
+/** What kind of file a name is, by its extension; anything else isn't footage. */
+export const fileKind = (name: string): FootageFile['kind'] | undefined => (VIDEO.test(name) ? 'video' : PHOTO.test(name) ? 'photo' : undefined);

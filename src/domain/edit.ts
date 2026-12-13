@@ -1,6 +1,6 @@
 // The Edit tab's rules: the B-roll list, the default checklist, and what "Send to your editor" makes.
 import { estimateTimes } from './script';
-import type { Db, ExportSlot, ID, Piece, Settings } from './types';
+import type { Db, ExportSlot, ID, Piece } from './types';
 
 export interface BrollRow { shotId: ID; n: number; description: string; at?: string; clip?: string; take?: string; done: boolean }
 
@@ -47,36 +47,15 @@ export function defaultChecklist(db: Db, piece: Piece): { id: ID; text: string; 
   return items.map((text, i) => ({ id: `ck-${i + 1}`, text, done: false }));
 }
 
-export const EDITORS: { id: Settings['editorExport']; title: string; consequence: string }[] = [
-  { id: 'capcut', title: 'CapCut', consequence: 'Clips renamed in script order, plus the B-roll list.' },
-  { id: 'premiere', title: 'Premiere Pro', consequence: 'An XML sequence with the clips in script order.' },
-  { id: 'fcp', title: 'Final Cut Pro', consequence: 'An FCPXML project with the clips in script order.' },
-  { id: 'resolve', title: 'DaVinci Resolve', consequence: 'An EDL with the clips in script order.' },
-  { id: 'list', title: 'Any editor', consequence: 'The B-roll list as a CSV you can open anywhere.' },
-];
-
-const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const csv = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 /**
- * What "Send to your editor" makes. Phase 1 has no media, so the XML formats are
- * placeholders that list the clips; the CSV and the CapCut rename list are real.
+ * The hand-off: the B-roll list as a CSV, so whoever edits finds each shot, where it goes and
+ * which take to use. Timelines for CapCut, Premiere, Final Cut and Resolve need CDE to read the
+ * footage, which comes later.
  */
-export function editorFile(kind: Settings['editorExport'], piece: Piece, rows: BrollRow[]): { filename: string; mime: string; content: string } {
-  const base = slug(piece.title);
-  const kept = rows.filter((r) => r.clip);
-  const list = ['#,Shot,Where it goes,Clip,Take', ...rows.map((r) => [String(r.n).padStart(2, '0'), r.description, r.at ?? '', r.clip ?? 'Not shot yet', r.take ?? ''].map(csv).join(','))].join('\n');
-  if (kind === 'list') return { filename: `${base}-broll.csv`, mime: 'text/csv', content: list };
-  if (kind === 'capcut') {
-    const renames = kept.map((r) => `${r.clip} -> ${String(r.n).padStart(2, '0')} ${r.description}${r.clip?.replace(/^.*(\.[a-z0-9]+)$/i, '$1') ?? ''}`);
-    return { filename: `${base}-capcut.txt`, mime: 'text/plain', content: [`Rename these clips, in script order:`, ...renames, '', 'B-roll list:', list].join('\n') };
-  }
-  const clips = kept.map((r) => `    <clip name="${r.clip ?? ''}" note="${r.description.replace(/"/g, '&quot;')}"${r.at ? ` at="${r.at}"` : ''}/>`).join('\n');
-  if (kind === 'resolve') return { filename: `${base}.edl`, mime: 'text/plain', content: [`TITLE: ${piece.title}`, ...kept.map((r, i) => `${String(i + 1).padStart(3, '0')}  ${r.clip ?? ''}  V  C  * ${r.description}`)].join('\n') };
-  const root = kind === 'fcp' ? 'fcpxml version="1.10"' : 'xmeml version="4"';
-  return {
-    filename: `${base}.${kind === 'fcp' ? 'fcpxml' : 'xml'}`,
-    mime: 'application/xml',
-    content: `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Placeholder from CDE phase 1: the clips in script order. -->\n<${root}>\n  <sequence name="${piece.title.replace(/"/g, '&quot;')}">\n${clips}\n  </sequence>\n</${root.split(' ')[0]}>\n`,
-  };
+export function brollCsv(piece: Piece, rows: BrollRow[]): { filename: string; mime: string; content: string } {
+  const base = piece.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const lines = ['#,Shot,Where it goes,Clip,Take', ...rows.map((r) => [String(r.n).padStart(2, '0'), r.description, r.at ?? '', r.clip ?? 'Not shot yet', r.take ?? ''].map(csv).join(','))];
+  return { filename: `${base}-broll.csv`, mime: 'text/csv', content: lines.join('\n') };
 }

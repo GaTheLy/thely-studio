@@ -115,7 +115,7 @@ Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only
 - [ ] Shoot details row: day, location, kit, order.
 - [ ] When the script changes, affected shots get suggestions ("The script rewrite touches shots 3 and 7. Review 2"). Shots the user edited are never changed.
 - [ ] Clip column: file name and "take 3 of 4". Clips come from the piece's footage folder: CDE links to the files there and never copies them. "Link a clip" picks one of the folder's unlinked files; "Match by name" links clips named like SC03_T2.mov to shot 03. Unlinking keeps the file.
-- [ ] The folder row shows the footage folder (editable), how many files it has and how many aren't linked yet.
+- [ ] The folder row shows the footage folder by name, how many files it has and how many aren't linked yet, and "Choose folder…" (the system's folder picker; nobody types a path).
 - [ ] "Open on phone" and "Print".
 - [ ] A script line that promises something later ("the exact setting is in the pinned comment") creates an after-posting task, marked with the caret.
 
@@ -126,9 +126,9 @@ Tabs depend on the piece: Research, Script (Draft for articles), Shot list (only
 **Edit tab** (video)
 - [ ] B-roll list built from the shot list: #, shot, where it goes (time), clip with kept take, or "Not shot yet".
 - [ ] Edit checklist (editable): rough cut, B-roll, film missing shots, captions, sound, colour, export each output.
-- [ ] "Send to your editor": CapCut (clips renamed in script order, plus the B-roll list), Premiere Pro (XML), Final Cut Pro (FCPXML), DaVinci Resolve, Any editor (B-roll list as PDF/CSV). The last choice is remembered. In phase 1 these produce a downloadable list or a placeholder file.
+- [ ] Hand-off: "Download the B-roll list" (CSV) and "Print", for whoever edits. Timelines for CapCut, Premiere, Final Cut and Resolve come once CDE can read the footage (phase 4).
 - [ ] Exports: latest cut, plus a slot per output format (16:9 master, 9:16 cut). Drop a file or link one.
-- [ ] Footage folder link and clip count.
+- [ ] The footage folder row, as on the shot list.
 - [ ] Slip state: when a task that blocks a deadline goes overdue, a banner offers 2 to 3 options with consequences ("Film Tue 15 at 07:00: export still makes Thu 17", "Use stock footage", "Move the video to Sun 20, its other posts move with it"), plus Do this and Ask me tonight. Nothing changes until the user picks.
 
 **Publish kit tab**
@@ -153,7 +153,7 @@ Tabs: Agent, Strategy, Research topics, Brand voice, Planning, Templates, Phone 
 - [ ] **Brand voice:** who it's for, how you sound (numbered rules), words you never use (removable tags). Drafted by the agent from 3 posts (caret).
 - [ ] **Planning:** weekly hours, days off (tags plus "Add days off"), how long things take (format, time, spread over, based on N pieces or "Starting guess"), reading speed.
 - [ ] **Templates:** template, platforms, script style (select), shot list on/off, times (estimated/off). "Each piece can still switch style."
-- [ ] **Phone and footage:** paired phone, share sheet and voice notes and shoot lists toggles, footage folder.
+- [ ] **Phone and footage:** paired phone, share sheet and voice notes and shoot lists toggles, the default footage folder (chosen with the folder picker).
 
 ### 7. Phone (`/m/*`, phone-width layout)
 In phase 1 these are routes rendered at 390 px wide, sharing the same mock db.
@@ -166,4 +166,4 @@ In phase 1 these are routes rendered at 390 px wide, sharing the same mock db.
 
 ## Out of scope in phase 1
 
-Real Claude Code, MCP, web research, OAuth, Electron, SQLite, file system access, transcription, video processing, real exports, posting APIs, account connections, sync, dark mode, multiple users.
+Real Claude Code, MCP, web research, OAuth, Electron, SQLite, file system access (beyond listing the names, types and dates in a folder the user picks, in browsers that have a folder picker), transcription, video processing, real exports, posting APIs, account connections, sync, dark mode, multiple users.

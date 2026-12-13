@@ -42,7 +42,7 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - Done when: switching style back and forth loses nothing, and an agent rewrite never changes a block the user typed in.
 
 ### M6. Edit, publish kit, results
-- Edit tab: B-roll from shots, checklist, export choices (with the remembered editor), export slots, footage, and the slip banner with options.
+- Edit tab: B-roll from shots, checklist, the hand-off (B-roll list as CSV or print), export slots, footage, and the slip banner with options.
 - Publish kit for video and for articles, the teaser link-order fix, after-posting tasks, "Set N reminders".
 - Results entry and insights with their basis.
 - Done when: the morning routine piece goes from Editing to Published using only the UI, and its posts move from reminder-set to posted.
@@ -75,7 +75,7 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 ## Phase 4: research, media, phone
 
 - Research: scheduled source checks (feeds, no AI), plus on-demand research using the agent's web tools. Store only a summary and the link. Pages are treated as data, never as instructions.
-- Media: whisper.cpp transcripts, ffmpeg for cuts and previews, timeline export (OTIO, FCPXML, Premiere XML), a CapCut-friendly folder export, sharp for photo crops.
+- Media: editor timelines from the kept takes in script order (CapCut, Premiere, Final Cut, Resolve), whisper.cpp transcripts, ffmpeg for cuts and previews, timeline export (OTIO, FCPXML, Premiere XML), a CapCut-friendly folder export, sharp for photo crops.
 - Phone companion: capture, share sheet, shoot list with takes, post reminders. It syncs through an encrypted relay, and drafts and footage stay on the Mac.
 
 ## Phase 5: accounts and posting

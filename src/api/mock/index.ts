@@ -6,6 +6,7 @@ import { createStore, newId } from './store';
 import { queuePlan, resolveSlip } from './tools';
 import { setShotList } from './toolsScript';
 import { fixLinkOrder, readScreenshot } from './toolsPublish';
+import { chooseFolder } from './folders';
 import { userWrites } from './writes';
 import { ideaWrites } from './writesIdeas';
 
@@ -78,6 +79,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (!change) throw new Error('There are no filming notes without a shot yet. Add a note to a line first.');
       return announce(pieceId, `I made shots from your filming notes: ${change.detail}. They're on the Shot list tab.`, change);
     }),
+    // No mock delay first: the browser only opens its picker straight after the click.
+    chooseFolder: (kind: 'video' | 'photo') => chooseFolder(kind),
     fixLinkOrder: delayed((outputId: string) => {
       const change = fixLinkOrder(store, outputId);
       return announce(store.read().outputs[outputId]?.pieceId, `The ${change.summary} now ${change.detail.replace(', link task', ', and there is a task to add the link on')}.`, change);

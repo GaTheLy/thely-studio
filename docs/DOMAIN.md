@@ -32,7 +32,7 @@ interface Piece {
   footageFolder?: string;
   ideaId?: ID;               // the idea it grew from
   shootKit?: string;         // shot list: what to bring on the shoot day
-  footage?: { name; kind: 'video' | 'photo'; durationSec?; at }[];  // files in the footage folder, linked by name and never copied (phase 1 simulates the folder)
+  footage?: { name; kind: 'video' | 'photo'; durationSec?; at }[];  // files in the footage folder, linked by name and never copied (seeded in phase 1, or listed from a folder the user picks; the desktop app reads it from disk)
   editChecklist?: { id; text; done }[];                            // Edit tab; defaultChecklist until changed
   exports?: Partial<Record<'cut' | 'master' | 'vertical', { name; at }>>;  // a dropped file's name or a typed link
 }
@@ -179,7 +179,6 @@ interface Settings {
   readingWordsPerSecond: number;     // for estimated script times, default 2.6
   durations: Record<Format, { hours: number; spreadDays: number; basedOn: number | null }>; // null = starting guess
   templates: Record<Format, { scriptStyle: Piece['scriptStyle']; shotList: boolean; times: 'estimated' | 'off'; platforms: Platform[] }>;
-  editorExport: 'capcut' | 'premiere' | 'fcp' | 'resolve' | 'list';
   advanced: { showTerminal: boolean; showToolCount: boolean };
   phone: { paired: boolean; name?: string; lastSync?: ISODateTime; features: { share: boolean; voiceNotes: boolean; shootLists: boolean } };
   agent: { mode: 'plan' | 'api-key'; signedIn: boolean };   // CDE never sees the login; Claude Code handles it
@@ -251,8 +250,8 @@ Brief fields by format: long video = hook, main content, thumbnail, B-roll ideas
 - `estimateTimes(blocks, wps)`: fills unpinned times from word counts. Pinned times stay, and later estimates continue from them.
 - Stages (`src/domain/board.ts`): `stageFlow(piece)` (the waterfall for its format: no script, no Writing; no shot list, no Production; not a video, no Editing), `nextStage`, `canMoveStage` (one step forward, any step back; the mock's `moveStage` refuses anything else), `TAB_OPENS` and `openTabs` (each tab opens at a stage and stays open), `defaultTab` (the newest open tab).
 - Scripts (`src/domain/script.ts`): `wordDiff` (removed and added words, or the old line whole then the new when they share little), `scriptRows` (a cut line followed by its replacement is one row, a rewrite),  `hookBlock` (the first line under a "Hook" heading, else the first line), `tighten` (the scripted agent's rewrite: cuts filler words and soft openers; null when there's nothing to cut), `promiseTask` (a line promising something after posting, like "in the pinned comment", names its task), `shotsFromNotes` (one shot per filming note without a shot, with a framing and group read from the note), `reviewSummary` ("rewrote 4 and cut 2 in v3"), `beforeChanges` and `afterChanges` (the script without the pending rewrite, and with it accepted). Switching style never changes blocks; each style only shows them differently.
-- Footage (`src/domain/footage.ts`): `unlinkedFiles` (folder files no shot links to yet), `shotNumberIn` (SC03_T2.mov → 3), `matchFiles` (videos by name; photos fill empty frames in the order taken), `folderSummary`. A take is a link to one of these files.
-- Edit (`src/domain/edit.ts`): `brollRows` (the B-roll group's shots, else all, with where each goes from its line's time and the kept take), `exportSlots` (latest cut, 16:9 master for YouTube, 9:16 cut for vertical posts), `defaultChecklist` (rough cut, B-roll, missing shots, captions, sound, colour, an export per slot) and `editorFile` (CSV, a CapCut rename list, and placeholder XML, FCPXML and EDL listing the clips in script order).
+- Footage (`src/domain/footage.ts`): `unlinkedFiles` (folder files no shot links to yet), `shotNumberIn` (SC03_T2.mov → 3), `matchFiles` (videos by name; photos fill empty frames in the order taken), `folderSummary`, `fileKind` (video or photo by extension). A take is a link to one of these files.
+- Edit (`src/domain/edit.ts`): `brollRows` (the B-roll group's shots, else all, with where each goes from its line's time and the kept take), `exportSlots` (latest cut, 16:9 master for YouTube, 9:16 cut for vertical posts), `defaultChecklist` (rough cut, B-roll, missing shots, captions, sound, colour, an export per slot) and `brollCsv` (the hand-off: the B-roll list as a CSV).
 - Publish (`src/domain/publish.ts`): `chapters` (YouTube chapters from script headings and times, the first at 00:00), `feedPreview` (LinkedIn's cut at about 210 characters, on a word), `mediumHtml`, `afterPostingTasks` (reply for the first hour at the main post's time, 48-hour numbers two days later; not added twice), `draftCaption` (the scripted agent's caption per platform), `thumbnailIdeas` and `simulatedResult` (deterministic numbers for the simulated screenshot).
 - Workspace (`src/domain/workspace.ts`): `applyScriptChoice` (first run's "How do you write scripts?" sets the long-video and short templates; articles and photos keep theirs), `suggestSources` (scripted public sources by topic, with an honest fallback), `shortNameOf`, `voiceFromAnswers` (three words become a rule; a pasted sample sets sentence length; the creator's own), `AGENT_TOOLS` (the tool names; the status bar and the cde-mcp row count them).
 - `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
@@ -299,6 +298,7 @@ interface CdeApi {
   linkClip(shotId: ID, fileName: string): Promise<void>;   // a take that links a folder file; nothing is copied
   unlinkTake(shotId: ID, takeId: ID): Promise<void>;       // the file stays in the folder
   matchFiles(pieceId: ID): Promise<number>;                // Match by name (videos) or Fill in order (photos)
+  chooseFolder(kind: 'video' | 'photo'): Promise<{ name; files } | null>;  // the system folder picker; lists names, types and dates, copies nothing
   keepTake(shotId: ID, takeId: ID): Promise<void>;
   updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;  // a new date or format redoes its work days
   addPlanSlot(planId: ID, slot?: Partial<PlanSlot>): Promise<ID>;
@@ -413,6 +413,6 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 - The mock agent understands "move <piece or post> to <day> [at <time>]" on the board and calendar thread. It asks before using a day off, and after a move it points out any teaser that now goes out first, offering to reword or move it without changing anything.
 - Ideas, thread `idea:<id>`: "research" runs research and adds its sources and a reading list of three to the brief; "hook" proposes three hooks (one per pattern, the idea's own first); "main content" fills the format's fields; "caption" drafts one from the hook and close, flagging the free-product guardrail. Scripted text leaves [brackets] where only the creator knows the answer.
 - Ideas bank thread: "Give me ideas" runs `suggest_ideas`; "Plan next week" plans from the bank (not already queued), newest reason first.
-- The db's stored shape is version 5 (`cde.db.v5`; footage folders came in v5; M5 added script versions, the article draft and the shot list's kit; M7 added the voice, agent, research and first-run settings); older saved data is replaced by the seed.
+- The db's stored shape is version 6 (`cde.db.v6`; footage folders came in v5, v6 dropped the editor setting; M5 added script versions, the article draft and the shot list's kit; M7 added the voice, agent, research and first-run settings); older saved data is replaced by the seed.
 - "Reset demo data" and "Start empty" wait for the fresh data before moving on, so first run never opens with the old studio's settings.
 - `Piece.shootKit` is the shot list's "Kit" field. Its day is the shoot work block; its location and order are derived from the shots.

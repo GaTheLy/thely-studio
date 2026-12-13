@@ -272,7 +272,6 @@ export interface Settings {
   /** basedOn null = starting guess */
   durations: Record<Format, { hours: number; spreadDays: number; basedOn: number | null }>;
   templates: Record<Format, { scriptStyle: ScriptStyle; shotList: boolean; times: 'estimated' | 'off'; platforms: Platform[] }>;
-  editorExport: 'capcut' | 'premiere' | 'fcp' | 'resolve' | 'list';
   advanced: { showTerminal: boolean; showToolCount: boolean };
   phone: { paired: boolean; name?: string; lastSync?: ISODateTime; features: { share: boolean; voiceNotes: boolean; shootLists: boolean } };
   /** How the agent runs. CDE never sees the login; Claude Code handles it. */
@@ -341,5 +340,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 5; lastMorning?: ISODate };
+  meta: { version: 6; lastMorning?: ISODate };
 };

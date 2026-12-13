@@ -1,11 +1,15 @@
 import { fmtDay, timePart } from '../../domain/dates';
 import type { Settings } from '../../domain/types';
-import { useUpdateSettings } from '../../hooks/useDb';
-import { Button, EditableText, ListGroup, Section, Text, Toggle } from '../../ui';
+import { FolderOpen } from 'lucide-react';
+import { useChooseFolder, useUpdateSettings } from '../../hooks/useDb';
+import { useToast } from '../../shell/Toasts';
+import { Button, ListGroup, Section, Text, Toggle } from '../../ui';
 
 /** The paired phone, what it can do, and where footage lives. */
 export function PhoneTab({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
+  const choose = useChooseFolder();
+  const toast = useToast();
   const { phone } = settings;
   const feature = (k: keyof Settings['phone']['features']) => update.mutate({ phone: { ...phone, features: { ...phone.features, [k]: !phone.features[k] } } });
   return (
@@ -34,10 +38,15 @@ export function PhoneTab({ settings }: { settings: Settings }) {
       </Section>
 
       <Section title="Footage">
-        <div className="flex flex-col gap-1">
-          <Text variant="caption" tone="muted">Footage folder. Each piece gets its own folder inside it.</Text>
-          <EditableText label="Footage folder" value={settings.footageFolder} onCommit={(footageFolder) => footageFolder.trim() && update.mutate({ footageFolder: footageFolder.trim() })} />
-        </div>
+        <ListGroup>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col gap-0.5">
+              <Text variant="small">{settings.footageFolder.split('/').filter(Boolean).pop() ?? settings.footageFolder}</Text>
+              <Text variant="caption" tone="muted">Where new pieces look for their footage first. CDE links to files and never copies them.</Text>
+            </div>
+            <Button size="sm" icon={FolderOpen} disabled={choose.isPending} onClick={() => choose.mutate('video', { onSuccess: (f) => f && update.mutate({ footageFolder: f.name }), onError: (e) => toast({ text: e.message }) })}>Change folder…</Button>
+          </div>
+        </ListGroup>
       </Section>
     </div>
   );

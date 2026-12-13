@@ -21,25 +21,16 @@ export function applyItemOp<T extends { id: string }>(items: T[], op: ItemOp<T>)
   }
 }
 
-/** A sequel angle has no id of its own: its text is its id. */
-export interface Sequel { id: string; text: string }
-
 /** One change to one of an idea's research lists. */
 export type ResearchChange =
-  | { list: 'learnFrom'; op: ItemOp<IdeaBrief['learnFrom'][number]> }
-  | { list: 'needs'; op: ItemOp<IdeaBrief['needs'][number]> }
-  | { list: 'sources'; op: ItemOp<IdeaBrief['sources'][number]> }
-  | { list: 'sequels'; op: ItemOp<Sequel> };
+  | { list: 'prep'; op: ItemOp<IdeaBrief['prep'][number]> }
+  | { list: 'sources'; op: ItemOp<IdeaBrief['sources'][number]> };
 
 export function applyResearchChange(brief: IdeaBrief, c: ResearchChange): IdeaBrief {
   switch (c.list) {
-    case 'learnFrom':
-      return { ...brief, learnFrom: applyItemOp(brief.learnFrom, c.op) };
-    case 'needs':
-      return { ...brief, needs: applyItemOp(brief.needs, c.op) };
+    case 'prep':
+      return { ...brief, prep: applyItemOp(brief.prep, c.op) };
     case 'sources':
       return { ...brief, sources: applyItemOp(brief.sources, c.op) };
-    case 'sequels':
-      return { ...brief, sequels: applyItemOp(brief.sequels.map((text) => ({ id: text, text })), c.op).map((s) => s.text) };
   }
 }

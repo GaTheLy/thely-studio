@@ -29,7 +29,7 @@ export function seedDb(): Db {
     changes: byId(changes),
     ideas: byId([...ideas, ...ideasForPieces(allPieces)]),
     ideaLists: byId(ideaLists),
-    meta: { version: 9 },
+    meta: { version: 10 },
   });
 }
 
@@ -39,6 +39,6 @@ export function emptyDb(): Db {
     settings: emptySettings,
     pieces: {}, outputs: {}, blocks: {}, scripts: {}, shots: {}, topics: {}, finds: {},
     tasks: {}, results: {}, messages: {}, changes: {}, ideas: {}, ideaLists: {},
-    meta: { version: 9 },
+    meta: { version: 10 },
   });
 }

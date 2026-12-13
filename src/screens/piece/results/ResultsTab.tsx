@@ -20,8 +20,7 @@ export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
   const [error, setError] = useState<string>();
   const [following, setFollowing] = useState(false);
   const idea = db.ideas[piece.ideaId];
-  // The idea's first sequel angle if it has one, so the follow-up starts from what was already thought of.
-  const followUp = idea?.brief.sequels[0] ?? `${piece.title}, part 2`;
+  const followUp = `${piece.title}, part 2`;
   const outputs = Object.values(db.outputs).filter((o) => o.pieceId === piece.id && o.status === 'posted');
   const list = insights(db, today);
   const onRead = () => read.mutate(piece.id, { onError: (e) => setError(e.message) });

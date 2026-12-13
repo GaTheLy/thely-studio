@@ -51,7 +51,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
           patternId: counted ? 'pattern-number' : news ? 'pattern-news' : 'pattern-side',
           whyNow: { text: f.why, source: f.source, at: f.savedAt, findIds: [f.id] },
           listIds: [listId], findIds: [f.id],
-          brief: { sources: [{ id: newId('src'), title: `${f.source}: ${f.title}`, note: 'The find this came from' }], learnFrom: [], needs: [], sequels: [] },
+          brief: { sources: [{ id: newId('src'), title: `${f.source}: ${f.title}`, note: 'The find this came from' }], prep: [] },
           createdBy: 'agent', createdAt: mockNow(),
         });
       });
@@ -71,11 +71,10 @@ export function addIdea(store: Store, title: string, suggestedFormat: Format) {
 
 export interface BriefWrite {
   sources?: { title: string; note?: string }[];
-  learnFrom?: { title: string; why: string }[];
-  needs?: string[];
+  prep?: { text: string; note?: string }[];
 }
 
-/** write_brief: adds to the idea's research (sources, reading, needs). Lists are added to, never replaced. */
+/** write_brief: adds to the idea's research (sources, and things to do before making it). Lists are added to, never replaced. */
 export function writeBrief(store: Store, ideaId: ID, write: BriefWrite, meta: { tool: 'write_brief' | 'research_topic'; summary: string; detail: string }) {
   const idea = store.read().ideas[ideaId];
   if (!idea) throw new Error("Couldn't find that idea.");
@@ -86,8 +85,7 @@ export function writeBrief(store: Store, ideaId: ID, write: BriefWrite, meta: { 
         brief: {
           ...idea.brief,
           sources: [...idea.brief.sources, ...(write.sources ?? []).map((s) => ({ id: newId('src'), ...s }))],
-          learnFrom: [...idea.brief.learnFrom, ...(write.learnFrom ?? []).map((l) => ({ id: newId('lf'), ...l, done: false }))],
-          needs: [...idea.brief.needs, ...(write.needs ?? []).map((text) => ({ id: newId('nd'), text, done: false }))],
+          prep: [...idea.brief.prep, ...(write.prep ?? []).map((p) => ({ id: newId('prep'), ...p, done: false }))],
         },
       }),
     { ...meta, target: { kind: 'idea', id: ideaId } },

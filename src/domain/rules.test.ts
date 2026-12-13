@@ -228,11 +228,10 @@ describe('planning helpers', () => {
 });
 
 describe('ideas', () => {
-  test('reading and needs become prep tasks before the post; formats go only where they can', async () => {
+  test('what is still open before you make it becomes prep tasks before the post; formats go only where they can', async () => {
     const { emptyBrief, prepTasks, FORMAT_PLATFORMS } = await import('./ideas');
     const brief = emptyBrief();
-    brief.needs = [{ id: 'n1', text: 'Shoot the desk at golden hour', done: false }];
-    brief.learnFrom = [{ id: 'l1', title: 'Wirecutter guide', why: 'prices', done: true }];
+    brief.prep = [{ id: 'p1', text: 'Shoot the desk at golden hour', done: false }, { id: 'p2', text: 'Read the Wirecutter guide', note: 'prices', done: true }];
     const idea = { id: 'i1', title: 'Desk', notes: '', listIds: [], findIds: [], brief, createdBy: 'agent' as const, createdAt: '2026-12-12T07:00' };
     expect(prepTasks(idea, '2026-12-24')).toEqual([{ title: 'Shoot the desk at golden hour', due: '2026-12-22T09:00' }]);
     expect(FORMAT_PLATFORMS.short).not.toContain('medium');

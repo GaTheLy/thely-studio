@@ -183,10 +183,10 @@ export interface Strategy {
 
 /** The idea's research, shared by every piece made from it. */
 export interface IdeaBrief {
+  /** Before you make it: things to read, watch, get or do. Open ones become prep tasks for the first piece. */
+  prep: { id: ID; text: string; note?: string; done: boolean }[];
+  /** Where the research came from, for reference. */
   sources: { id: ID; title: string; note?: string }[];
-  learnFrom: { id: ID; title: string; why: string; done: boolean }[];
-  needs: { id: ID; text: string; done: boolean }[];
-  sequels: string[];
 }
 /**
  * The story. Formats are picked when it's made (Make it); each becomes its own piece on the
@@ -349,5 +349,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 9; lastMorning?: ISODate };
+  meta: { version: 10; lastMorning?: ISODate };
 };

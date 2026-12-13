@@ -17,6 +17,7 @@ export * from './Tabs';
 export * from './Text';
 export * from './TimeField';
 export * from './DateField';
+export * from './TagInput';
 export * from './Skeleton';
 export * from './Composer';
 export * from './DayCell';

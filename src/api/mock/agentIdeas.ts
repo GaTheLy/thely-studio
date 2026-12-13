@@ -190,8 +190,8 @@ function make(ctx: IdeasCtx, rows: (Omit<PlanSlot, 'id'> & { ideaId: ID })[], we
 
 /**
  * The user answered a card. A proposal: "make" makes the ticked rows (skipping any whose idea
- * was made or removed meanwhile) or "dismissed". An overload: the option picked (unless its idea
- * was made or removed meanwhile), or "dismissed".
+ * was made or removed meanwhile) or "dismissed"; anything else is refused and the card stays open.
+ * An overload: the option picked (unless its idea was made or removed meanwhile), or "dismissed".
  * The card closes only after the make, so a failed one leaves it open.
  */
 export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
@@ -221,6 +221,7 @@ export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
     ctx.store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved: optionId } }));
     return ctx.say(msg.thread, text, [change.id]);
   }
+  if (optionId !== 'make') throw new Error("That option isn't on the card.");
   const ticked = choice.rows.filter((r) => r.ticked);
   if (ticked.length === 0) return ctx.say(msg.thread, 'Tick at least one piece, or choose Not now.');
   const rows = ticked.filter((r) => !gone(r));

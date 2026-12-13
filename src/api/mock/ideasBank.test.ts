@@ -209,6 +209,20 @@ test('a row whose idea was made by hand meanwhile is skipped and said so', async
   expect((await api.getThread('ideas')).at(-1)?.text).toContain('already made');
 });
 
+test('a proposal card takes only Make or Not now; anything else is refused and the card stays open', async () => {
+  const api = fast();
+  await api.sendMessage('ideas', 'Fill my week');
+  await settle();
+  const { id } = await card(api);
+  const n = Object.keys((await api.getSnapshot()).pieces).length;
+  await api.chooseOption(id, 'anyway');
+  await settle();
+  expect(Object.keys((await api.getSnapshot()).pieces)).toHaveLength(n);
+  expect((await api.getThread('ideas')).find((m) => m.id === id)?.choice?.resolved).toBeUndefined();
+  // One period, not two.
+  expect((await api.getThread('ideas')).at(-1)?.text).toBe("That didn't work: That option isn't on the card. Nothing changed.");
+});
+
 test('nothing ticked: refused, nothing made', async () => {
   const api = fast();
   await api.sendMessage('ideas', 'Fill my week');

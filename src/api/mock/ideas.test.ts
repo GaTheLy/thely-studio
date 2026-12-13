@@ -18,6 +18,12 @@ test('parseAdd reads what to add, and a day when one is named', () => {
   expect(parseAdd('what should I post?', MOCK_TODAY)).toBeNull();
 });
 
+test('parseAdd needs a format, so a reply like "Add it anyway" is not a new idea', () => {
+  expect(parseAdd('Add it anyway', MOCK_TODAY)).toBeNull();
+  expect(parseAdd('add that too', MOCK_TODAY)).toBeNull();
+  expect(parseAdd('Add a desk tour short', MOCK_TODAY)).toEqual({ title: 'Desk tour', format: 'short' });
+});
+
 test('parseMake reads which idea, as what, and when', () => {
   expect(parseMake('Make "A desk under $300" a short for Thursday', MOCK_TODAY)).toEqual({ title: 'A desk under $300', format: 'short', day: '2026-12-17' });
   expect(parseMake('make "Calendar apps" as an article', MOCK_TODAY)).toEqual({ title: 'Calendar apps', format: 'article' });

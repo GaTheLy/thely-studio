@@ -203,3 +203,35 @@ test('adding into a full week offers choices and changes nothing until one is pi
   const db = await api.getSnapshot();
   expect(Object.values(db.pieces).find((p) => p.title === 'Desk tour')?.targetDate).toBe('2026-12-16');
 });
+
+const overload = async (api: ReturnType<typeof fast>) => {
+  await api.sendMessage('ideas', 'Make "A desk under $300" a short for Thursday');
+  await settle();
+  const m = (await api.getThread('ideas')).at(-1);
+  if (m?.choice?.kind !== 'overload') throw new Error('no overload');
+  return m.id;
+};
+
+test('an overload whose idea was made by hand meanwhile makes nothing more, says so and closes', async () => {
+  const api = fast();
+  const id = await overload(api);
+  await api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'carousel', platforms: ['instagram'], publishDate: '2026-12-26' }] });
+  await api.chooseOption(id, 'anyway');
+  await settle();
+  const db = await api.getSnapshot();
+  expect(Object.values(db.pieces).filter((p) => p.ideaId === 'idea-desk-300')).toHaveLength(1);
+  const thread = await api.getThread('ideas');
+  expect(thread.at(-1)?.text).toContain(`"A desk under $300 that doesn't look cheap" was already made, so I left it.`);
+  expect(thread.find((m) => m.id === id)?.choice?.resolved).toBe('dismissed');
+});
+
+test('an overload whose idea was removed meanwhile says so plainly and closes', async () => {
+  const api = fast();
+  const id = await overload(api);
+  await api.removeIdea('idea-desk-300');
+  await api.chooseOption(id, 'anyway');
+  await settle();
+  const thread = await api.getThread('ideas');
+  expect(thread.at(-1)?.text).toContain('is no longer in your ideas, so I left it.');
+  expect(thread.find((m) => m.id === id)?.choice?.resolved).toBe('dismissed');
+});

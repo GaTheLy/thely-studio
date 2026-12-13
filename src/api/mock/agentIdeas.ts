@@ -144,7 +144,7 @@ async function offer(ctx: IdeasCtx, thread: string, idea: Idea, format: Format, 
       thread,
       `${said.lead}As ${aFormat(format)} out ${when}, ${said.name} needs ${check.planned} h that week, and you have ${left} h left, so I haven't made it. Pick what you'd like:`,
       said.changeIds,
-      { choice: { kind: 'overload', ideaId: idea.id, request: req, planned: check.planned, available: check.available, options: check.options } },
+      { choice: { kind: 'overload', ideaId: idea.id, request: req, planned: check.planned, available: check.available, options: check.options, madeBefore: piecesOf(db, idea).length } },
     );
   }
   const off = slot.dayOff ? ` ${fmtDay(slot.publishDate)} is a day off.` : '';
@@ -187,7 +187,8 @@ function make(ctx: IdeasCtx, rows: (Omit<PlanSlot, 'id'> & { ideaId: ID })[], we
 
 /**
  * The user answered a card. A proposal: "make" makes the ticked rows (skipping any whose idea
- * was made or removed meanwhile) or "dismissed". An overload: the option picked, or "dismissed".
+ * was made or removed meanwhile) or "dismissed". An overload: the option picked (unless its idea
+ * was made or removed meanwhile), or "dismissed".
  * The card closes only after the make, so a failed one leaves it open.
  */
 export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
@@ -199,20 +200,26 @@ export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
     close('dismissed');
     return ctx.say(msg.thread, 'Okay. Nothing was made.');
   }
+  // The card is a snapshot: an idea made by hand or removed since is left, and said so.
+  const db = ctx.store.read();
+  const gone = (r: { ideaId: ID; madeBefore: number }) => {
+    const idea = db.ideas[r.ideaId];
+    return !idea ? 'is no longer in your ideas' : piecesOf(db, idea).length > r.madeBefore ? 'was already made' : undefined;
+  };
   if (choice.kind === 'overload') {
     const option = choice.options.find((o) => o.id === optionId);
     if (!option) throw new Error("That option isn't on the card.");
+    const why = gone(choice);
+    if (why) {
+      close('dismissed');
+      return ctx.say(msg.thread, `"${choice.request.title}" ${why}, so I left it. Nothing was made.`);
+    }
     const { change, text } = make(ctx, [{ ...option.placement, ideaId: choice.ideaId }], option.placement.weekStart);
     ctx.store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved: optionId } }));
     return ctx.say(msg.thread, text, [change.id]);
   }
   const ticked = choice.rows.filter((r) => r.ticked);
   if (ticked.length === 0) return ctx.say(msg.thread, 'Tick at least one piece, or choose Not now.');
-  const db = ctx.store.read();
-  const gone = (r: ProposalRow) => {
-    const idea = db.ideas[r.ideaId];
-    return !idea ? 'is no longer in your ideas' : piecesOf(db, idea).length > r.madeBefore ? 'was already made' : undefined;
-  };
   const rows = ticked.filter((r) => !gone(r));
   const left = ticked.flatMap((r) => (gone(r) ? [`"${r.title}" ${gone(r)}, so I left it.`] : []));
   if (rows.length === 0) {

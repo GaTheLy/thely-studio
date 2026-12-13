@@ -230,13 +230,14 @@ export interface ProposalRow extends Omit<PlanSlot, 'id'> {
 }
 
 /**
- * A decision the agent put to the user in chat. Nothing changes until they pick.
+ * A decision the agent put to the user in chat. Nothing changes until they pick. Both kinds are
+ * snapshots: an idea made (more pieces than `madeBefore`) or removed since is skipped at approval.
  * `proposal`: pieces to make (a week, or one idea), edited by the user, then made or dismissed.
  * `overload`: one piece that would overload its week, with choices; `resolved` is the option picked or "dismissed".
  */
 export type ChatChoice =
   | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed' }
-  | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; resolved?: string };
+  | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; madeBefore: number; resolved?: string };
 
 export interface Task {
   id: ID;

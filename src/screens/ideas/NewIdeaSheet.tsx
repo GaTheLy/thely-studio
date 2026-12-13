@@ -40,7 +40,9 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
   const navigate = useNavigate();
   const fail = (err: Error) => toast({ text: err.message });
   const ready = title.trim() !== '' && (!now || (rows.length > 0 && rows.every((r) => r.platforms.length > 0)));
-  const busy = create.isPending || make.isPending;
+  // One submit at a time: there's a gap between the two saves where neither is pending.
+  const [saving, setSaving] = useState(false);
+  const busy = saving || create.isPending || make.isPending;
 
   const submit = async () => {
     const name = title.trim();
@@ -50,7 +52,8 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
     if (!now) {
       onDone();
       navigate(`/ideas/${id}`);
-      toast({ text: `Added "${name}" to your ideas.`, undo: undoIdea });
+      // Undo takes the idea away, so leave its page for the list.
+      toast({ text: `Added "${name}" to your ideas.`, undo: () => { navigate('/ideas'); undoIdea(); } });
       return;
     }
     const ids = await make.mutateAsync({ ideaId: id, pieces: toPieces(rows) }).catch((err: Error) => {
@@ -70,7 +73,9 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready && !busy) submit().catch(fail);
+        if (!ready || busy) return;
+        setSaving(true);
+        submit().catch(fail).finally(() => setSaving(false));
       }}
     >
       <Field label="Working title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's the idea?" required /></Field>
@@ -83,11 +88,14 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
       <Field label="Notes" hint="Only you write here."><Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Angles, what you want to say, who it's for" /></Field>
       <Toggle label="Make it now" checked={now} onChange={() => setNow(!now)} />
       {now ? (
-        <MakeItForm db={db} made={[]} value={picks} rows={rows} today={today} onChange={setPicks} />
+        <>
+          <MakeItForm db={db} made={[]} value={picks} rows={rows} today={today} onChange={setPicks} />
+          {picks.length === 0 && <Text variant="small" tone="muted">Tick a format to make it now.</Text>}
+        </>
       ) : (
         <Text variant="small" tone="muted">It goes into your ideas. Open it to research it with the agent, then make it when it's ready.</Text>
       )}
-      <div><Button type="submit" variant="primary" disabled={!ready || busy}>{now ? (rows.length > 0 ? `Add and ${makeLabel(rows).charAt(0).toLowerCase()}${makeLabel(rows).slice(1)}` : 'Add and make it') : 'Add idea'}</Button></div>
+      <div><Button type="submit" variant="primary" disabled={!ready || busy}>{now ? `Add and ${makeLabel(rows).toLowerCase()}` : 'Add idea'}</Button></div>
     </form>
   );
 }

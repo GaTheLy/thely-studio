@@ -117,7 +117,7 @@ test('labels and tabs', () => {
   };
   expect(pieceTabs(p('piece-morning-routine'))).toEqual(['research', 'script', 'shots', 'edit', 'publish', 'results']);
   expect(pieceTabs(p('piece-year-daily'))).toEqual(['research', 'draft', 'publish', 'results']);
-  expect(pieceTabs(p('piece-desk-tour'))).toEqual(['research', 'shots', 'publish', 'results'].filter((t) => t !== 'shots' || p('piece-desk-tour').hasShotList));
+  expect(pieceTabs(p('piece-desk-tour'))).toEqual(['research', 'photos', 'publish', 'results']);
   expect(defaultTab(p('piece-morning-routine'))).toBe('edit');
   expect(defaultTab(p('piece-shortcut'))).toBe('shots');
   expect(defaultTab(p('piece-three-tab'))).toBe('research');

@@ -66,6 +66,11 @@ export interface CdeApi {
   upsertShot(shot: Partial<Shot> & { pieceId: ID }): Promise<ID>;
   reorderShots(pieceId: ID, ids: ID[]): Promise<void>;
   deleteShot(id: ID): Promise<void>;
+  /** Links a file in the piece's footage folder to a shot (a take). Files are linked, never copied. */
+  linkClip(shotId: ID, fileName: string): Promise<void>;
+  unlinkTake(shotId: ID, takeId: ID): Promise<void>;
+  /** Links the folder's files to shots: by name for videos (SC03_T2 → shot 03), in order for photos. */
+  matchFiles(pieceId: ID): Promise<number>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
   /** Editing the draft plan by hand. A new date or format redoes that slot's work days. */
   updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;

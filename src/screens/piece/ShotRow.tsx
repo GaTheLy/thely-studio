@@ -1,21 +1,18 @@
 import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import type { Shot, Task } from '../../domain/types';
-import { useDeleteShot, useKeepTake, useResolveSuggestion, useUpsertShot } from '../../hooks/useDb';
-import { AgentCaret, Button, Checkbox, DragHandle, EditableText, FramingSelect, isCdeDrag, Popover, Radio, readDrag, Suggestion, Td, Text, Tr } from '../../ui';
+import type { FootageFile, Shot, Task } from '../../domain/types';
+import { ClipCell } from './ClipCell';
+import { useDeleteShot, useResolveSuggestion, useUpsertShot } from '../../hooks/useDb';
+import { AgentCaret, Button, Checkbox, DragHandle, EditableText, FramingSelect, isCdeDrag, readDrag, Suggestion, Td, Text, Tr } from '../../ui';
 
 const FIELD_NAMES = { line: 'Line', description: 'Shot', framing: 'Framing' } as const;
 export const SHOT_COLS = 6;
 
 /** One shot. Every text cell is editable; editing makes it yours, so the agent can only suggest. */
-export function ShotRow({ shot, n, task, taskChanged, onMove, onDrop }: { shot: Shot; n: number; task?: Task; taskChanged: boolean; onMove: (d: -1 | 1) => void; onDrop: (id: string) => void }) {
+export function ShotRow({ shot, n, task, taskChanged, unlinked, onMove, onDrop }: { shot: Shot; n: number; task?: Task; taskChanged: boolean; unlinked: FootageFile[]; onMove: (d: -1 | 1) => void; onDrop: (id: string) => void }) {
   const upsert = useUpsertShot();
   const remove = useDeleteShot();
-  const keep = useKeepTake();
   const resolve = useResolveSuggestion();
-  const [clipAnchor, setClipAnchor] = useState<HTMLElement | null>(null);
   const set = (patch: Partial<Shot>) => upsert.mutate({ id: shot.id, pieceId: shot.pieceId, ...patch });
-  const kept = shot.takes.findIndex((t) => t.kept);
   const num = String(n).padStart(2, '0');
 
   return (
@@ -52,25 +49,7 @@ export function ShotRow({ shot, n, task, taskChanged, onMove, onDrop }: { shot: 
             )}
           </div>
         </Td>
-        <Td>
-          {shot.takes.length === 0 ? (
-            <span className="block pt-1.5"><Text as="span" variant="caption" tone="faint">Not shot yet</Text></span>
-          ) : (
-            <Button size="sm" variant="ghost" onClick={(e) => setClipAnchor(e.currentTarget)}>
-              <span className="flex flex-col items-start">
-                <span>{kept >= 0 ? `Take ${kept + 1} of ${shot.takes.length}` : `${shot.takes.length} takes`}</span>
-                <Text as="span" variant="micro" tone="muted" mono>{shot.takes[kept]?.clip ?? 'None kept'}</Text>
-              </span>
-            </Button>
-          )}
-          {clipAnchor && (
-            <Popover anchor={clipAnchor} title={`Takes for shot ${num}`} onClose={() => setClipAnchor(null)}>
-              {shot.takes.map((t, i) => (
-                <Radio key={t.id} name={`takes-${shot.id}`} checked={t.kept} onChange={() => keep.mutate({ shotId: shot.id, takeId: t.id })} label={<Text as="span" variant="small">Take {i + 1} · <Text as="span" variant="caption" tone="muted" mono>{t.clip} · {t.durationSec} s</Text></Text>} />
-              ))}
-            </Popover>
-          )}
-        </Td>
+        <Td><ClipCell shot={shot} n={`shot ${num}`} unlinked={unlinked} /></Td>
         <Td><span className="block pt-1.5"><Checkbox label={<span className="sr-only">Shot {num} done</span>} checked={shot.done} onChange={() => set({ done: !shot.done })} /></span></Td>
       </Tr>
       {shot.suggestion && (

@@ -7,6 +7,7 @@ import type { Db, Piece, Settings } from '../../../domain/types';
 import { useToday, useUpdatePiece, useUpdateSettings } from '../../../hooks/useDb';
 import { Button, Checkbox, DecisionCard, DecisionGroup, EditableText, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
 import { SlipPanel } from './SlipPanel';
+import { FolderBar } from '../FolderBar';
 
 const download = (f: { filename: string; mime: string; content: string }) => {
   const url = URL.createObjectURL(new Blob([f.content], { type: f.mime }));
@@ -26,7 +27,6 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   const checklist = piece.editChecklist ?? defaultChecklist(db, piece);
   const setList = (editChecklist: typeof checklist) => update.mutate({ id: piece.id, patch: { editChecklist } });
   const editor = db.settings.editorExport;
-  const clips = Object.values(db.shots).filter((s) => s.pieceId === piece.id).reduce((n, s) => n + s.takes.length, 0);
 
   return (
     <div className="flex max-w-doc flex-col gap-10">
@@ -89,17 +89,13 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
             const file = piece.exports?.[slot];
             const set = (name: string) => update.mutate({ id: piece.id, patch: { exports: { ...piece.exports, [slot]: { name, at: `${today}T08:30` } } } });
             return (
-              <FileDrop key={slot} label={label} value={file && `${file.name} · ${fmtDay(file.at.slice(0, 10))}`} onFile={set}>
+              <FileDrop key={slot} label={label} hint="Drop a file to link it, or paste where it is" value={file && `${file.name} · ${fmtDay(file.at.slice(0, 10))}`} onFile={set}>
                 <Input aria-label={`Link the ${label}`} placeholder="Or paste a link or a path" onBlur={(e) => e.target.value.trim() && set(e.target.value.trim())} />
               </FileDrop>
             );
           })}
         </div>
-        <div className="flex flex-wrap items-baseline gap-2">
-          <Text as="span" variant="caption" tone="muted">Footage folder</Text>
-          <div className="min-w-0 flex-1"><EditableText label="Footage folder" size="small" value={piece.footageFolder ?? ''} placeholder={`${db.settings.footageFolder}/${piece.title}`} onCommit={(footageFolder) => update.mutate({ id: piece.id, patch: { footageFolder } })} /></div>
-          <Text as="span" variant="caption" tone="muted" mono>{clips} {clips === 1 ? 'clip' : 'clips'}</Text>
-        </div>
+        <FolderBar db={db} piece={piece} />
       </Section>
     </div>
   );

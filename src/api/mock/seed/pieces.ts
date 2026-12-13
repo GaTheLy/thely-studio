@@ -1,6 +1,15 @@
-import type { Output, Piece, Task, WorkBlock } from '../../../domain/types';
+import type { FootageFile, Output, Piece, Task, WorkBlock } from '../../../domain/types';
 
 // The 11 pieces on the board before any plan is approved (docs/DOMAIN.md, seed data).
+
+/** What's in each footage folder (simulated in phase 1). Linked takes match these names. */
+const clips = (prefix: string, shot: number, n: number, day: string): FootageFile[] =>
+  Array.from({ length: n }, (_, i) => ({ name: `${prefix}${String(shot).padStart(2, '0')}_T${i + 1}.mov`, kind: 'video' as const, durationSec: 6 + i, at: `${day}T07:${String(10 + shot * 4 + i).padStart(2, '0')}` }));
+// Shots 01 and 02 are linked; 03 and 04 were filmed but not linked yet; one stray clip matches no shot.
+const SHORTCUT_FOOTAGE: FootageFile[] = [...clips('SC', 1, 4, '2026-12-11'), ...clips('SC', 2, 1, '2026-12-11'), ...clips('SC', 3, 2, '2026-12-11'), ...clips('SC', 4, 1, '2026-12-11'), { name: 'IMG_4021.mov', kind: 'video', durationSec: 14, at: '2026-12-11T07:40' }];
+const MORNING_FOOTAGE: FootageFile[] = [...clips('MR', 1, 3, '2026-12-08'), ...clips('MR', 2, 2, '2026-12-08'), ...clips('MR', 3, 1, '2026-12-08'), ...clips('MR', 4, 2, '2026-12-08')];
+// The "before" photos are taken; the "after" ones come on the shoot day.
+const DESK_PHOTOS: FootageFile[] = ['IMG_2101.jpg', 'IMG_2102.jpg', 'IMG_2103.jpg', 'IMG_2104.jpg'].map((name, i) => ({ name, kind: 'photo' as const, at: `2026-12-10T18:0${i}` }));
 
 const piece = (p: Omit<Piece, 'findIds' | 'createdBy' | 'scriptStyle' | 'hasShotList'> & Partial<Piece>): Piece => ({
   findIds: [],
@@ -16,9 +25,9 @@ export const pieces: Piece[] = [
   piece({ id: 'piece-note-takers', title: 'I tested 4 AI note-takers for a month', format: 'long-video', stage: 'writing', targetDate: '2026-12-22', scriptStyle: 'timed', hasShotList: true, topicId: 'topic-tools' }),
   piece({ id: 'piece-year-daily', title: 'What a year of posting daily taught me', format: 'article', stage: 'writing', topicId: 'topic-focus' }),
   piece({ id: 'piece-notion-obsidian', title: 'Notion vs Obsidian, after three years', format: 'article', stage: 'writing', topicId: 'topic-tools' }),
-  piece({ id: 'piece-shortcut', title: 'One shortcut that saves me an hour a week', format: 'short', stage: 'production', targetDate: '2026-12-20', hasShotList: true, topicId: 'topic-tools', footageFolder: '~/Movies/CDE/One shortcut' }),
-  piece({ id: 'piece-desk-setup', title: 'Desk setup, before and after', format: 'photo', stage: 'production', targetDate: '2026-12-28', scriptStyle: 'none', hasShotList: true, topicId: 'topic-desk' }),
-  piece({ id: 'piece-morning-routine', title: 'The morning routine that finally stuck', format: 'long-video', stage: 'editing', targetDate: '2026-12-18', scriptStyle: 'timed', hasShotList: true, topicId: 'topic-focus', footageFolder: '~/Movies/CDE/Morning routine' }),
+  piece({ id: 'piece-shortcut', title: 'One shortcut that saves me an hour a week', format: 'short', stage: 'production', targetDate: '2026-12-20', hasShotList: true, topicId: 'topic-tools', footageFolder: '~/Movies/CDE/One shortcut', footage: SHORTCUT_FOOTAGE }),
+  piece({ id: 'piece-desk-setup', title: 'Desk setup, before and after', format: 'photo', stage: 'production', targetDate: '2026-12-28', scriptStyle: 'none', hasShotList: true, topicId: 'topic-desk', footageFolder: '~/Pictures/CDE/Desk setup', footage: DESK_PHOTOS }),
+  piece({ id: 'piece-morning-routine', title: 'The morning routine that finally stuck', format: 'long-video', stage: 'editing', targetDate: '2026-12-18', scriptStyle: 'timed', hasShotList: true, topicId: 'topic-focus', footageFolder: '~/Movies/CDE/Morning routine', footage: MORNING_FOOTAGE }),
   piece({ id: 'piece-subscriptions', title: '3 subscriptions I cancelled this year', format: 'article', stage: 'scheduled', targetDate: '2026-12-15', topicId: 'topic-tools' }),
   piece({ id: 'piece-desk-tour', title: 'My 2026 desk tour', format: 'photo', stage: 'published', targetDate: '2026-12-09', scriptStyle: 'none', topicId: 'topic-desk' }),
   piece({ id: 'piece-phone-grey', title: 'Why my phone is grey all day', format: 'short', stage: 'published', targetDate: '2026-12-10', hasShotList: true, topicId: 'topic-focus' }),

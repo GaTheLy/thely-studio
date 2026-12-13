@@ -10,11 +10,12 @@ import { Button, EditableText, EmptyState, Skeleton, StageSteps, Tabs, Text } fr
 import { ResearchTab } from './ResearchTab';
 import { ScriptTab } from './ScriptTab';
 import { ShotListTab } from './ShotListTab';
+import { PhotosTab } from './PhotosTab';
 import { EditTab } from './edit/EditTab';
 import { PublishTab } from './publish/PublishTab';
 import { ResultsTab } from './results/ResultsTab';
 
-const TAB_LABELS: Record<PieceTab, string> = { script: 'Script', draft: 'Draft', shots: 'Shot list', edit: 'Edit', publish: 'Publish kit', research: 'Research', results: 'Results' };
+const TAB_LABELS: Record<PieceTab, string> = { script: 'Script', draft: 'Draft', shots: 'Shot list', photos: 'Photos', edit: 'Edit', publish: 'Publish kit', research: 'Research', results: 'Results' };
 
 /** "Long video · YouTube, plus a vertical cut · out Tue 22 Dec" */
 function subtitle(piece: Piece, db: Db) {
@@ -84,6 +85,7 @@ export function PieceScreen() {
       <Tabs label="Piece" items={tabs.map((t) => ({ id: t, label: TAB_LABELS[t], to: `/pieces/${id}/${t}`, locked: tabOpen(piece, t) ? undefined : `Opens at ${STAGE_NAMES[TAB_OPENS[t]]}` }))} />
       {(current === 'script' || current === 'draft') && <ScriptTab db={data} piece={piece} />}
       {current === 'shots' && <ShotListTab db={data} piece={piece} />}
+      {current === 'photos' && <PhotosTab db={data} piece={piece} />}
       {current === 'research' && <ResearchTab db={data} piece={piece} />}
       {current === 'edit' && <EditTab db={data} piece={piece} />}
       {current === 'publish' && <PublishTab db={data} piece={piece} />}

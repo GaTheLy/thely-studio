@@ -7,7 +7,8 @@ import { isMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
 import type { Db, Idea } from '../../domain/types';
-import { useDb, useToday } from '../../hooks/useDb';
+import { useDb, useRemoveList, useRestoreRows, useToday } from '../../hooks/useDb';
+import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, ListGroup, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
 import { MakeItSheet } from './MakeItSheet';
@@ -37,6 +38,9 @@ export function IdeaBankScreen() {
   const [working, setWorking] = useState(false);
   const [showMade, setShowMade] = useState(false);
   const [making, setMaking] = useState<string>();
+  const removeList = useRemoveList();
+  const restore = useRestoreRows();
+  const toast = useToast();
 
   if (!db.data) return <Skeleton rows={8} label="Loading ideas" />;
   const data = db.data;
@@ -61,6 +65,24 @@ export function IdeaBankScreen() {
           onChange={setList}
           options={[{ value: 'all', label: 'All', count: all.length }, ...Object.values(data.ideaLists).map((l) => ({ value: l.id, label: l.name, count: all.filter((i) => i.listIds.includes(l.id)).length }))]}
         />
+        {list !== 'all' && data.ideaLists[list] && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const name = data.ideaLists[list]?.name ?? 'the list';
+              removeList.mutate(list, {
+                onSuccess: (rows) => {
+                  setList('all');
+                  toast({ text: `Removed the list "${name}". Its ideas are still here.`, undo: () => void restore.mutateAsync(rows).catch((e: Error) => toast({ text: e.message })) });
+                },
+                onError: (e) => toast({ text: e.message }),
+              });
+            }}
+          >
+            Remove list
+          </Button>
+        )}
         <span className="flex-1" />
         <div className="w-40"><Select aria-label="Pillar" value={pillar} onChange={(e) => setPillar(e.target.value)}><option value="">All pillars</option>{pillars.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></div>
       </div>

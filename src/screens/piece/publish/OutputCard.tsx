@@ -4,8 +4,9 @@ import { datePart, fmtDay, timePart } from '../../../domain/dates';
 import { chapters, feedPreview, mediumHtml } from '../../../domain/publish';
 import type { Db, Output, Piece } from '../../../domain/types';
 import { useMarkPosted, useUpdateOutput } from '../../../hooks/useDb';
-import { AgentCaret, Button, Card, Chip, CopyButton, FeedPreview, Radio, Text, ThumbnailSketch } from '../../../ui';
+import { AgentCaret, Button, Card, Chip, CopyButton, FeedPreview, Radio, Text } from '../../../ui';
 import { ListField, PostField } from './PostField';
+import { ThumbnailConcepts } from './ThumbnailConcepts';
 
 const STATUS: Record<Output['status'], string> = { draft: 'Draft', ready: 'Ready', 'reminder-set': 'Reminder set', posted: 'Posted' };
 
@@ -49,19 +50,7 @@ export function OutputCard({ db, piece, output: o, changed }: { db: Db; piece: P
               </fieldset>
             )}
             <PostField output={o} field="title" label="Title" limit={100} />
-            {o.thumbnails && o.thumbnails.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <Text as="span" variant="caption" tone="muted">Thumbnail concepts</Text>
-                <div className="grid grid-cols-3 gap-3">
-                  {o.thumbnails.map((t) => (
-                    <div key={t.id} className="flex flex-col gap-1.5">
-                      <ThumbnailSketch text={t.text} />
-                      <Text variant="caption" tone="muted">{t.why}</Text>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <ThumbnailConcepts output={o} />
             <PostField output={o} field="description" label="Description" limit={5000} multiline />
             <div className="flex flex-col gap-1">
               <Text as="span" variant="caption" tone="muted">Chapters, from the script's headings and times</Text>

@@ -7,6 +7,7 @@ import { useDb, useRemoveIdea, useRestoreRows, useUpdateIdea } from '../../hooks
 import { useToast } from '../../shell/Toasts';
 import { Button, EditableText, EmptyState, Field, Select, Skeleton, Text } from '../../ui';
 import { BriefLists } from './BriefLists';
+import { IdeaLists } from './IdeaLists';
 import { IdeaNotes } from './IdeaNotes';
 import { MadeAs } from './MadeAs';
 import { MakeItSheet } from './MakeItSheet';
@@ -59,6 +60,7 @@ export function IdeaScreen() {
         <Text variant="small" tone="secondary">
           {idea.whyNow ? <>Why now: {idea.whyNow.text} <Text as="span" variant="caption" tone="muted" mono>· {idea.whyNow.source} · {fmtDay(idea.whyNow.at.slice(0, 10))}</Text></> : 'No find behind this one yet. Ask the agent to research it.'}
         </Text>
+        <IdeaLists db={data} idea={idea} />
         <div className="pt-2"><Button variant="primary" onClick={() => setMaking(true)}>Make it</Button></div>
       </div>
 

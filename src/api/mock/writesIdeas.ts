@@ -4,7 +4,7 @@ import { aFormat } from '../../domain/format';
 import { defaultPlatforms, emptyBrief, FORMAT_PLATFORMS, isMade, toPlanIdea } from '../../domain/ideas';
 import { placeAt } from '../../domain/placement';
 import { reworkSlot } from '../../domain/planner';
-import type { Format, ID, Idea, ISODate, Platform, TableName, Tables } from '../../domain/types';
+import type { Format, ID, Idea, IdeaBrief, ISODate, Platform, TableName, Tables } from '../../domain/types';
 import type { RemovedRows } from '../types';
 import { MOCK_TODAY, mockNow } from './clock';
 import { makePieces } from './handoff';
@@ -94,6 +94,25 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
         if (isMade(tx.db, idea)) throw new Error('Something is already made from this idea, so it stays.');
         tx.remove('ideas', id);
         return { ideas: [idea] };
+      }),
+    /** The idea's research as the user edited it: items added, changed or removed by hand. */
+    updateResearch: (ideaId: ID, research: IdeaBrief) => w((tx) => touch(tx, ideaId, (i) => ({ ...i, brief: research }))),
+    setIdeaLists: (ideaId: ID, listIds: ID[]) => w((tx) => touch(tx, ideaId, (i) => ({ ...i, listIds: [...new Set(listIds)].filter((l) => tx.db.ideaLists[l]) }))),
+    createList: (name: string): ID =>
+      w((tx) => {
+        if (!name.trim()) throw new Error('A list needs a name.');
+        const id = newId('list');
+        tx.put('ideaLists', id, { id, name: name.trim(), createdBy: 'user', createdAt: mockNow() });
+        return id;
+      }),
+    /** Removes the list and takes it off its ideas; the ideas themselves stay. Restore puts both back. */
+    removeList: (id: ID): RemovedRows =>
+      w((tx) => {
+        const list = tx.must('ideaLists', id);
+        const ideas = Object.values(tx.db.ideas).filter((i) => i.listIds.includes(id));
+        for (const i of ideas) tx.put('ideas', i.id, { ...i, listIds: i.listIds.filter((l) => l !== id) });
+        tx.remove('ideaLists', id);
+        return { ideaLists: [list], ideas };
       }),
     restoreRows: (rows: RemovedRows) =>
       w((tx) => {

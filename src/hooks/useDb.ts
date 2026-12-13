@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
 import type { ProposalRowPatch, RemovedRows, ResearchProgress } from '../api/types';
-import type { ChatMessage, Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
+import type { ChatMessage, Db, ID, IdeaBrief, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
@@ -135,6 +135,10 @@ export const useRemovePieces = () => useMutation({ mutationFn: (ids: ID[]) => ap
 export const useRemoveIdea = () => useMutation({ mutationFn: (id: ID) => api.removeIdea(id) });
 /** The Undo for a removal: puts back the rows it returned. */
 export const useRestoreRows = () => useMutation({ mutationFn: (rows: RemovedRows) => api.restoreRows(rows) });
+export const useUpdateResearch = () => useMutation({ mutationFn: (v: { ideaId: ID; research: IdeaBrief }) => api.updateResearch(v.ideaId, v.research) });
+export const useSetIdeaLists = () => useMutation({ mutationFn: (v: { ideaId: ID; listIds: ID[] }) => api.setIdeaLists(v.ideaId, v.listIds) });
+export const useCreateList = () => useMutation({ mutationFn: (name: string) => api.createList(name) });
+export const useRemoveList = () => useMutation({ mutationFn: (id: ID) => api.removeList(id) });
 export const useUpdateSettings = () =>
   useOptimistic(
     (patch: Partial<Settings>) => api.updateSettings(patch),

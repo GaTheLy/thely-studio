@@ -6,7 +6,7 @@ import { aFormat, FORMAT_NAMES } from '../../domain/format';
 import { defaultPlatforms, piecesOf, toMake, toPlanIdea } from '../../domain/ideas';
 import { checkPlacement, placeAt, placePiece } from '../../domain/placement';
 import { planWeek, proposePlan } from '../../domain/planner';
-import type { ChatMessage, Db, Format, ID, Idea, ISODate, PlanSlot, ProposalRow } from '../../domain/types';
+import type { ChatMessage, Db, Format, ID, Idea, ISODate, PlanSlot, ProposalRow, WeekLoad } from '../../domain/types';
 import { parseAdd, parseMake, quotedTitle } from './intents';
 import { scriptedResearch } from './research';
 import { newId, type Store } from './store';
@@ -126,11 +126,14 @@ export async function fillWeek(ctx: IdeasCtx, thread: string, briefId?: ID) {
     thread,
     [full, `${plural(rows.length, 'piece')} and ${plural(posts(rows), 'post')}, ${proposal.planned} h of the ${proposal.available} h you have left.`, ...notes, `Untick or change anything, then Make ${rows.length}.`].join(' '),
     [],
-    { choice: { kind: 'proposal', weekStart, available: proposal.available, notes: proposal.weekNotes, rows } },
+    { choice: { kind: 'proposal', weekStart, notes: proposal.weekNotes, rows } },
   );
 }
 
-/** One idea as one piece: a one-row proposal, or the overload choices when its week can't hold it. */
+/** "The week of Mon 14 Dec would have 27 h of your 17 h with it." */
+const weekLine = (w: WeekLoad) => `The week of ${fmtDay(w.weekStart, true)} would have ${w.load} h of your ${w.weekly} h with it.`;
+
+/** One idea as one piece: a one-row proposal, or the overload choices when a week it touches can't hold it or there isn't time. */
 async function offer(ctx: IdeasCtx, thread: string, idea: Idea, format: Format, day: ISODate | undefined, said: { lead: string; name: string; changeIds: ID[] }) {
   const db = ctx.store.read();
   const req = toPlanIdea(idea, format, defaultPlatforms(db, format));
@@ -138,21 +141,21 @@ async function offer(ctx: IdeasCtx, thread: string, idea: Idea, format: Format, 
   const check = checkPlacement(placement, req, db, ctx.today);
   const { weekStart, ...slot } = placement;
   const when = fmtDay(slot.publishDate, true);
-  const left = Math.max(0, check.available);
   if (!check.ok) {
+    const why = [...(check.noTime ? [check.noTime] : []), ...check.weeks.filter((w) => w.load > w.weekly).map(weekLine)];
     return ctx.say(
       thread,
-      `${said.lead}As ${aFormat(format)} out ${when}, ${said.name} needs ${check.planned} h that week, and you have ${left} h left, so I haven't made it. Pick what you'd like:`,
+      [`${said.lead}As ${aFormat(format)} out ${when}, ${said.name} doesn't fit.`, ...why, "So I haven't made it. Pick what you'd like:"].join(' '),
       said.changeIds,
-      { choice: { kind: 'overload', ideaId: idea.id, request: req, planned: check.planned, available: check.available, options: check.options, madeBefore: piecesOf(db, idea).length } },
+      { choice: { kind: 'overload', ideaId: idea.id, request: req, weeks: check.weeks, options: check.options, madeBefore: piecesOf(db, idea).length } },
     );
   }
   const off = slot.dayOff ? ` ${fmtDay(slot.publishDate)} is a day off.` : '';
   await ctx.say(
     thread,
-    `${said.lead}As ${aFormat(format)}, ${said.name} could go out ${when}. It needs ${check.planned} h that week, of the ${left} h you have left.${off} Change anything, then Make 1.`,
+    [`${said.lead}As ${aFormat(format)}, ${said.name} could go out ${when}.`, ...check.weeks.map(weekLine)].join(' ') + `${off} Change anything, then Make 1.`,
     said.changeIds,
-    { choice: { kind: 'proposal', weekStart, available: check.available, notes: [], rows: [row(db, slot, idea)] } },
+    { choice: { kind: 'proposal', weekStart, notes: [], rows: [row(db, slot, idea)] } },
   );
 }
 
@@ -211,7 +214,7 @@ export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
     if (!option) throw new Error("That option isn't on the card.");
     const why = gone(choice);
     if (why) {
-      close('dismissed');
+      close('dismissed', 0);
       return ctx.say(msg.thread, `"${choice.request.title}" ${why}, so I left it. Nothing was made.`);
     }
     const { change, text } = make(ctx, [{ ...option.placement, ideaId: choice.ideaId }], option.placement.weekStart);

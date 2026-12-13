@@ -211,12 +211,15 @@ export interface Idea {
 }
 export interface IdeaList { id: ID; name: string; description?: string; createdBy: Author; createdAt: ISODateTime }
 
-/** A choice offered when a picked date would overload its week. Nothing changes until the user picks. */
+/** One week's whole load against the weekly hours: the work already there plus what is being placed. */
+export interface WeekLoad { weekStart: ISODate; load: number; weekly: number }
+
+/** A choice offered when a picked date would overload a week or leave no time for the work. Nothing changes until the user picks. */
 export interface PlacementOption {
   id: 'date' | 'smaller' | 'anyway';
   title: string;
   consequence: string;
-  placement: Omit<PlanSlot, 'id'> & { weekStart: ISODate; dayOff: boolean };
+  placement: Omit<PlanSlot, 'id'> & { weekStart: ISODate; dayOff: boolean; tooSoon?: boolean };
 }
 
 /** One piece the agent proposes: an idea, its format, where it goes and when. The user can untick or change it. */
@@ -227,17 +230,20 @@ export interface ProposalRow extends Omit<PlanSlot, 'id'> {
   /** Pieces the idea had when proposed. More by approval time means it was made meanwhile, so the row is skipped. */
   madeBefore: number;
   dayOff: boolean;
+  /** A date picked by hand left no day for some of its work. */
+  tooSoon?: boolean;
 }
 
 /**
  * A decision the agent put to the user in chat. Nothing changes until they pick. Both kinds are
  * snapshots: an idea made (more pieces than `madeBefore`) or removed since is skipped at approval.
  * `proposal`: pieces to make (a week, or one idea), edited by the user, then made or dismissed.
- * `overload`: one piece that would overload its week, with choices; `resolved` is the option picked or "dismissed".
+ * `overload`: one piece that won't fit as asked, with choices and the load of each week it touches;
+ * `resolved` is the option picked or "dismissed".
  */
 export type ChatChoice =
-  | { kind: 'proposal'; weekStart: ISODate; available: number; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed'; /** Pieces actually made (stale rows are left). */ made?: number }
-  | { kind: 'overload'; ideaId: ID; request: PlanIdea; planned: number; available: number; options: PlacementOption[]; madeBefore: number; resolved?: string };
+  | { kind: 'proposal'; weekStart: ISODate; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed'; /** Pieces actually made (stale rows are left). */ made?: number }
+  | { kind: 'overload'; ideaId: ID; request: PlanIdea; weeks: WeekLoad[]; options: PlacementOption[]; madeBefore: number; resolved?: string; /** 0 when it closed because its idea was made or removed meanwhile. */ made?: number };
 
 export interface Task {
   id: ID;

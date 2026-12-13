@@ -223,7 +223,7 @@ describe('planning helpers', () => {
       ['shoot', '2026-12-27'], ['edit', '2026-12-28'], ['edit', '2026-12-29'], ['edit', '2026-12-30'], ['export-due', '2027-01-02'],
     ]);
     expect(r.hoursThisWeek).toBe(4);
-    expect(reworkSlot({ format: 'article', publishDate: '2026-12-23' }, '2026-12-21', db, TODAY)).toEqual({ work: [], hoursThisWeek: 2 });
+    expect(reworkSlot({ format: 'article', publishDate: '2026-12-23' }, '2026-12-21', db, TODAY)).toEqual({ work: [], hoursThisWeek: 2, tooSoon: false });
   });
 });
 

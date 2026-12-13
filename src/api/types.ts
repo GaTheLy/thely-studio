@@ -1,5 +1,5 @@
 import type {
-  AgentChange, BriefKey, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
+  AgentChange, BriefKey, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaFormat, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
 } from '../domain/types';
 import type { ScriptChoice } from '../domain/workspace';
 
@@ -44,7 +44,11 @@ export interface CdeApi {
   resolveOutputSuggestion(outputId: ID, accept: boolean): Promise<void>;
   addTask(pieceId: ID, title: string, due?: ISODateTime): Promise<ID>;
   /** The user's own "New piece". It starts in Queued with the format's template. */
-  createPiece(input: { title: string; format: Format; platforms?: Platform[] }): Promise<ID>;
+  /**
+   * The user's own piece, through the same handoff as an approved plan. Every piece belongs to
+   * an idea: give `ideaId` (and the format), or leave it out to start a new idea with this title.
+   */
+  createPiece(input: { title: string; format: Format; platforms?: Platform[]; ideaId?: ID; ideaFormatId?: ID }): Promise<ID>;
   /** Another platform, a vertical cut, a teaser or a cross-post, named and dated from the main post. */
   addOutput(pieceId: ID, output: Partial<Output> & Pick<Output, 'platform' | 'kind'>): Promise<ID>;
   /** Refuses the last main post, one another post links to, or one already out. */
@@ -98,14 +102,19 @@ export interface CdeApi {
 
   // ideas (user writes)
   createIdea(input: { title: string; format: Format; pillarId?: ID; fromFindId?: ID }): Promise<ID>;
-  updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'format' | 'pillarId' | 'patternId' | 'platforms'>>): Promise<void>;
+  updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId'>>): Promise<void>;
+  /** Another way to tell the idea, with its own brief. */
+  addIdeaFormat(ideaId: ID, format: Format): Promise<ID>;
+  updateIdeaFormat(ideaId: ID, formatId: ID, patch: Partial<Pick<IdeaFormat, 'platforms'>>): Promise<void>;
+  /** Only a format still in the bank; one that's planned or a piece stays. */
+  removeIdeaFormat(ideaId: ID, formatId: ID): Promise<void>;
   /** Typing in a brief field marks it user-edited for good: from then on the agent can only suggest. */
-  updateBriefField(ideaId: ID, key: BriefKey, text: string): Promise<void>;
-  resolveBriefSuggestion(ideaId: ID, key: BriefKey, accept: boolean): Promise<void>;
-  pickHook(ideaId: ID, optionId: ID): Promise<void>;
+  updateBriefField(ideaId: ID, formatId: ID, key: BriefKey, text: string): Promise<void>;
+  resolveBriefSuggestion(ideaId: ID, formatId: ID, key: BriefKey, accept: boolean): Promise<void>;
+  pickHook(ideaId: ID, formatId: ID, optionId: ID): Promise<void>;
   toggleBriefItem(ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID): Promise<void>;
-  /** Adds the idea to the draft plan, or starts a draft for the next week with room. Returns the plan id. */
-  addIdeaToPlan(ideaId: ID): Promise<ID>;
+  /** Adds one format of the idea to the draft plan, or starts a draft for the next week with room. Returns the plan id. */
+  addIdeaToPlan(ideaId: ID, formatId: ID): Promise<ID>;
 
   // the user decides, the agent's tool does the work (these return the receipt)
   approvePlan(planId: ID): Promise<AgentChange>; // runs queue_plan

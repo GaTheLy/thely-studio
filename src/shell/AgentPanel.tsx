@@ -20,7 +20,9 @@ const EMPTY: Record<string, string> = {
 
 export function AgentPanel({ onClose }: { onClose: () => void }) {
   const db = useDb();
-  const { thread, context } = useThreadContext(db.data);
+  const ctx = useThreadContext(db.data);
+  const { thread, context } = ctx;
+  const target = ('target' in ctx && ctx.target) || thread;
   const today = useToday();
   const messages = useThread(thread);
   const state = useAgentState(thread);
@@ -118,7 +120,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="p-4">
-        <Composer context={`Context: ${context}`} disabled={working} onSend={(text) => send.mutate({ thread, text })} />
+        <Composer context={`Context: ${context}`} disabled={working} onSend={(text) => send.mutate({ thread: target, text })} />
       </div>
     </aside>
   );

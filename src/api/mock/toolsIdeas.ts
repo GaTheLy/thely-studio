@@ -1,4 +1,5 @@
 // Agent tools for the Ideas flow: research_topic, and propose_plan when adding to a plan.
+import { emptyFormatBrief, FORMAT_PLATFORMS } from '../../domain/ideas';
 import { fmtDay } from '../../domain/dates';
 import { proposePlan } from '../../domain/planner';
 import type { AgentChange, BriefKey, Format, ID, ISODate, PlanIdea } from '../../domain/types';
@@ -73,11 +74,12 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
         const pillarId = f.topicId ? PILLAR_FOR_TOPIC[f.topicId] : undefined;
         const pillar = tx.db.settings.strategy.pillars.find((p) => p.id === pillarId);
         tx.put('ideas', id, {
-          id, title: f.title, format, platforms: tx.db.settings.templates[format].platforms, pillarId: pillar?.id,
+          id, title: f.title, pillarId: pillar?.id,
+          formats: [{ id: newId('fmt'), format, platforms: FORMAT_PLATFORMS[format].filter((p) => tx.db.settings.templates[format].platforms.includes(p)), brief: emptyFormatBrief() }],
           patternId: counted ? 'pattern-number' : news ? 'pattern-news' : 'pattern-side',
           whyNow: { text: f.why, source: f.source, at: f.savedAt, findIds: [f.id] },
           listIds: [listId], findIds: [f.id],
-          brief: { fields: {}, sources: [{ id: newId('src'), title: `${f.source}: ${f.title}`, note: 'The find this came from' }], learnFrom: [], needs: [], sequels: [] },
+          brief: { sources: [{ id: newId('src'), title: `${f.source}: ${f.title}`, note: 'The find this came from' }], learnFrom: [], needs: [], sequels: [] },
           createdBy: 'agent', createdAt: mockNow(),
         });
       });
@@ -99,13 +101,15 @@ export interface BriefWrite {
  * write_brief (or propose_variations for hooks): fills fields the user hasn't touched;
  * on fields they have, it only attaches a suggestion. Lists are added to, never replaced.
  */
-export function writeBrief(store: Store, ideaId: ID, write: BriefWrite, meta: { tool: 'write_brief' | 'propose_variations' | 'research_topic'; summary: string; detail: string }) {
+export function writeBrief(store: Store, ideaId: ID, write: BriefWrite, meta: { tool: 'write_brief' | 'propose_variations' | 'research_topic'; summary: string; detail: string }, formatId?: ID) {
   const idea = store.read().ideas[ideaId];
   if (!idea) throw new Error("Couldn't find that idea.");
+  const fmt = idea.formats.find((f) => f.id === formatId) ?? idea.formats[0];
+  if ((write.fields || write.hookOptions) && !fmt) throw new Error('This idea has no format to write a brief for.');
   const suggested: BriefKey[] = [];
   const { change } = store.write(
     (tx) => {
-      const fields = { ...idea.brief.fields };
+      const fields = { ...(fmt?.brief.fields ?? {}) };
       for (const [k, text] of Object.entries(write.fields ?? {}) as [BriefKey, string][]) {
         const f = fields[k];
         if (f?.userEdited) {
@@ -115,10 +119,11 @@ export function writeBrief(store: Store, ideaId: ID, write: BriefWrite, meta: { 
       }
       tx.put('ideas', ideaId, {
         ...idea,
+        formats: idea.formats.map((f) =>
+          f.id === fmt?.id ? { ...f, brief: { fields, hookOptions: write.hookOptions ? write.hookOptions.map((text) => ({ id: newId('hk'), text })) : f.brief.hookOptions } } : f,
+        ),
         brief: {
           ...idea.brief,
-          fields,
-          hookOptions: write.hookOptions ? write.hookOptions.map((text) => ({ id: newId('hk'), text })) : idea.brief.hookOptions,
           sources: [...idea.brief.sources, ...(write.sources ?? []).map((s) => ({ id: newId('src'), ...s }))],
           learnFrom: [...idea.brief.learnFrom, ...(write.learnFrom ?? []).map((l) => ({ id: newId('lf'), ...l, done: false }))],
           needs: [...idea.brief.needs, ...(write.needs ?? []).map((text) => ({ id: newId('nd'), text, done: false }))],

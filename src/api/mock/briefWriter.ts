@@ -1,6 +1,6 @@
 // Scripted brief text for the demo agent. Honest: it never invents results or numbers,
 // and leaves [placeholders] where only the creator knows the answer.
-import type { BriefKey, Idea, Strategy } from '../../domain/types';
+import type { BriefKey, Format, Idea, IdeaFormat, Strategy } from '../../domain/types';
 
 const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const strip = (s: string) => s.replace(/[.?!]+$/, '');
@@ -22,9 +22,9 @@ export function hookOptions(idea: Idea) {
 const why = (idea: Idea) => (idea.whyNow ? `${idea.whyNow.text} (${idea.whyNow.source})` : 'why it matters to you now');
 
 /** The main content and the fields around it, by format; only the keys this format uses. */
-export function mainContent(idea: Idea): Partial<Record<BriefKey, string>> {
+export function mainContent(idea: Idea, format: Format): Partial<Record<BriefKey, string>> {
   const close = idea.patternId === 'pattern-side' ? 'Which side are you on?' : 'What would you do differently?';
-  switch (idea.format) {
+  switch (format) {
     case 'short':
       return {
         story: `Open with the hook in the first two seconds.\n\nThen three beats: what happened, what surprised you, what you'd tell a friend. Use your own result: [what you saw].\n\nPut the close question on screen at the end.`,
@@ -56,9 +56,9 @@ export function mainContent(idea: Idea): Partial<Record<BriefKey, string>> {
 }
 
 /** A caption from the brief as it stands, checked against the guardrails it can check. */
-export function caption(idea: Idea, strategy: Strategy) {
-  const hook = idea.brief.fields.hook?.text || idea.title;
-  const close = idea.brief.fields.close?.text || 'What would you do differently?';
+export function caption(idea: Idea, f: IdeaFormat, strategy: Strategy) {
+  const hook = f.brief.fields.hook?.text || idea.title;
+  const close = f.brief.fields.close?.text || 'What would you do differently?';
   const free = strategy.guardrails.some((g) => /sent for free/i.test(g)) ? '\n\n[If anything here was sent for free, say so.]' : '';
   return `${strip(hook)}.\n\n[One line on what you found.]\n\n${close}${free}`;
 }

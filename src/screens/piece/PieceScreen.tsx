@@ -13,6 +13,7 @@ import { ScriptTab } from './ScriptTab';
 import { ShotListTab } from './ShotListTab';
 import { PhotosTab } from './PhotosTab';
 import { PostsSheet } from './PostsSheet';
+import { siblings } from '../../domain/ideas';
 import { EditTab } from './edit/EditTab';
 import { PublishTab } from './publish/PublishTab';
 import { ResultsTab } from './results/ResultsTab';
@@ -53,6 +54,7 @@ export function PieceScreen() {
   if (!tab || !tabs.includes(tab as PieceTab) || !tabOpen(piece, tab as PieceTab)) return <Navigate to={`/pieces/${id}/${defaultTab(piece)}`} replace />;
   const current = tab as PieceTab;
   const next = nextStage(piece);
+  const family = siblings(data, piece);
   const setStage = (stage: Stage, open?: PieceTab) => {
     const prev = piece.stage;
     move.mutate({ id, stage }, { onError: (e) => toast({ text: e.message }) });
@@ -77,6 +79,13 @@ export function PieceScreen() {
               <Text tone="muted">{subtitle(piece, data)}</Text>
               <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setPostsOpen(true)}>Posts</Button>
             </div>
+            {family.idea && (
+              <Text variant="small" tone="muted">
+                From the idea <Link to={`/ideas/${family.idea.id}?format=${piece.ideaFormatId ?? ''}`} className="rounded-tag text-ink hover:underline">{family.idea.title}</Link>
+                {family.others.length > 0 && <>{'. Also: '}{family.others.map((o, i) => <span key={o.id}>{i > 0 && ', '}<Link to={`/pieces/${o.id}`} className="rounded-tag text-ink hover:underline">{FORMAT_NAMES[o.format]}</Link> ({STAGE_NAMES[o.stage]})</span>)}</>}
+                .
+              </Text>
+            )}
           </div>
         </div>
       </div>

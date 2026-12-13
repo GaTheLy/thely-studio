@@ -1,17 +1,22 @@
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { availableHours } from '../../domain/capacity';
 import { fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES } from '../../domain/format';
-import { briefProgress, planOrder } from '../../domain/ideas';
+import { briefProgress, formatState, fullyMade, piecesOf, planOrder } from '../../domain/ideas';
+import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
 import { planHours } from '../../domain/planner';
 import { useDb, useToday } from '../../hooks/useDb';
-import { Banner, Button, EmptyState, LinkButton, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
+import { Banner, Button, EmptyState, LinkButton, ListGroup, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
 import { WorkingSheet } from './WorkingSheet';
 
-/** The idea bank: every idea, its why now and how far its brief has come. */
+/**
+ * The idea bank: ideas with something still to plan, their why now and how far each format's
+ * brief has come. Ideas whose formats are all on the board move to "Made into pieces" below.
+ */
 export function IdeaBankScreen() {
   const db = useDb();
   const today = useToday();
@@ -19,12 +24,15 @@ export function IdeaBankScreen() {
   const [list, setList] = useState('all');
   const [pillar, setPillar] = useState('');
   const [working, setWorking] = useState(false);
+  const [showMade, setShowMade] = useState(false);
 
   if (!db.data) return <Skeleton rows={8} label="Loading ideas" />;
   const data = db.data;
   const { pillars, patterns } = data.settings.strategy;
   // Newest reason first.
-  const all = planOrder(Object.values(data.ideas));
+  const everything = planOrder(Object.values(data.ideas));
+  const made = everything.filter((i) => fullyMade(data, i));
+  const all = everything.filter((i) => !fullyMade(data, i));
   const shown = all.filter(
     (i) =>
       (list === 'all' || i.listIds.includes(list)) &&
@@ -54,15 +62,14 @@ export function IdeaBankScreen() {
       {shown.length === 0 ? (
         <EmptyState>{all.length === 0 ? "No ideas yet. Ask the agent for ideas from this morning's finds, or add your own with New idea." : 'No ideas match these filters.'}</EmptyState>
       ) : (
-        <Table label="Ideas" head={<><Th>Idea</Th><Th>Why now</Th><Th>Brief</Th></>}>
+        <Table label="Ideas" head={<><Th>Idea</Th><Th>Why now</Th><Th>Formats</Th></>}>
           {shown.map((i) => {
-            const p = briefProgress(i);
             return (
               <Tr key={i.id} onClick={() => navigate(`/ideas/${i.id}`)}>
                 <Td>
                   <Link to={`/ideas/${i.id}`} onClick={(e) => e.stopPropagation()} className="rounded-tag"><Text as="span" variant="small">{i.title}</Text></Link>
                   <Text variant="caption" tone="muted">
-                    {[FORMAT_NAMES[i.format], pillars.find((x) => x.id === i.pillarId)?.name, patterns.find((x) => x.id === i.patternId)?.name].filter(Boolean).join(' · ')}
+                    {[pillars.find((x) => x.id === i.pillarId)?.name, patterns.find((x) => x.id === i.patternId)?.name].filter(Boolean).join(' · ') || 'No pillar yet'}
                   </Text>
                 </Td>
                 <Td>
@@ -73,11 +80,39 @@ export function IdeaBankScreen() {
                     </>
                   ) : <Text as="span" variant="caption" tone="faint">No find yet</Text>}
                 </Td>
-                <Td mono><span className="whitespace-nowrap">{p.done} of {p.total}</span></Td>
+                <Td>
+                  {i.formats.map((f) => {
+                    const st = formatState(data, f);
+                    const p = briefProgress(f);
+                    return (
+                      <span key={f.id} className="block whitespace-nowrap">
+                        <Text as="span" variant="caption" tone={st.kind === 'bank' ? 'secondary' : 'muted'}>{FORMAT_NAMES[f.format]} · </Text>
+                        <Text as="span" variant="caption" tone="muted">{st.kind === 'bank' ? `brief ${p.done} of ${p.total}` : st.kind === 'plan' ? 'in a plan' : STAGE_NAMES[st.piece.stage].toLowerCase()}</Text>
+                      </span>
+                    );
+                  })}
+                </Td>
               </Tr>
             );
           })}
         </Table>
+      )}
+      {made.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <div><Button size="sm" variant="ghost" icon={showMade ? ChevronDown : ChevronRight} aria-expanded={showMade} onClick={() => setShowMade(!showMade)}>Made into pieces ({made.length})</Button></div>
+          {showMade && (
+            <ListGroup>
+              {made.map((i) => (
+                <div key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Link to={`/ideas/${i.id}`} className="min-w-48 flex-1 rounded-tag"><Text as="span" variant="small">{i.title}</Text></Link>
+                  {piecesOf(data, i).map((p) => (
+                    <Link key={p.id} to={`/pieces/${p.id}`} className="rounded-tag"><Text as="span" variant="caption" tone="muted">{FORMAT_NAMES[p.format]} · {STAGE_NAMES[p.stage]}</Text></Link>
+                  ))}
+                </div>
+              ))}
+            </ListGroup>
+          )}
+        </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Text variant="caption" tone="muted">Patterns are general advice from the agent, not something your numbers have shown yet.</Text>

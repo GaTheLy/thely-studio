@@ -107,7 +107,7 @@ export function BoardScreen() {
           </div>
         </>
       )}
-      <NewPieceSheet open={creating} onClose={() => setCreating(false)} />
+      <NewPieceSheet db={data} open={creating} onClose={() => setCreating(false)} />
     </div>
   );
 }

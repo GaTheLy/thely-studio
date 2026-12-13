@@ -78,7 +78,7 @@ These came out of two rounds of review with a working creator. Each one fixed a 
 1. Everything the agent writes, the user can edit by hand: scripts, timestamps, shot lists, captions, plans, dates.
 2. The agent suggests, it never overwrites. If the user has edited a block, the agent can only attach a suggestion to it, which the user accepts or dismisses.
 3. Every agent change shows a receipt (tool name plus a short summary) with Undo, in the agent panel and next to the thing it changed (the accent caret).
-4. Nothing reaches the board without the user approving it. Approving a plan is the only path from Ideas onto the board.
+4. Nothing reaches the board without the user approving it. The agent's ideas reach the board only through a plan the user approves, or when the user makes a piece from an idea themselves (Board > New piece). Every piece belongs to an idea.
 5. One piece has many outputs (posts). A video can go to YouTube, with a vertical cut posted to TikTok, Reels and Shorts, plus a LinkedIn teaser. Board cards show the piece. The calendar shows every output.
 6. The planner respects the creator's weekly hours, days off and how long each format takes them. It says so when a request would overload the week, and offers choices, including "add it anyway".
 7. The calendar is derived from the same data as the publish kit and the plan. Posts, shoot days, edit days, B-roll and export deadlines all appear. Nothing is entered twice.

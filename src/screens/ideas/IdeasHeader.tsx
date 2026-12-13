@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { fullyMade } from '../../domain/ideas';
 import type { Db } from '../../domain/types';
 import { Button, LinkButton, PageHeader, Tabs, Text } from '../../ui';
 import { NewIdeaSheet } from './NewIdeaSheet';
@@ -28,7 +29,8 @@ export function IdeasHeader({ db }: { db: Db }) {
       <Tabs
         label="Ideas"
         items={[
-          { id: 'ideas', label: 'Ideas', count: Object.keys(db.ideas).length, to: '/ideas' },
+          // Ideas with something still to plan; the ones made into pieces sit below the list.
+          { id: 'ideas', label: 'Ideas', count: Object.values(db.ideas).filter((i) => !fullyMade(db, i)).length, to: '/ideas' },
           { id: 'inbox', label: 'Inbox', count: finds, to: '/ideas/inbox' },
           { id: 'plans', label: 'Plans', count: Object.keys(db.plans).length, to: '/ideas/plans' },
         ]}

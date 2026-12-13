@@ -23,8 +23,9 @@ export interface Piece {
   scriptStyle: ScriptStyle;
   hasShotList: boolean;
   planId?: ID;
-  /** The idea it grew from; its brief started the script. */
+  /** The idea it belongs to (every piece has one), and which of the idea's formats it is. */
   ideaId?: ID;
+  ideaFormatId?: ID;
   findIds: ID[];
   topicId?: ID;
   createdBy: Author;
@@ -157,7 +158,9 @@ export interface PlanSlot {
   hoursThisWeek: number;
   work: PlannedWork[];
   findIds: ID[];
+  /** The idea and which of its formats this slot is. */
   ideaId?: ID;
+  ideaFormatId?: ID;
   extraOutputs?: { platform: Platform; kind: Output['kind']; label: string }[];
 }
 
@@ -169,6 +172,7 @@ export interface PlanIdea {
   findIds: ID[];
   extraOutputs?: PlanSlot['extraOutputs'];
   ideaId?: ID;
+  ideaFormatId?: ID;
 }
 
 // ---- Strategy and ideas (M4b) ----
@@ -184,19 +188,36 @@ export interface Strategy {
 export type BriefKey = 'hook' | 'story' | 'outline' | 'visual' | 'thumbnail' | 'broll' | 'close' | 'caption';
 /** Like a script block: once the user types in it, the agent can only suggest. */
 export interface BriefField { text: string; author: Author; userEdited: boolean; suggestion?: { id: ID; text: string } }
-export interface IdeaBrief {
+/** One format's brief: the fields that format needs (a short's B-roll, an article's outline). */
+export interface FormatBrief {
   fields: Partial<Record<BriefKey, BriefField>>;
   hookOptions?: { id: ID; text: string }[];
+}
+/**
+ * One way to tell the idea: a format, where it goes, and its own brief. When it reaches the
+ * board it becomes a piece (`pieceId`), and its brief is kept as the record of how it started.
+ */
+export interface IdeaFormat {
+  id: ID;
+  format: Format;
+  platforms: Platform[];
+  brief: FormatBrief;
+  pieceId?: ID;
+  /** When it became a piece; its brief stops feeding the piece then. */
+  startedAt?: ISODateTime;
+}
+/** The idea's research, shared by all its formats. */
+export interface IdeaBrief {
   sources: { id: ID; title: string; note?: string }[];
   learnFrom: { id: ID; title: string; why: string; done: boolean }[];
   needs: { id: ID; text: string; done: boolean }[];
   sequels: string[];
 }
+/** The story. It can be told in several formats; each becomes its own piece on the board. */
 export interface Idea {
   id: ID;
   title: string;
-  format: Format;
-  platforms: Platform[];
+  formats: IdeaFormat[];
   pillarId?: ID;
   patternId?: ID;
   /** Backed by a find: its reason, source and date. */
@@ -338,5 +359,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 6; lastMorning?: ISODate };
+  meta: { version: 7; lastMorning?: ISODate };
 };

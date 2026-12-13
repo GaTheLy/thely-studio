@@ -1,6 +1,7 @@
 // A piece's posts: what can be added to it, with sensible names and times.
 import { mainPost, PLATFORM_NAMES } from './board';
 import { addDays, datePart } from './dates';
+import { FORMAT_PLATFORMS } from './ideas';
 import { DEFAULT_POST_TIMES } from './planner';
 import type { Db, Output, Piece, Platform } from './types';
 
@@ -30,7 +31,7 @@ export function platformsFor(db: Db, piece: Piece, kind: AddKind): Platform[] {
   const outs = Object.values(db.outputs).filter((o) => o.pieceId === piece.id);
   const taken = new Set(outs.filter((o) => o.kind === kind).map((o) => o.platform));
   const all: Record<AddKind, Platform[]> = {
-    main: Object.keys(PLATFORM_NAMES) as Platform[],
+    main: FORMAT_PLATFORMS[piece.format],
     'vertical-cut': VERTICAL,
     teaser: ['linkedin', 'instagram', 'tiktok'],
     crosspost: ['medium', 'linkedin'],

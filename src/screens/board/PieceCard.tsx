@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cardMeta, defaultTab } from '../../domain/board';
+import { siblings } from '../../domain/ideas';
 import { FORMAT_NAMES } from '../../domain/format';
 import type { Db, ISODate, Piece } from '../../domain/types';
 import { useToggleTask } from '../../hooks/useDb';
@@ -21,6 +22,7 @@ export function PieceCard({ piece, db, today, changeId, onSelectChange, onStep }
   const navigate = useNavigate();
   const toggle = useToggleTask();
   const to = `/pieces/${piece.id}/${defaultTab(piece)}`;
+  const family = siblings(db, piece);
   const labels = [...new Set(Object.values(db.outputs).filter((o) => o.pieceId === piece.id).map((o) => o.label))];
   const due = piece.stage === 'published' ? Object.values(db.tasks).filter((t) => t.pieceId === piece.id && !t.done && t.due && t.due <= `${today}T23:59`) : [];
 
@@ -52,6 +54,7 @@ export function PieceCard({ piece, db, today, changeId, onSelectChange, onStep }
           </div>
         )}
         <Text variant="caption" tone="muted" mono>{cardMeta(piece, db)}</Text>
+        {family.count > 1 && family.idea && <Text variant="caption" tone="muted">{family.index} of {family.count} from {family.idea.title === piece.title ? 'this idea' : family.idea.title}</Text>}
         {due.length > 0 && (
           <div className="flex flex-col gap-1 border-t border-line pt-2" onClick={(e) => e.stopPropagation()}>
             <Text variant="caption" tone="muted">Due after posting</Text>

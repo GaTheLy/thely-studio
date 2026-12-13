@@ -1,6 +1,7 @@
 import type {
-  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaBrief, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
+  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
 } from '../domain/types';
+import type { ItemOp, ResearchChange } from '../domain/items';
 import type { ScriptChoice } from '../domain/workspace';
 
 /** What the first-run page collects. */
@@ -98,7 +99,6 @@ export interface CdeApi {
   /** `fromFindId` fills the title and why now from a find; `findIds` links more finds (a follow-up). */
   createIdea(input: { title: string; pillarId?: ID; notes?: string; fromFindId?: ID; findIds?: ID[]; suggestedFormat?: Format }): Promise<ID>;
   updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId' | 'notes' | 'suggestedFormat'>>): Promise<void>;
-  toggleBriefItem(ideaId: ID, list: 'learnFrom' | 'needs', itemId: ID): Promise<void>;
   /**
    * Make it: one piece per format, in Queued, with its posts dated at each platform's time,
    * its work days on the calendar and the idea's prep tasks (first piece only). Returns the piece ids.
@@ -109,8 +109,10 @@ export interface CdeApi {
   /** Only an idea nothing has been made from. */
   removeIdea(id: ID): Promise<RemovedRows>;
   restoreRows(rows: RemovedRows): Promise<void>;
-  /** The idea's research as the user edited it: sources, reading, needs and sequel angles, added, changed or removed by hand. */
-  updateResearch(ideaId: ID, research: IdeaBrief): Promise<void>;
+  /** One line of the idea's research (reading, needs, sources, sequel angles) added, changed, ticked or removed by hand. */
+  editResearch(ideaId: ID, change: ResearchChange): Promise<void>;
+  /** One thumbnail concept on a post added, changed or removed by hand. */
+  editThumbnails(outputId: ID, op: ItemOp<NonNullable<Output['thumbnails']>[number]>): Promise<void>;
   /** Which lists the idea is filed under (lists that no longer exist are dropped). */
   setIdeaLists(ideaId: ID, listIds: ID[]): Promise<void>;
   createList(name: string): Promise<ID>;

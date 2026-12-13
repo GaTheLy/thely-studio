@@ -240,7 +240,13 @@ test('research the agent added can be edited, added to and removed by hand', asy
   const api = fast();
   const idea = (await api.getSnapshot()).ideas['idea-desk-300'];
   if (!idea) throw new Error('idea');
-  await api.updateResearch(idea.id, { ...idea.brief, needs: [...idea.brief.needs, { id: 'n-mine', text: 'Borrow a tripod', done: false }], learnFrom: idea.brief.learnFrom.slice(1) });
+  const first = idea.brief.learnFrom[0];
+  if (!first) throw new Error('reading');
+  // Two changes made from the same starting point both land: each applies to the research as it is now.
+  await Promise.all([
+    api.editResearch(idea.id, { list: 'needs', op: { kind: 'add', item: { id: 'n-mine', text: 'Borrow a tripod', done: false } } }),
+    api.editResearch(idea.id, { list: 'learnFrom', op: { kind: 'remove', id: first.id } }),
+  ]);
   const after = (await api.getSnapshot()).ideas['idea-desk-300']?.brief;
   expect(after?.needs.at(-1)?.text).toBe('Borrow a tripod');
   expect(after?.learnFrom).toHaveLength(idea.brief.learnFrom.length - 1);

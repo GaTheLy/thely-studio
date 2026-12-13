@@ -48,6 +48,7 @@ export async function replyPiece(ctx: IdeasCtx, thread: string, text: string) {
     if (r.suggested) parts.push(`You'd written ${r.suggested === 1 ? 'one' : r.suggested} yourself, so those get a suggestion instead.`);
     return ctx.say(thread, parts.join(' '), [r.change.id]);
   }
+  if (!hasLines && piece.format === 'photo') return ctx.say(thread, 'A photo post has no script. I can draft the caption; try "Draft the caption".');
   if (!hasLines) return ctx.say(thread, 'The script is empty, so there is nothing to work on yet. Write a few lines, or ask me again once the plan has started it.');
 
   if (/don'?t (re)?write|do not (re)?write|just read/i.test(text)) {
@@ -75,7 +76,7 @@ export async function replyPiece(ctx: IdeasCtx, thread: string, text: string) {
     return ctx.say(thread, parts.join(' '), [r.draft?.id, r.suggest?.id].filter((x): x is ID => !!x));
   }
 
-  return ctx.say(thread, PIECE_HELP);
+  return ctx.say(thread, piece.format === 'photo' ? 'For a photo post I can draft the caption. Try "Draft the caption".' : PIECE_HELP);
 }
 
 /** A comment sent to the agent from a line. The reply is a suggested edit on that line, or an honest "I can't tell". */

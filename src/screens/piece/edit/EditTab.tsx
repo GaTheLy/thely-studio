@@ -1,11 +1,11 @@
-import { Download, Plus, Trash2 } from 'lucide-react';
+import { Download, Plus, Printer, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { fmtDay } from '../../../domain/dates';
-import { brollRows, defaultChecklist, editorFile, EDITORS, exportSlots } from '../../../domain/edit';
+import { brollCsv, brollRows, defaultChecklist, exportSlots, type BrollRow } from '../../../domain/edit';
 import { slips } from '../../../domain/slips';
-import type { Db, Piece, Settings } from '../../../domain/types';
-import { useToday, useUpdatePiece, useUpdateSettings } from '../../../hooks/useDb';
-import { Button, Checkbox, DecisionCard, DecisionGroup, EditableText, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
+import type { Db, Piece } from '../../../domain/types';
+import { useToday, useUpdatePiece } from '../../../hooks/useDb';
+import { Button, Checkbox, EditableText, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
 import { SlipPanel } from './SlipPanel';
 import { FolderBar } from '../FolderBar';
 
@@ -16,17 +16,27 @@ const download = (f: { filename: string; mime: string; content: string }) => {
   URL.revokeObjectURL(url);
 };
 
-/** Editing prep for a video: the slip if there is one, the B-roll list, a checklist, the editor hand-off and exports. */
+/** Prints just the B-roll list, in a plain page of its own. */
+const printList = (title: string, rows: BrollRow[]) => {
+  const w = window.open('', '_blank', 'width=720,height=900');
+  if (!w) return;
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  w.document.write(`<title>${esc(title)}: B-roll</title><h2>${esc(title)}: B-roll</h2><table border="1" cellpadding="6" cellspacing="0"><tr><th>#</th><th>Shot</th><th>Where it goes</th><th>Clip</th></tr>${rows
+    .map((r) => `<tr><td>${String(r.n).padStart(2, '0')}</td><td>${esc(r.description)}</td><td>${r.at ?? ''}</td><td>${esc(r.clip ? `${r.clip} (${r.take ?? ''})` : 'Not shot yet')}</td></tr>`)
+    .join('')}</table>`);
+  w.document.close();
+  w.print();
+};
+
+/** Editing prep for a video: the slip if there is one, the B-roll list, a checklist, the hand-off and exports. */
 export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   const today = useToday();
   const update = useUpdatePiece();
-  const settings = useUpdateSettings();
   const [draft, setDraft] = useState('');
   const slip = slips(db, today).find((s) => s.pieceId === piece.id);
   const rows = brollRows(db, piece.id);
   const checklist = piece.editChecklist ?? defaultChecklist(db, piece);
   const setList = (editChecklist: typeof checklist) => update.mutate({ id: piece.id, patch: { editChecklist } });
-  const editor = db.settings.editorExport;
 
   return (
     <div className="flex max-w-doc flex-col gap-10">
@@ -71,16 +81,13 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
         </div>
       </Section>
 
-      <Section title="Send to your editor">
-        <DecisionGroup legend="Which editor? CDE remembers your choice.">
-          {EDITORS.map((e) => (
-            <DecisionCard key={e.id} name="editor" value={e.id} checked={editor === e.id} onChange={(v) => settings.mutate({ editorExport: v as Settings['editorExport'] })} title={e.title} consequence={e.consequence} />
-          ))}
-        </DecisionGroup>
-        <div className="flex items-center gap-3">
-          <Button icon={Download} disabled={rows.length === 0} onClick={() => download(editorFile(editor, piece, rows))}>Download for {EDITORS.find((e) => e.id === editor)?.title}</Button>
-          <Text variant="caption" tone="muted">There's no footage in the demo yet, so the XML formats are placeholders that list the clips.</Text>
+      <Section title="Hand-off">
+        <Text variant="small" tone="muted">The B-roll list for whoever edits: each shot, where it goes and which take to use.</Text>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button icon={Download} disabled={rows.length === 0} onClick={() => download(brollCsv(piece, rows))}>Download the B-roll list</Button>
+          <Button icon={Printer} disabled={rows.length === 0} onClick={() => printList(piece.title, rows)}>Print</Button>
         </div>
+        <Text variant="caption" tone="muted">Timelines for CapCut, Premiere, Final Cut and Resolve come once CDE can read your footage.</Text>
       </Section>
 
       <Section title="Exports">

@@ -13,6 +13,7 @@ import { useChangeLink } from './useChangeLink';
 const EMPTY: Record<string, string> = {
   ideas: 'Ask for ideas from this morning\'s finds, "Research: a question", or "Plan next week".',
   idea: 'Ask me to research this idea, give you three hooks, write the main content or draft the caption.',
+  photo: 'Ask me to draft the caption. It goes on the post, where you can edit it.',
   piece: 'Ask me to tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions or suggest thumbnails.',
   board: 'Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".',
 };
@@ -62,7 +63,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
         {!messages.data || !db.data ? (
           <Skeleton rows={4} label="Loading the conversation" />
         ) : list.length === 0 && !progress.data ? (
-          <EmptyState>{EMPTY[thread.split(':')[0] ?? 'board'] ?? EMPTY.board}</EmptyState>
+          <EmptyState>{(db.data.pieces[thread.slice(6)]?.format === 'photo' ? EMPTY.photo : EMPTY[thread.split(':')[0] ?? 'board']) ?? EMPTY.board}</EmptyState>
         ) : (
           list.map((m, i) => {
             const data = db.data;

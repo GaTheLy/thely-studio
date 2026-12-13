@@ -1,5 +1,5 @@
 import type {
-  AgentChange, BriefKey, ChatMessage, Db, Format, ID, Idea, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
+  AgentChange, BriefKey, ChatMessage, Db, FootageFile, Format, ID, Idea, ISODate, ISODateTime, Output, Piece, PlanSlot, Result, ScriptBlock, Settings, Shot, Stage, Topic,
 } from '../domain/types';
 import type { ScriptChoice } from '../domain/workspace';
 
@@ -71,6 +71,11 @@ export interface CdeApi {
   unlinkTake(shotId: ID, takeId: ID): Promise<void>;
   /** Links the folder's files to shots: by name for videos (SC03_T2 → shot 03), in order for photos. */
   matchFiles(pieceId: ID): Promise<number>;
+  /**
+   * Opens the system's folder picker and lists the footage in the folder chosen: names, types
+   * and dates only, nothing copied. `null` if closed without choosing. The caller saves it.
+   */
+  chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
   /** Editing the draft plan by hand. A new date or format redoes that slot's work days. */
   updatePlanSlot(planId: ID, slotId: ID, patch: Partial<PlanSlot>): Promise<void>;

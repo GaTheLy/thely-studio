@@ -14,7 +14,8 @@ const url = new URL(location.href);
 if (url.searchParams.has('reset')) {
   await api.resetDemo('seed');
   url.searchParams.delete('reset');
-  history.replaceState(null, '', url);
+  // The router read the address when it was created, so tell it; history.replaceState alone left it holding ?reset=1.
+  await router.navigate(`${url.pathname}${url.search}${url.hash}`, { replace: true });
 }
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

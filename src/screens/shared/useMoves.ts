@@ -5,7 +5,7 @@ import type { Db, ISODate } from '../../domain/types';
 import { useMoveBlock, useMoveOutput } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
 import type { DragItem } from '../../ui';
-import { WORK_NAMES } from './CalendarEntry';
+import { WORK_NAMES } from '../../domain/calendar';
 
 /**
  * Moving a post or work block to a day (and, on the week grid, a time), by drag or keyboard.

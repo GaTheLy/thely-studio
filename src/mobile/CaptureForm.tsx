@@ -1,6 +1,7 @@
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { timePart } from '../domain/dates';
+import { recentCaptures } from '../domain/phone';
 import { useDb } from '../hooks/useDb';
 import { useCreateIdea } from '../hooks/useIdeas';
 import { Button, ListGroup, Section, Skeleton, Text, Textarea } from '../ui';
@@ -40,7 +41,7 @@ export function CaptureForm() {
     create.mutate({ title, fromPhone: true }, { onSuccess: () => { setSaved(title); setText(''); } });
   };
   if (!db.data) return <Skeleton rows={5} label="Loading" />;
-  const recent = Object.values(db.data.ideas).filter((i) => i.fromPhone).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+  const recent = recentCaptures(db.data);
 
   return (
     <div className="flex flex-col gap-6">

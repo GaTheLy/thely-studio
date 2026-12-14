@@ -2,6 +2,8 @@ import { addDays, datePart, inRange, timePart } from './dates';
 import { familyOf } from './format';
 import type { Db, FormatFamily, ID, ISODate, Output, Platform, WorkKind } from './types';
 
+export const WORK_NAMES: Record<WorkKind, string> = { shoot: 'Shoot', edit: 'Edit', broll: 'B-roll', 'export-due': 'Export due', target: 'Target' };
+
 export type CalendarItem =
   | { kind: 'post'; id: ID; date: ISODate; time: string; pieceId: ID; title: string; platform: Platform; label: string; family: FormatFamily; status: Output['status'] }
   | { kind: 'work'; id: ID; date: ISODate; time?: string; pieceId: ID; title: string; work: WorkKind; hours: number; label?: string; family: FormatFamily }

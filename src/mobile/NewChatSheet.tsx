@@ -11,8 +11,9 @@ export function NewChatSheet() {
   const db = useDb();
   const [q, setQ] = useState('');
   if (!db.data) return <Skeleton rows={4} label="Loading" />;
-  const ideas = Object.values(db.data.ideas).filter((i) => i.title.toLowerCase().includes(q.trim().toLowerCase()));
-  const pieces = Object.values(db.data.pieces);
+  const ideas = Object.values(db.data.ideas).filter((i) => i.title.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // ponytail: pieces carry no created time, so the latest publish date stands in for newest; add createdAt to Piece if that's wrong.
+  const pieces = Object.values(db.data.pieces).sort((a, b) => (b.targetDate ?? '').localeCompare(a.targetDate ?? ''));
 
   return (
     <div className="flex flex-col gap-5">

@@ -3,7 +3,7 @@ import { addDays, datePart } from './dates';
 import { calendarItems, type CalendarItem } from './calendar';
 import { familyOf } from './format';
 import { slips } from './slips';
-import type { ChatMessage, Db, ID, ISODate, ISODateTime, Output, Piece, Platform, Shot, Task, WorkBlock } from './types';
+import type { ChatMessage, Db, ID, Idea, ISODate, ISODateTime, Output, Piece, Platform, Shot, Task, WorkBlock } from './types';
 
 /** Today's shoot, or the next one: the earliest shoot day from today on. */
 export function nextShoot(db: Db, today: ISODate): WorkBlock | undefined {
@@ -115,3 +115,7 @@ export function recentThreads(db: Db, limit = 3): { thread: string; title: strin
   }
   return [...last.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit).map((m) => ({ thread: m.thread, title: threadTitle(db, m.thread), last: m }));
 }
+
+/** Ideas captured on the phone, newest first. */
+export const recentCaptures = (db: Db, limit = 6): Idea[] =>
+  Object.values(db.ideas).filter((i) => i.fromPhone).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);

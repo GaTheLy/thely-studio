@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDay, timePart } from '../../domain/dates';
 import { useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
 import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
@@ -7,7 +8,6 @@ import { BriefCard } from './BriefCard';
 import { OverloadChoice } from './OverloadChoice';
 import { ProposalCard } from './ProposalCard';
 import { ResearchCard } from './ResearchCard';
-import { useEffect, useRef, useState } from 'react';
 
 const EMPTY: Record<string, string> = {
   ideas: 'Ask for ideas from this morning\'s finds, "Research: a question", or "Fill my week".',
@@ -17,8 +17,8 @@ const EMPTY: Record<string, string> = {
   board: 'Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".',
 };
 
-/** The conversation for one thread: messages, research progress, errors and the composer. Fills its parent. */
-export function ThreadView({ thread, context }: { thread: string; context: string }) {
+/** The conversation for one thread: messages, research progress, errors and the composer. Fills its parent. `body` replaces the messages (the terminal log), keeping the composer. */
+export function ThreadView({ thread, context, body }: { thread: string; context: string; body?: ReactNode }) {
   const db = useDb();
   const today = useToday();
   const messages = useThread(thread);
@@ -43,6 +43,7 @@ export function ThreadView({ thread, context }: { thread: string; context: strin
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4">
+        {body ?? (<>
         {!messages.data || !db.data ? (
           <Skeleton rows={4} label="Loading the conversation" />
         ) : list.length === 0 && !progress.data ? (
@@ -98,6 +99,7 @@ export function ThreadView({ thread, context }: { thread: string; context: strin
         {progress.data && <ResearchCard progress={progress.data} stopping={stop.isPending} onStop={() => stop.mutate(thread)} />}
         {working && !progress.data && <Text variant="small" tone="muted">The agent is working…</Text>}
         {error && <Banner>{error}</Banner>}
+        </>)}
         <div ref={end} />
       </div>
 

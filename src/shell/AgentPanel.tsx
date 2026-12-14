@@ -29,11 +29,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
           <Tabs label="Agent views" value={view} onChange={(v) => setView(v as 'chat' | 'terminal')} items={[{ id: 'chat', label: 'Chat' }, { id: 'terminal', label: 'Terminal' }]} />
         </div>
       )}
-      {terminalOn && view === 'terminal' && db.data ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4"><TerminalLog db={db.data} today={today} /></div>
-      ) : (
-        <ThreadView thread={thread} context={context} />
-      )}
+      <ThreadView thread={thread} context={context} body={terminalOn && view === 'terminal' && db.data ? <TerminalLog db={db.data} today={today} /> : undefined} />
     </aside>
   );
 }

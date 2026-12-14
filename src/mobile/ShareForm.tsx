@@ -18,7 +18,7 @@ export function ShareForm() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Field label="Link"><Input value={url} inputMode="url" placeholder="Paste or share a link" onChange={(e) => { setUrl(e.target.value); setSaved(undefined); }} /></Field>
+      <Field label="Link"><Input data-autofocus value={url} inputMode="url" placeholder="Paste or share a link" onChange={(e) => { setUrl(e.target.value); setSaved(undefined); }} /></Field>
       {url.trim() && !link && <Text variant="caption" tone="secondary">That isn't a link yet. Paste the full address.</Text>}
       {link && (
         <Card>

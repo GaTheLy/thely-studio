@@ -1,5 +1,5 @@
 import { Lock } from 'lucide-react';
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
 
 export interface TabItem {
@@ -35,11 +35,14 @@ export function Tabs({
   items,
   value,
   onChange,
+  panel,
 }: {
   label: string;
   items: TabItem[];
   value?: string;
   onChange?: (id: string) => void;
+  /** The id of the `TabPanel` these tabs switch, so screen readers can tie them together. */
+  panel?: string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -88,6 +91,8 @@ export function Tabs({
             }}
             type="button"
             role="tab"
+            id={panel ? `${panel}-tab-${item.id}` : undefined}
+            aria-controls={panel}
             aria-selected={current}
             tabIndex={current ? 0 : -1}
             onClick={() => onChange?.(item.id)}
@@ -100,4 +105,9 @@ export function Tabs({
       })}
     </div>
   );
+}
+
+/** The area a row of button `Tabs` switches: give both the same `id` / `panel`. */
+export function TabPanel({ id, value, children }: { id: string; value: string; children: ReactNode }) {
+  return <div role="tabpanel" id={id} aria-labelledby={`${id}-tab-${value}`} className="flex min-h-0 flex-col gap-6">{children}</div>;
 }

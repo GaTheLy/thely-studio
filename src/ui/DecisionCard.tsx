@@ -34,7 +34,7 @@ export function DecisionCard({
         value={value}
         checked={checked}
         onChange={() => onChange(value)}
-        className="mt-0.5 size-4 accent-ink focus-visible:outline-none"
+        className="mt-0.5 size-4 accent-ink"
       />
       <span className="flex flex-col gap-0.5">
         <span className="text-card text-ink">{title}</span>

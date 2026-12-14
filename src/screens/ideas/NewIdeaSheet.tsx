@@ -82,7 +82,7 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
         submit().catch(fail).finally(() => setSaving(false));
       }}
     >
-      <Field label="Working title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's the idea?" required /></Field>
+      <Field label="Working title"><Input data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's the idea?" required /></Field>
       <Field label="Pillar">
         <Select value={pillarId} onChange={(e) => setPillarId(e.target.value)}>
           <option value="">No pillar</option>

@@ -13,7 +13,6 @@ Calm, dense and quiet. It should feel like a well-made tool: neutral greys, one 
 | `hover` | `#ebebed` | nav hover |
 | `line` | `rgba(23,23,23,.08)` | hairlines and card rings (drawn as inset box-shadow, not borders) |
 | `line-strong` | `rgba(23,23,23,.12)` | inputs |
-| `line-focus` | `rgba(23,23,23,.14)` | `EditableText` focus ring |
 | `scrim` | `rgba(23,23,23,.16)` | the backdrop behind a `Sheet` |
 | `ink` | `#171717` | text, primary buttons, focus ring |
 | `ink-2` | `#525252` | secondary text |
@@ -70,7 +69,7 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 
 - `Button` (default, primary, ghost; sizes lg, md and sm; lg is the phone's 44 px tap target; icon-only needs `aria-label`). `LinkButton` uses the same styles on a router link; `ExternalButton` on a link that opens another site or app in a new tab ("Open Instagram").
 - `Segmented` (pressed state: a white segment with a ring, on a `sunken` track; 44 px tall on the phone).
-- `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label; a `locked` page tab is `ink-4` with a lock and says when it opens). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End.
+- `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label; a `locked` page tab is `ink-4` with a lock and says when it opens). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End. Button tabs that switch an area take `panel` (an id) and wrap that area in `TabPanel` with the same id, so screen readers tie each tab to what it shows.
 - `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`; long labels end in … and show in full on hover; `onRemove` adds a small × for removable tags like days off, sources and words to avoid) and `TrayChip` (an outlined white pill with a format dot; an unscheduled post you can drag).
 - `FormatDot`, `FormatIcon`, `FormatTint` (a family-coloured dot, a format icon, or a tinted container). `FormatIcon` is `ink-3` next to its format name; `coloured` tints it. `FormatTint outlined` is a work block (white with a family ring); `FormatTint dense` is the short version for the Next 7 days strip; `family="neutral"` is B-roll and export deadlines.
 - `FormatMarker` (the mark that starts a calendar item: a filled dot for a post, a hollow one for work) and `FormatLegend` (Video, Article, Photo dots, plus an optional note on filled vs outline).
@@ -112,7 +111,7 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `DayNumber` (a day's number; today's in an `ink` circle; grows for "1 Dec").
 - `Popover` (a small panel by the thing that opened it, like a day's full list from "+N more"; native popover, so Escape and a click outside close it; focus moves into it).
 - `DayCell` (one day, and a drop zone). `cell`: a square in the month grid, whose hairlines come from the grid (`gap-px` over `line`); all squares are the same size and clip what doesn't fit; days outside the month on `bg`. `column`: a day in the Next 7 days strip, under a mono header with a hairline, or a 2 px `ink` line and "· today". Days off are hatched with "Day off" in both.
-- `Toast` (a short note after something the user did, usually with Undo; bottom centre, closes after 8 s but never while hovered or focused). User actions get a toast, never a receipt.
+- `Toast` (a short note after something the user did, usually with Undo; bottom centre, closes after 8 s but never while hovered or focused). User actions get a toast, never a receipt. Alt+Z presses the open toast's Undo, so it is reachable without a mouse; the host keeps one live region in the page that announces each toast.
 
 Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.75 on desktop, 20 px on phone, always next to a text label or with `aria-label`.
 

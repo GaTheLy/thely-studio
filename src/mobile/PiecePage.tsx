@@ -1,14 +1,12 @@
 import { ChevronLeft, MessageSquare, Video } from 'lucide-react';
-import { useState } from 'react';
-import { useParams } from 'react-router';
-import { defaultTab, openTabs, STAGE_NAMES, TAB_NAMES, type PieceTab } from '../domain/board';
+import { useParams, useSearchParams } from 'react-router';
+import { defaultTab, openTabs, STAGE_NAMES, TAB_NAMES } from '../domain/board';
 import { FORMAT_NAMES } from '../domain/format';
 import { keptLabel, shootGroups, shotNumber } from '../domain/phone';
 import { slipFor } from '../domain/slips';
 import type { Db, Piece } from '../domain/types';
 import { useDb, useToday } from '../hooks/useDb';
 import { SlipPanel } from '../screens/piece/edit/SlipPanel';
-import { PhotosTab } from '../screens/piece/PhotosTab';
 import { PublishTab } from '../screens/piece/publish/PublishTab';
 import { ResearchTab } from '../screens/piece/ResearchTab';
 import { ResultsTab } from '../screens/piece/results/ResultsTab';
@@ -18,6 +16,7 @@ import { EmptyState, LinkButton, Section, Skeleton, Tabs, Text } from '../ui';
 /** The shot list on the phone: read only, with Start filming. Building or reordering it is Mac only. */
 function Shots({ db, piece }: { db: Db; piece: Piece }) {
   const groups = shootGroups(db, piece.id);
+  if (groups.camera.length + groups.screen.length === 0) return <EmptyState>No shot list yet. Make one on your Mac, from the script.</EmptyState>;
   return (
     <div className="flex flex-col gap-4">
       <div><LinkButton to={`/m/shoot/${piece.id}`} variant="primary" size="lg" icon={Video}>Start filming</LinkButton></div>
@@ -44,7 +43,8 @@ export function PiecePage() {
   const { id = '' } = useParams();
   const db = useDb();
   const today = useToday();
-  const [picked, setPicked] = useState<PieceTab>();
+  // The tab is in the address (?tab=), so a receipt's Open can land on it and another piece starts on its own.
+  const [params, setParams] = useSearchParams();
   const back = <div><LinkButton to="/m/board" variant="ghost" size="lg" icon={ChevronLeft}>Board</LinkButton></div>;
 
   if (!db.data) return <Skeleton rows={8} label="Loading the piece" />;
@@ -52,12 +52,13 @@ export function PiecePage() {
   const piece = data.pieces[id];
   if (!piece) return <div className="flex flex-col gap-2">{back}<EmptyState>This piece isn't here any more.</EmptyState></div>;
   const tabs = openTabs(piece);
-  // A tab closed by a move back on the Mac falls back to the stage's tab.
-  const tab = picked && tabs.includes(picked) ? picked : defaultTab(piece);
+  // No tab, or one closed by a move back on the Mac: the stage's tab.
+  const tab = tabs.find((t) => t === params.get('tab')) ?? defaultTab(piece);
   const slip = slipFor(data, today, piece.id);
 
+  // Keyed on the piece so the tabs' own state (a selection, a compare) doesn't carry over to the next piece.
   return (
-    <div className="flex flex-col gap-5">
+    <div key={piece.id} className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
         {back}
         <div className="flex flex-col gap-0.5">
@@ -68,11 +69,11 @@ export function PiecePage() {
       </div>
       {slip && <SlipPanel key={slip.id} slip={slip} />}
       <div className="-mx-4 overflow-x-auto px-4">
-        <Tabs label="Piece" value={tab} onChange={(t) => setPicked(tabs.find((x) => x === t))} items={tabs.map((t) => ({ id: t, label: TAB_NAMES[t] }))} />
+        <Tabs label="Piece" value={tab} onChange={(t) => setParams((p) => { p.set('tab', t); return p; }, { replace: true })} items={tabs.map((t) => ({ id: t, label: TAB_NAMES[t] }))} />
       </div>
       {(tab === 'script' || tab === 'draft') && <ScriptTab db={data} piece={piece} phone />}
       {tab === 'shots' && <Shots db={data} piece={piece} />}
-      {tab === 'photos' && <PhotosTab db={data} piece={piece} />}
+      {tab === 'photos' && <Text tone="secondary">Open this on your Mac. It works with the photo files there.</Text>}
       {tab === 'research' && <ResearchTab db={data} piece={piece} />}
       {tab === 'edit' && <Text tone="secondary">Open this on your Mac. It works with the footage files there.</Text>}
       {tab === 'publish' && <PublishTab db={data} piece={piece} />}

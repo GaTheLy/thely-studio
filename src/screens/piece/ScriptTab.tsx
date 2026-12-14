@@ -110,7 +110,7 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
         {!article && (phone
-          ? <Text as="span" variant="caption" tone="muted">Switch script style on your Mac.</Text>
+          ? <Text as="span" variant="caption" tone="muted">{piece.hasShotList ? 'Switch script style on your Mac.' : 'Switch script style or make a shot list on your Mac.'}</Text>
           : <StyleSwitch pieceId={piece.id} style={style} />)}
         {style === 'timed' && <Segmented label="Times" value={byHand ? 'hand' : 'estimated'} onChange={(v) => setByHand(v === 'hand')} options={[{ value: 'estimated', label: 'Estimated' }, { value: 'hand', label: 'Set by hand' }]} />}
         <span className="flex items-center">

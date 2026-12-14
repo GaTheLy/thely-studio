@@ -45,7 +45,7 @@ export function Tabs({
 
   if (items.every((i) => i.to)) {
     return (
-      <nav aria-label={label} className="flex gap-6 border-b border-line">
+      <nav aria-label={label} className="flex gap-6 border-b border-line touch:w-max touch:min-w-full">
         {items.map((item) =>
           item.locked ? (
             <span key={item.id} aria-disabled="true" title={item.locked} className="-mb-px flex h-10 touch:min-h-touch touch:shrink-0 touch:whitespace-nowrap cursor-not-allowed items-center gap-1.5 border-b-2 border-transparent text-body text-ink-4">
@@ -77,7 +77,7 @@ export function Tabs({
   };
 
   return (
-    <div role="tablist" aria-label={label} className="flex gap-6 border-b border-line">
+    <div role="tablist" aria-label={label} className="flex gap-6 border-b border-line touch:w-max touch:min-w-full">
       {items.map((item, i) => {
         const current = item.id === value;
         return (

@@ -42,7 +42,8 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
   const removePieces = useRemovePieces();
   const toast = useToast();
   const navigate = useNavigate();
-  const fail = (err: Error) => toast({ text: err.message });
+  // A failed save shows the shared toast; nothing else to do here.
+  const fail = () => undefined;
   const ready = title.trim() !== '' && (!now || (rows.length > 0 && rows.every((r) => r.platforms.length > 0)));
   // One submit at a time: there's a gap between the two saves where neither is pending.
   const [saving, setSaving] = useState(false);
@@ -60,11 +61,10 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
       toast({ text: `Added "${name}" to your ideas.`, undo: () => { navigate(`${base}/ideas`); undoIdea(); } });
       return;
     }
-    const ids = await make.mutateAsync({ ideaId: id, pieces: toPieces(rows) }).catch((err: Error) => {
-      // The idea is kept; making it can be tried again from its page.
+    const ids = await make.mutateAsync({ ideaId: id, pieces: toPieces(rows) }).catch(() => {
+      // The idea is kept (the failure shows the shared toast); making it can be tried again from its page.
       onDone();
       navigate(`${base}/ideas/${id}`);
-      fail(err);
       return null;
     });
     if (!ids) return;
@@ -99,7 +99,7 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
       ) : (
         <Text variant="small" tone="muted">It goes into your ideas. Open it to research it with the agent, then make it when it's ready.</Text>
       )}
-      <div><Button type="submit" variant="primary" disabled={!ready || busy}>{now ? `Add and ${makeLabel(rows).toLowerCase()}` : 'Add idea'}</Button></div>
+      <div><Button type="submit" variant="primary" disabled={!ready || busy}>{busy ? 'Adding…' : now ? `Add and ${makeLabel(rows).toLowerCase()}` : 'Add idea'}</Button></div>
     </form>
   );
 }

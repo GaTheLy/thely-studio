@@ -4,7 +4,7 @@ import { recentCaptures } from '../domain/phone';
 import { useDb } from '../hooks/useDb';
 import { useCreateIdea } from '../hooks/useIdeas';
 import { useSimulatedVoice } from '../hooks/useSimulatedVoice';
-import { Button, ListGroup, MicButton, Section, Skeleton, Text, Textarea } from '../ui';
+import { Button, ListGroup, LoadError, MicButton, Section, Skeleton, Text, Textarea } from '../ui';
 
 /** Capture: type an idea or talk it out. Either way it's a new idea in Ideas, nothing more. */
 export function CaptureForm() {
@@ -18,7 +18,7 @@ export function CaptureForm() {
     if (!title) return;
     create.mutate({ title, fromPhone: true }, { onSuccess: () => { setSaved(title); setText(''); } });
   };
-  if (!db.data) return <Skeleton rows={5} label="Loading" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={5} label="Loading" />;
   const recent = recentCaptures(db.data);
 
   return (

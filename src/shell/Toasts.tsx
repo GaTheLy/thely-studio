@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { onSaveError } from '../hooks/saveErrors';
 import { Button, Toast } from '../ui';
 
 interface ToastData { text: string; undo?: () => void }
@@ -11,6 +12,7 @@ export const useToast = () => useContext(ToastContext);
 export function ToastHost({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastData & { key: number }>();
   const held = useRef(false);
+  useEffect(() => onSaveError((text) => setToast({ text, key: Date.now() })), []);
   useEffect(() => {
     if (!toast) return;
     const tick = () => (held.current ? (t = setTimeout(tick, 1000)) : setToast(undefined));

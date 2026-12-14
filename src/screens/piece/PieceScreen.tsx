@@ -7,7 +7,7 @@ import { FORMAT_NAMES } from '../../domain/format';
 import type { Db, Piece, Stage } from '../../domain/types';
 import { useDb, useMoveStage, useRemovePieces, useRestoreRows, useUpdatePiece } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
-import { Button, EditableText, EmptyState, Skeleton, StageSteps, Tabs, Text } from '../../ui';
+import { Button, EditableText, EmptyState, LinkButton, LoadError, Skeleton, StageSteps, Tabs, Text } from '../../ui';
 import { ResearchTab } from './ResearchTab';
 import { ScriptTab } from './ScriptTab';
 import { ShotListTab } from './ShotListTab';
@@ -46,10 +46,10 @@ export function PieceScreen() {
   const toast = useToast();
   const [postsOpen, setPostsOpen] = useState(false);
 
-  if (!db.data) return <Skeleton rows={8} label="Loading the piece" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the piece" />;
   const data = db.data;
   const piece = data.pieces[id];
-  if (!piece) return <EmptyState>This piece doesn't exist any more. It may have been undone.</EmptyState>;
+  if (!piece) return <EmptyState action={<LinkButton to="/board">Go to the board</LinkButton>}>This piece isn't here any more. It may have been removed or undone.</EmptyState>;
   const tabs = pieceTabs(piece);
   if (!tab || !tabs.includes(tab as PieceTab) || !tabOpen(piece, tab as PieceTab)) return <Navigate to={`/pieces/${id}/${defaultTab(piece)}`} replace />;
   const current = tab as PieceTab;
@@ -57,7 +57,7 @@ export function PieceScreen() {
   const family = siblings(data, piece);
   const setStage = (stage: Stage, open?: PieceTab) => {
     const prev = piece.stage;
-    move.mutate({ id, stage }, { onError: (e) => toast({ text: e.message }) });
+    move.mutate({ id, stage });
     if (open) navigate(`/pieces/${id}/${open}`);
     toast({ text: `"${piece.title}" is in ${STAGE_NAMES[stage]}.`, undo: () => move.mutate({ id, stage: prev }) });
   };
@@ -87,9 +87,8 @@ export function PieceScreen() {
                   remove.mutate([piece.id], {
                     onSuccess: (rows) => {
                       navigate('/board');
-                      toast({ text: `Removed "${piece.title}".`, undo: () => void restore.mutateAsync(rows).catch((e: Error) => toast({ text: e.message })) });
+                      toast({ text: `Removed "${piece.title}".`, undo: () => void restore.mutateAsync(rows).catch(() => undefined) });
                     },
-                    onError: (e) => toast({ text: e.message }),
                   })
                 }
               >

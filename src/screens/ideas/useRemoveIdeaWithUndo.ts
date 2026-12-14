@@ -16,9 +16,8 @@ export function useRemoveIdeaWithUndo(listUrl: string) {
       remove.mutate(idea.id, {
         onSuccess: (rows) => {
           navigate(listUrl);
-          toast({ text: `Removed "${idea.title}".`, undo: () => void restore.mutateAsync(rows).catch((err: Error) => toast({ text: err.message })) });
+          toast({ text: `Removed "${idea.title}".`, undo: () => void restore.mutateAsync(rows).catch(() => undefined) });
         },
-        onError: (err) => toast({ text: err.message }),
       }),
   };
 }

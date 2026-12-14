@@ -5,7 +5,7 @@ import { agentThreads } from '../domain/phone';
 import type { ChatMessage } from '../domain/types';
 import { useDb, useToday } from '../hooks/useDb';
 import { useSetMacAsleep } from '../hooks/usePhone';
-import { Button, EmptyState, LinkButton, Section, Skeleton, Text } from '../ui';
+import { Button, EmptyState, LinkButton, LoadError, Section, Skeleton, Text } from '../ui';
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-control py-1 text-left hover:bg-hover';
 const threadUrl = (thread: string) => `/m/agent/${encodeURIComponent(thread)}`;
@@ -32,7 +32,7 @@ export function AgentScreen() {
   const db = useDb();
   const today = useToday();
   const sleep = useSetMacAsleep();
-  if (!db.data) return <Skeleton rows={5} label="Loading" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={5} label="Loading" />;
   const asleep = !!db.data.meta.macAsleep;
   const { waiting, recent } = agentThreads(db.data, today);
 

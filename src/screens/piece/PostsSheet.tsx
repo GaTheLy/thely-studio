@@ -28,7 +28,6 @@ export function PostsSheet({ db, piece, open, onClose }: { db: Db; piece: Piece;
   const drop = (o: Output) =>
     remove.mutate(o.id, {
       onSuccess: () => toast({ text: `${o.label} removed.`, undo: () => add.mutate({ pieceId: piece.id, output: o }) }),
-      onError: (e) => toast({ text: e.message }),
     });
 
   return (

@@ -5,7 +5,7 @@ import { threadContext, threadTitle } from '../domain/phone';
 import { useDb, useThread } from '../hooks/useDb';
 import { useSimulatedVoice } from '../hooks/useSimulatedVoice';
 import { ThreadView } from '../shell/agent/ThreadView';
-import { LinkButton, Skeleton, Text } from '../ui';
+import { LinkButton, LoadError, Skeleton, Text } from '../ui';
 
 /** One thread at full screen: the Mac's agent panel, with a link to the idea or piece it's about. */
 export function ThreadScreen() {
@@ -22,7 +22,7 @@ export function ThreadScreen() {
     if (ready && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
   }, [ready, hash]);
 
-  if (!db.data) return <Skeleton rows={5} label="Loading" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={5} label="Loading" />;
   const [kind, id] = thread.split(':');
   const open = kind === 'idea' && id && db.data.ideas[id] ? { to: `/m/ideas/${id}`, label: 'Open idea' }
     : kind === 'piece' && id && db.data.pieces[id] ? { to: `/m/pieces/${id}`, label: 'Open piece' } : undefined;

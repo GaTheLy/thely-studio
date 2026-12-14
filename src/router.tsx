@@ -11,6 +11,7 @@ import { PiecePage } from './mobile/PiecePage';
 import { ShootScreen } from './mobile/ShootScreen';
 import { ThreadScreen } from './mobile/ThreadScreen';
 import { TodayScreen } from './mobile/TodayScreen';
+import { LinkButton } from './ui/Button';
 import { EmptyState } from './ui/EmptyState';
 import { KitScreen } from './screens/kit/KitScreen';
 import { DebugScreen } from './screens/debug/DebugScreen';
@@ -23,8 +24,6 @@ import { WorkspaceScreen } from './screens/workspace/WorkspaceScreen';
 import { PieceScreen } from './screens/piece/PieceScreen';
 import { WelcomeScreen } from './screens/welcome/WelcomeScreen';
 
-// ponytail: each screen is an EmptyState until its milestone gives it a folder in src/screens.
-const soon = (text: string) => <EmptyState>{text}</EmptyState>;
 const agentPanel = { agentPanel: true };
 
 export const router = createBrowserRouter([
@@ -49,6 +48,7 @@ export const router = createBrowserRouter([
       { path: 'calendar', element: <CalendarTab /> },
       { path: 'agent', element: <AgentScreen /> },
       { path: 'agent/:thread', element: <ThreadScreen /> },
+      { path: '*', element: <EmptyState action={<LinkButton size="lg" to="/m">Go to Today</LinkButton>}>This page doesn't exist.</EmptyState> },
     ],
   },
   {
@@ -75,7 +75,7 @@ export const router = createBrowserRouter([
       { path: 'workspace/:tab', element: <WorkspaceScreen /> },
       { path: 'kit', element: <KitScreen /> },
       { path: 'debug', element: <DebugScreen /> },
-      { path: '*', element: soon("This page doesn't exist. Use the sidebar to go back.") },
+      { path: '*', element: <EmptyState action={<LinkButton to="/board">Go to the board</LinkButton>}>This page doesn't exist.</EmptyState> },
         ],
       },
     ],

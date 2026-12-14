@@ -8,7 +8,7 @@ import { caretPath } from '../domain/phone';
 import { useDb, useToday } from '../hooks/useDb';
 import { entryFamily, type Entry } from '../screens/shared/CalendarEntry';
 import { useMoveToDay } from '../screens/shared/useMoves';
-import { AgentCaret, Button, DateField, FormatMarker, Segmented, Skeleton, Text } from '../ui';
+import { AgentCaret, Button, DateField, FormatMarker, LoadError, Segmented, Skeleton, Text } from '../ui';
 
 /**
  * The Calendar tab as an agenda: the week or month's days down the page, from the same items as
@@ -32,7 +32,7 @@ export function CalendarScreen() {
     });
   const title = view === 'week' ? `${fmtDay(range.from, true)} to ${fmtDay(range.to, true)}` : fmtMonth(anchor.slice(0, 7));
 
-  if (!db.data) return <Skeleton rows={8} label="Loading the calendar" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the calendar" />;
   const data = db.data;
   const marks = changedToday(data, today);
 

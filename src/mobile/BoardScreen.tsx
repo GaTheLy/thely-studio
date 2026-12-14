@@ -6,14 +6,14 @@ import { caretPath } from '../domain/phone';
 import { STAGES } from '../domain/types';
 import { useDb, useToday } from '../hooks/useDb';
 import { useMoveWithUndo } from '../screens/board/useMoveWithUndo';
-import { AgentCaret, EmptyState, FormatDot, Select, Skeleton, Text } from '../ui';
+import { AgentCaret, EmptyState, FormatDot, LoadError, Select, Skeleton, Text } from '../ui';
 
 /** The Board tab: the six stages stacked, each piece with a "Move to…" menu in place of dragging. */
 export function BoardScreen() {
   const db = useDb();
   const today = useToday();
   const stage = useMoveWithUndo();
-  if (!db.data) return <Skeleton rows={8} label="Loading the board" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the board" />;
   const data = db.data;
   const cols = boardColumns(Object.values(data.pieces), Object.values(data.outputs), today);
   const marks = changedToday(data, today);

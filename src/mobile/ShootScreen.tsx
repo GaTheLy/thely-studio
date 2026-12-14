@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { keptLabel, nextShot, shootGroups, shotNumber as num } from '../domain/phone';
 import { useDb, useKeepTake } from '../hooks/useDb';
 import { useRecordTake } from '../hooks/usePhone';
-import { Button, Card, Chip, EmptyState, ListGroup, Section, Skeleton, Text } from '../ui';
+import { Button, Card, Chip, EmptyState, LinkButton, ListGroup, LoadError, Section, Skeleton, Text } from '../ui';
 
 /**
  * Filming one piece: the shot you're on, where new clips go, its takes with Keep, then every shot
@@ -16,10 +16,10 @@ export function ShootScreen() {
   const record = useRecordTake();
   const keep = useKeepTake();
   const [current, setCurrent] = useState<string>();
-  if (!db.data) return <Skeleton rows={6} label="Loading the shoot" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={6} label="Loading the shoot" />;
   const data = db.data;
   const piece = data.pieces[pieceId];
-  if (!piece) return <EmptyState>This piece isn't here any more. <Link to="/m" className="underline">Back to Today</Link></EmptyState>;
+  if (!piece) return <EmptyState action={<LinkButton size="lg" to="/m">Go to Today</LinkButton>}>This piece isn't here any more. It may have been removed or undone.</EmptyState>;
   const { camera, screen } = shootGroups(data, pieceId);
   const order = [...camera, ...screen];
   // The shot you're on stays put while you film it; with none picked, it's the next one not filmed yet.

@@ -7,7 +7,7 @@ import { STAGES, type FormatFamily, type Piece } from '../../domain/types';
 import { useDb, useToday } from '../../hooks/useDb';
 import { useChangeLink } from '../../shell/useChangeLink';
 import { useToast } from '../../shell/Toasts';
-import { Button, EmptyState, Kbd, PageHeader, Segmented, Skeleton, Text } from '../../ui';
+import { Button, EmptyState, Kbd, LoadError, PageHeader, Segmented, Skeleton, Text } from '../../ui';
 import { NewIdeaSheet } from '../ideas/NewIdeaSheet';
 import { BoardColumn } from './BoardColumn';
 import { NextSevenDays } from './NextSevenDays';
@@ -24,7 +24,7 @@ export function BoardScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [creating, setCreating] = useState(false);
 
-  if (!db.data) return <Skeleton rows={10} label="Loading the board" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={10} label="Loading the board" />;
   const data = db.data;
   const all = Object.values(data.pieces);
   const cols = boardColumns(all, Object.values(data.outputs), today);

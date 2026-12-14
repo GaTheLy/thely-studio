@@ -10,7 +10,7 @@ import { IdeaTitle } from '../screens/ideas/IdeaTitle';
 import { MadeAs } from '../screens/ideas/MadeAs';
 import { MakeItSheet } from '../screens/ideas/MakeItSheet';
 import { useRemoveIdeaWithUndo } from '../screens/ideas/useRemoveIdeaWithUndo';
-import { Button, EmptyState, LinkButton, Skeleton, Text } from '../ui';
+import { Button, EmptyState, LinkButton, LoadError, Skeleton, Text } from '../ui';
 
 /** One idea on the phone: the Mac's idea page, stacked. Everything edits in place. */
 export function IdeaPage() {
@@ -20,10 +20,10 @@ export function IdeaPage() {
   const [making, setMaking] = useState(false);
   const back = <div><LinkButton to="/m/ideas" variant="ghost" size="lg" icon={ChevronLeft}>Ideas</LinkButton></div>;
 
-  if (!db.data) return <Skeleton rows={8} label="Loading the idea" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the idea" />;
   const data = db.data;
   const idea = data.ideas[ideaId];
-  if (!idea) return <div className="flex flex-col gap-2">{back}<EmptyState>This idea isn't here any more.</EmptyState></div>;
+  if (!idea) return <div className="flex flex-col gap-2">{back}<EmptyState>This idea isn't here any more. It may have been removed or undone.</EmptyState></div>;
   const made = isMade(data, idea);
   const pieces = piecesOf(data, idea);
 

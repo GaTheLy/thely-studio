@@ -6,7 +6,7 @@ import { WORK_NAMES } from '../domain/calendar';
 import { datePart, fmtDay, timePart } from '../domain/dates';
 import { daySchedule, needsYou, recentThreads, reminders, threadPath, type NeedsYou } from '../domain/phone';
 import { useDb, useToday, useToggleTask } from '../hooks/useDb';
-import { Button, Card, Checkbox, EmptyState, Section, Skeleton, Text } from '../ui';
+import { Button, Card, Checkbox, EmptyState, LoadError, Section, Skeleton, Text } from '../ui';
 import { Reminder } from './Reminder';
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-control text-left hover:bg-hover';
@@ -20,7 +20,7 @@ export function TodayScreen() {
   const toggle = useToggleTask();
   // Past three, the rest of what needs you opens in the card itself: slips aren't in the Agent tab.
   const [all, setAll] = useState(false);
-  if (!db.data) return <Skeleton rows={5} label="Loading" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={5} label="Loading" />;
   const data = db.data;
   const needs = needsYou(data, today);
   const day = daySchedule(data, today);
@@ -83,7 +83,7 @@ export function TodayScreen() {
               })}
               {day.tasks.map((t) => (
                 <li key={t.id} className="flex min-h-11 items-center">
-                  <Checkbox label={t.title} checked={t.done} disabled={toggle.isPending} onChange={() => toggle.mutate(t.id)} />
+                  <Checkbox label={t.title} checked={t.done} disabled={toggle.isPending && toggle.variables === t.id} onChange={() => toggle.mutate(t.id)} />
                 </li>
               ))}
             </ul>

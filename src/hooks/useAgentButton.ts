@@ -13,6 +13,8 @@ export function useAgentButton<V>(fn: (v: V) => Promise<AgentChange>) {
   const phone = useBase() === '/m';
   const toast = useToast();
   return useMutation({
+    // Callers show the error beside the button.
+    meta: { handlesError: true },
     mutationFn: fn,
     onSuccess: (c) => {
       // api directly, not a mutation hook: the button's component is often gone by the time Undo is pressed.

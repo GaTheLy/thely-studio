@@ -11,7 +11,7 @@ import { PublishTab } from '../screens/piece/publish/PublishTab';
 import { ResearchTab } from '../screens/piece/ResearchTab';
 import { ResultsTab } from '../screens/piece/results/ResultsTab';
 import { ScriptTab } from '../screens/piece/ScriptTab';
-import { EmptyState, LinkButton, Section, Skeleton, Tabs, Text } from '../ui';
+import { EmptyState, LinkButton, LoadError, Section, Skeleton, Tabs, Text } from '../ui';
 
 /** The shot list on the phone: read only, with Start filming. Building or reordering it is Mac only. */
 function Shots({ db, piece }: { db: Db; piece: Piece }) {
@@ -47,10 +47,10 @@ export function PiecePage() {
   const [params, setParams] = useSearchParams();
   const back = <div><LinkButton to="/m/board" variant="ghost" size="lg" icon={ChevronLeft}>Board</LinkButton></div>;
 
-  if (!db.data) return <Skeleton rows={8} label="Loading the piece" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the piece" />;
   const data = db.data;
   const piece = data.pieces[id];
-  if (!piece) return <div className="flex flex-col gap-2">{back}<EmptyState>This piece isn't here any more.</EmptyState></div>;
+  if (!piece) return <div className="flex flex-col gap-2">{back}<EmptyState>This piece isn't here any more. It may have been removed or undone.</EmptyState></div>;
   const tabs = openTabs(piece);
   // No tab, or one closed by a move back on the Mac: the stage's tab.
   const tab = tabs.find((t) => t === params.get('tab')) ?? defaultTab(piece);

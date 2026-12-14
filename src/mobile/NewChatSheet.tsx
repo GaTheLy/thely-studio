@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { chatTargets, threadPath as to } from '../domain/phone';
 import { useDb } from '../hooks/useDb';
-import { FormatIcon, Input, Section, Skeleton, Text } from '../ui';
+import { FormatIcon, Input, LoadError, Section, Skeleton, Text } from '../ui';
 
 const ROW = 'flex min-h-11 w-full items-center gap-2 rounded-control px-2 text-left text-body text-ink hover:bg-hover';
 
@@ -10,7 +10,7 @@ const ROW = 'flex min-h-11 w-full items-center gap-2 rounded-control px-2 text-l
 export function NewChatSheet() {
   const db = useDb();
   const [q, setQ] = useState('');
-  if (!db.data) return <Skeleton rows={4} label="Loading" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={4} label="Loading" />;
   const { ideas, pieces } = chatTargets(db.data, q);
 
   return (

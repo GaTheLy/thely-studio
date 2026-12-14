@@ -2,7 +2,6 @@ import { fmtDay, timePart } from '../../domain/dates';
 import type { Settings } from '../../domain/types';
 import { FolderOpen } from 'lucide-react';
 import { useChooseFolder, useUpdateSettings } from '../../hooks/useDb';
-import { useToast } from '../../shell/Toasts';
 import { Button, ListGroup, Section, Text } from '../../ui';
 
 /** The paired phone: reminders with captions to copy, the share sheet, and shoot lists with takes. */
@@ -37,7 +36,6 @@ export function PhoneSection({ settings }: { settings: Settings }) {
 export function FootageSection({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
   const choose = useChooseFolder();
-  const toast = useToast();
   return (
       <Section title="Footage">
         <ListGroup>
@@ -46,7 +44,7 @@ export function FootageSection({ settings }: { settings: Settings }) {
               <Text variant="small">{settings.footageFolder.split('/').filter(Boolean).pop() ?? settings.footageFolder}</Text>
               <Text variant="caption" tone="muted">Where new pieces look for their footage first. CDE links to files and never copies them.</Text>
             </div>
-            <Button size="sm" icon={FolderOpen} disabled={choose.isPending} onClick={() => choose.mutate('video', { onSuccess: (f) => f && update.mutate({ footageFolder: f.name }), onError: (e) => toast({ text: e.message }) })}>Change folder…</Button>
+            <Button size="sm" icon={FolderOpen} disabled={choose.isPending} onClick={() => choose.mutate('video', { onSuccess: (f) => f && update.mutate({ footageFolder: f.name }) })}>Change folder…</Button>
           </div>
         </ListGroup>
       </Section>

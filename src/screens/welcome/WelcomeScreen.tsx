@@ -4,7 +4,7 @@ import { fmtDay } from '../../domain/dates';
 import type { Settings } from '../../domain/types';
 import { SCRIPT_CHOICES, scriptChoiceOf, type ScriptChoice } from '../../domain/workspace';
 import { useDb, useFinishFirstRun } from '../../hooks/useDb';
-import { Button, DecisionCard, DecisionGroup, EmptyState, Field, Input, PageHeader, Section, Skeleton, Text, Textarea } from '../../ui';
+import { Button, DecisionCard, DecisionGroup, EmptyState, Field, Input, LoadError, PageHeader, Section, Skeleton, Text, Textarea } from '../../ui';
 import { DurationsTable } from '../workspace/DurationsTable';
 import { TagEditor } from '../workspace/TagEditor';
 import { TopicDraft, type Draft } from '../workspace/TopicDraft';
@@ -15,7 +15,7 @@ import { TopicDraft, type Draft } from '../workspace/TopicDraft';
  */
 export function WelcomeScreen() {
   const db = useDb();
-  if (!db.data) return <Skeleton rows={8} label="Loading" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading" />;
   return <Welcome settings={db.data.settings} hasPosts={Object.keys(db.data.outputs).length > 0} />;
 }
 

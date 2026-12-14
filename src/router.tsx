@@ -3,6 +3,7 @@ import { AppShell } from './shell/AppShell';
 import { ErrorScreen } from './shell/ErrorScreen';
 import { AgentScreen } from './mobile/AgentScreen';
 import { BoardScreen as BoardTab } from './mobile/BoardScreen';
+import { CalendarScreen as CalendarTab } from './mobile/CalendarScreen';
 import { IdeaPage } from './mobile/IdeaPage';
 import { IdeasScreen } from './mobile/IdeasScreen';
 import { PhoneShell } from './mobile/PhoneShell';
@@ -45,7 +46,7 @@ export const router = createBrowserRouter([
       { path: 'ideas/:ideaId', element: <IdeaPage /> },
       { path: 'board', element: <BoardTab /> },
       { path: 'pieces/:id', element: <PiecePage /> },
-      { path: 'calendar', element: soon('The calendar comes to the phone in a later step.') },
+      { path: 'calendar', element: <CalendarTab /> },
       { path: 'agent', element: <AgentScreen /> },
       { path: 'agent/:thread', element: <ThreadScreen /> },
     ],

@@ -1,4 +1,4 @@
-import { addDays, datePart, inRange, timePart } from './dates';
+import { addDays, datePart, daysBetween, inRange, shiftMonth, timePart, weekStartOf } from './dates';
 import { familyOf } from './format';
 import type { Db, FormatFamily, ID, ISODate, Output, Platform, WorkKind } from './types';
 
@@ -27,6 +27,33 @@ export function calendarItems(range: { from: ISODate; to: ISODate }, db: Db): Ca
   }
   const t = (i: CalendarItem) => (i.kind === 'day-off' ? '' : (i.time ?? '99:99'));
   return items.sort((a, b) => a.date.localeCompare(b.date) || t(a).localeCompare(t(b)));
+}
+
+export type AgendaView = 'week' | 'month';
+
+/** The phone's agenda range: the week (Monday to Sunday) or the calendar month holding `anchor`. */
+export function agendaRange(view: AgendaView, anchor: ISODate) {
+  if (view === 'week') return { from: weekStartOf(anchor), to: addDays(weekStartOf(anchor), 6) };
+  const month = anchor.slice(0, 7);
+  return { from: `${month}-01`, to: addDays(`${shiftMonth(month)}-01`, -1) };
+}
+
+/** Where previous (`n = -1`) or next (`n = 1`) lands: the first day of that week or month. */
+export const stepAgenda = (view: AgendaView, anchor: ISODate, n: number): ISODate =>
+  view === 'week' ? addDays(weekStartOf(anchor), n * 7) : `${shiftMonth(anchor.slice(0, 7), n)}-01`;
+
+/** Every day in the range, in order, empty ones too: whether it's a day off, and its posts and work. */
+export function agendaDays(range: { from: ISODate; to: ISODate }, db: Db) {
+  const items = calendarItems(range, db);
+  return Array.from({ length: daysBetween(range.from, range.to) + 1 }, (_, i) => {
+    const date = addDays(range.from, i);
+    const onDay = items.filter((it) => it.date === date);
+    return {
+      date,
+      off: onDay.some((it) => it.kind === 'day-off'),
+      items: onDay.filter((it): it is Exclude<CalendarItem, { kind: 'day-off' }> => it.kind !== 'day-off'),
+    };
+  });
 }
 
 /** Outputs with no time yet: the calendar's unscheduled tray. */

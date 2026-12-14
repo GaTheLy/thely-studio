@@ -7,6 +7,9 @@ import { AgentCaret, FormatMarker, FormatTint, startDrag } from '../../ui';
 
 export type Entry = Exclude<CalendarItem, { kind: 'day-off' }>;
 
+/** Export deadlines and B-roll are neutral: they belong to no one format's identity. */
+export const entryFamily = (item: Entry) => (item.kind === 'work' && (item.work === 'export-due' || item.work === 'broll') ? 'neutral' : item.family);
+
 /**
  * A post (filled) or a work block (outlined).
  * `line`: one line in a month cell. `stack`: two short lines in the Next 7 days strip.
@@ -37,8 +40,7 @@ export function CalendarEntry({
   const isPost = item.kind === 'post';
   const what = isPost ? PLATFORM_NAMES[item.platform] : WORK_NAMES[item.work];
   const head = item.time ? `${item.time} · ${what}` : what;
-  const neutral = !isPost && (item.work === 'export-due' || item.work === 'broll');
-  const family = neutral ? 'neutral' : item.family;
+  const family = entryFamily(item);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') return onOpen();

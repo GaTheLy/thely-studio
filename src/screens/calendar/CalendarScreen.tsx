@@ -2,12 +2,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { defaultTab } from '../../domain/board';
 import { changedToday } from '../../domain/changes';
-import { addDays, weekStartOf } from '../../domain/dates';
+import { addDays, shiftMonth, weekStartOf } from '../../domain/dates';
 import { useDb, useToday } from '../../hooks/useDb';
 import { Button, FormatLegend, PageHeader, Segmented, Skeleton, Text } from '../../ui';
 import type { Entry } from '../shared/CalendarEntry';
 import { useMoveToDay } from '../shared/useMoves';
-import { MonthGrid, shiftMonth } from './MonthGrid';
+import { MonthGrid } from './MonthGrid';
 import { UnscheduledTray } from './UnscheduledTray';
 import { WeekGrid } from './WeekGrid';
 

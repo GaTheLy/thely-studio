@@ -96,8 +96,8 @@ Pick up where you left off
 
 ### Calendar (`/m/calendar`)
 
-- An agenda, not a grid: days down the page, each with its posts, shoot, edit, B-roll and export items and tasks, from the same derivation the Mac's calendar uses (rule 7). Week and month ranges.
-- Tapping an item opens its piece. Changing a date is a date field on the item, which runs the same checks as dragging on the Mac (rule 9, days off).
+- An agenda, not a grid: days down the page, each with its posts, shoot, edit, B-roll and export items, from the same derivation the Mac's calendar uses (rule 7). Like the Mac's calendar it shows no tasks; tasks due today show on Today. Week and month ranges.
+- Tapping an item opens its piece. Changing a date is a date field on the item, which runs the same checks as dragging on the Mac (rule 9, days off). As on the Mac, a teaser moved before what it links to is not refused: the move goes through and the agent catches the link order.
 
 ### Agent (`/m/agent`, `/m/agent/:thread`)
 

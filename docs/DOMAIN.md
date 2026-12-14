@@ -208,14 +208,19 @@ interface Patch { table: TableName; id: ID; before: unknown | null; after?: unkn
 
 interface ChatMessage {
   id: ID;
-  thread: string;            // "ideas", "board", "piece:<id>"
+  thread: string;            // "ideas", "board", "idea:<id>", "piece:<id>"; the Mac's panel and the phone's Agent tab show the same threads
   role: 'user' | 'agent';
   text: string;
   changeIds: ID[];
   attachments?: { kind: 'brief' | 'progress'; id: ID }[];
   choice?: ChatChoice;       // a card put to the user (a proposal or an overload); nothing changes until they pick
+  waiting?: true;            // sent while the Mac was asleep: shown as "Waiting for your Mac", answered when it wakes
   at: ISODateTime;
 }
+
+// Db = every table above, plus settings, changes and meta.
+// meta: { version: 10; lastMorning?: ISODate; macAsleep?: boolean }
+// macAsleep is the phone's "Mac asleep" demo state. It lives in the db so the Mac and phone windows agree; it is not a setting.
 ```
 
 ### Strategy and ideas (M4b; full types in `src/domain/types.ts`)
@@ -241,7 +246,7 @@ interface IdeaList { id; name; description?; createdBy; createdAt }
 ## Derived rules (pure functions in `src/domain`)
 
 - `familyOf(format)`: long-video and short are video, article is article, carousel and photo are photo.
-- `calendarItems(range, db)`: every Output with `scheduledAt` in range (filled), plus every WorkBlock in range (outlined), plus days off. One item per output, never one per piece.
+- `calendarItems(range, db)`: every Output with `scheduledAt` in range (filled), plus every WorkBlock in range (outlined), plus days off. One item per output, never one per piece. Tasks are not calendar items. The phone's agenda uses the same items: `agendaRange(view, anchor)` (the Monday-to-Sunday week or the calendar month holding `anchor`), `stepAgenda(view, anchor, n)` (the first day of the previous or next one) and `agendaDays(range, db)` (every day in the range, empty ones too, with whether it's a day off and its posts and work).
 - `committedHours(weekStart, db)`: hours of WorkBlocks in that week, plus remaining hours of pieces already targeted in that week (a piece with no blocks at all counts its format's full duration).
 - `availableHours(weekStart, db)` = `settings.weeklyHours - committedHours`.
 - `capacityLabel(planned, available)` returns "11 h planned · 12 h available". Over capacity is flagged so the meter can show the accent.
@@ -249,7 +254,13 @@ interface IdeaList { id; name; description?; createdBy; createdAt }
 - `proposePlan({ weekStart, ideas, taken?, ignoreCapacity? }, db, today)` (ideas carry their `findIds`; `taken` = slots already placed that week; `ignoreCapacity` = "Make it anyway"): chooses slots, skips days off, gives long pieces a shoot day and edit days that fit their `spreadDays` and avoid days off, pushes publish dates out when there isn't time, and stops adding when capacity is reached. Work that lands after the plan week (a long piece's edits) is checked against that week's hours too, counting work already there and what this proposal put there, and moves later when that week is full. It keeps one piece's work per day and one main post per day and leaves out an idea that won't fit (a note says why) before trying the next; only long pieces may go out after the week. Work splits: long video is a shoot (a third of the hours), `spreadDays - 2` edit days, then an export day, published the next open day; short video is a shoot then an edit; photo is one shoot; articles and carousels have no blocks and count by publish date. It returns the plan plus human notes explaining each move (`notes`, for the reply) and the week's facts alone (`weekNotes`: days off and existing commitments, for the proposal card). Unit test it: Christmas skipped, a long video pushed to 3 Jan with a shoot on Sat 26 and edits 28 to 30 (not 31), 11 of 12 hours.
 - Ideas (`src/domain/ideas.ts`): `FORMAT_PLATFORMS` (where each format can go), `defaultPlatforms(db, format)` (the template's platforms that the format allows, else the first allowed one), `piecesOf(db, idea)` (by `piece.ideaId`, in the order made), `isMade(db, idea)` (something was made from it), `toMake(db)` (ideas with nothing made, newest reason first), `planOrder` (newest reason first), `toPlanIdea(idea, format, platforms)`, `siblings` ("1 of 3 from …"), and the handoff's parts: `prepTasks` (every open "before you make it" item, 2 days before) and `firstToBoard(db, idea)` (prep goes with the idea's first piece only).
 - Item changes (`src/domain/items.ts`): `applyItemOp(items, op)` with `op` add (with `at`, for Undo) / edit / remove, and `applyResearchChange(brief, change)` for an idea's two research lists (`prep` and `sources`). Hand edits are sent as one change each and applied to the data as it is now, in the mock and optimistically in the cache, so quick edits and Undo never overwrite each other.
-- Phone (`src/domain/phone.ts`): `nextShoot(db, today)` (the earliest shoot day from today), `shootGroups(db, pieceId)` (camera shots, then screen recordings, in order), `nextShot` (the first with no takes), `takeName(shot, taken)` (SC03_T2.mov, skipping names already in the footage folder, so Match by name finds the shot), `reminders(db, today)` (posts with a reminder set, today and the coming week, plus how many scheduled posts have none), `POST_APP` (where "Open …" goes) and `postVideo(piece, platform)` (the exported file a post goes out with).
+- Phone (`src/domain/phone.ts`): `nextShoot(db, today)` (the earliest shoot day from today), `shootGroups(db, pieceId)` (camera shots, then screen recordings, in order), `nextShot` (the first with no takes), `takeName(shot, taken)` (SC03_T2.mov, skipping names already in the footage folder, so Match by name finds the shot), `reminders(db, today)` (posts with a reminder set, today and the coming week, plus how many scheduled posts have none), `POST_APP` (where "Open …" goes) and `postVideo(piece, platform)` (the exported file a post goes out with). What the phone's tabs show, so its screens compute nothing themselves:
+  - `needsYou(db, today)`: open agent choices, newest first (a proposal or an overload whose `choice` isn't resolved), then `slips()`. A choice carries its thread and message id; a slip its piece.
+  - `daySchedule(db, day)`: one day's work blocks and posts with a reminder set (from `calendarItems`, in time order), its open tasks due that day, and whether it's a day off.
+  - `threadTitle(db, thread)`: "Your week" (`board`), "Your ideas" (`ideas`), the idea's or piece's title, or "Removed idea" / "Removed piece". `threadContext(db, thread)` is the composer's "Context: …" line, worded as the Mac's panel words it.
+  - `recentThreads(db, limit = 3)`: threads by their latest message, newest first (Pick up where you left off). Scripts carry no edit time, so pieces aren't listed.
+  - `agentThreads(db, today)`: the Agent tab: threads with an open choice (with that choice's message), then the rest by latest message.
+  - `ideaRows(db, list)`: the Ideas tab: ideas in a list ('all' for every one), newest first, with their lists' names and how many pieces each was made as. `recentCaptures(db)`: ideas captured on the phone, newest first.
 - Placement (`src/domain/placement.ts`): hours count in the week they're worked: `hoursByWeek(slot, db)` puts a slot's work by its dates (articles and carousels, which have no work days, by their publish date), and `weekLoads(slots, db)` gives each week they touch with its whole load (`WeekLoad`: work already there plus theirs). `placePiece(req, db, today, taken?)` suggests the first date a piece fits (slots already taken count by their own work dates); `placeAt(req, date, db, today)` takes a date picked by hand and puts its work days before it (a day off is flagged with `dayOff`; work with no day left before the date is dropped and flagged `tooSoon`); `checkPlacement(...)` checks every week the placement touches against the weekly hours (`weeks`, one `WeekLoad` each) and that there was time for its work (`noTime`: "There isn't time to shoot and edit before Mon 14."). It's ok only if both hold; if not, it offers the next date that fits, a short instead (when that fits), and "Make it anyway". Each consequence reads as the load of the weeks touched ("26 h of your 17 h that week.", or each week's load when there are several). Unit tests: a short on Mon 21 Dec (shoot and edit land in the full week of 14 Dec) and a long video on Tue 22 Dec are not ok; a short on Mon 14 Dec has no time to shoot.
 - The handoff (`src/api/mock/handoff.ts`): `startPiece(tx, { ideaId, title?, format, platforms, extraOutputs?, publishDate?, findIds, createdBy })` makes one piece of an idea in Queued, with an empty script (the first draft is one request on the Script tab), its posts dated at each platform's default time, and the idea's prep tasks when it's the first piece. `makePieces(tx, ideaId, rows, createdBy)` runs `startPiece` per row and puts each row's work on the calendar as WorkBlocks (shoots at 07:00, exports due at 18:00). The user's `makeIt` and the agent's `make_pieces` both use it.
 - `reworkSlot(slot, weekStart, db, today)`: for a date picked by hand (`placeAt`), its work goes on the open days before the publish date; `tooSoon` when some of it had no day left after today.
@@ -262,7 +273,8 @@ interface IdeaList { id; name; description?; createdBy; createdAt }
 - Edit (`src/domain/edit.ts`): `brollRows` (the B-roll group's shots, else all, with where each goes from its line's time and the kept take), `exportSlots` (latest cut, 16:9 master for YouTube, 9:16 cut for vertical posts) and `brollCsv` (the hand-off: the B-roll list as a CSV).
 - Publish (`src/domain/publish.ts`): `chapters` (YouTube chapters from script headings and times, the first at 00:00), `feedPreview` (LinkedIn's cut at about 210 characters, on a word), `mediumHtml`, `afterPostingTasks` (reply for the first hour at the main post's time, 48-hour numbers two days later; not added twice), `draftCaption` (the scripted agent's caption per platform), `thumbnailIdeas` and `simulatedResult` (deterministic numbers for the simulated screenshot).
 - Workspace (`src/domain/workspace.ts`): `applyScriptChoice` (first run's "How do you write scripts?" sets the long-video and short templates; articles and photos keep theirs), `suggestSources` (scripted public sources by topic, with an honest fallback), `shortNameOf`, `voiceFromAnswers` (three words become a rule; a pasted sample sets sentence length; the creator's own), `AGENT_TOOLS` (the tool names; the status bar and the cde-mcp row count them).
-- `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs).
+- `slips(db, today)`: overdue tasks whose `blocks` WorkBlock is still ahead. Each comes with option builders (film on the next free morning, use stock, move the piece and its outputs). `slipFor(db, today, pieceId)` is one piece's slip: the Mac's Edit tab and the top of the phone's piece page show its options from the same panel, and both resolve it with `resolveSlip`.
+- Changes (`src/domain/changes.ts`): `changedToday(db, today)` (what gets the accent caret, mapped to its receipt), `changePath(change, db, phone)` (where a receipt's Open goes: the thing it changed; with `phone`, the phone's routes, a piece's tab as `?tab=`).
 - `insights(db, today)` (last 30 days): needs at least 5 outputs with results, otherwise returns an empty state. Each insight carries its basis.
 - `boardColumns(pieces, outputs, today)` (Published shows the last 7 days; older pieces stay in Results), `pieceTabs(piece)` (which tabs to show), `defaultTab(piece)` (the tab a card opens on), `outputsLabel(outputs)` ("YouTube, plus a vertical cut and a LinkedIn teaser").
 
@@ -334,7 +346,8 @@ interface CdeApi {
   deleteTopic(id: ID): Promise<void>;
   finishFirstRun(answers: FirstRunAnswers | null): Promise<void>;  // one write: templates, voice, hours, days off, durations, a topic; null = Skip for now
   // agent
-  sendMessage(thread: string, text: string): Promise<void>;   // the reply arrives via subscribe
+  sendMessage(thread: string, text: string): Promise<void>;   // the reply arrives via subscribe; while the Mac is asleep the message is saved as waiting and gets no reply
+  setMacAsleep(asleep: boolean): Promise<void>;                // phone demo: sets meta.macAsleep; waking answers the waiting messages in order, oldest first
   chooseOption(messageId: ID, optionId: 'make' | 'dismissed' | PlacementOption['id']): Promise<void>; // answer a card: a proposal's "make", an overload's option, or "dismissed" (Not now)
   updateProposalRow(messageId: ID, rowId: ID, patch: { ticked?; publishDate?; format? }): Promise<void>;  // user write, no receipt; refused once the card is answered
   stopAgent(thread: string): Promise<void>;                     // Stop during research; nothing half-done is saved
@@ -393,7 +406,9 @@ Scripted and deterministic. It replies after 600 to 1200 ms and streams text in 
 - Board or Calendar, "move … to …": `reschedule`. If the target day is off, ask first.
 - Anything else: a short honest reply: "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Fill my week'."
 
-Each morning (on app load, when the mock date's morning hasn't been processed yet) the agent runs `slips()` and posts any slip to the relevant piece thread and to the board thread.
+Each morning (on app load, when the mock date's morning hasn't been processed yet) the agent runs `slips()` and posts any slip to the relevant piece thread and to the board thread: '"‹task›" is overdue, and it blocks ‹day› for "‹piece›". I've listed your options on its page. Nothing changes until you pick one.' The options are on the piece page on both devices.
+
+Mac asleep (phone demo): `sendMessage` while `meta.macAsleep` is set saves the user's message with `waiting: true` and doesn't start a reply. `setMacAsleep(false)` clears the flag, then takes the waiting messages oldest first: it clears each one's `waiting` and runs the reply to it, one at a time. Before each it reads the db again, so putting the Mac back to sleep stops the loop, and a message already answered (by another wake) is skipped.
 
 ## Seed data: "Mira's studio", today is Sat 12 Dec 2026
 
@@ -444,4 +459,6 @@ Agent changes today: 3 (a reschedule of the morning routine from Thu 17 to Fri 1
 - The db's stored shape is version 10 (`cde.db.v10`; v10 merged an idea's reading and needs into one "before you make it" list and dropped sequel angles; v9 removed plans and ideas' formats and gave ideas notes; v8 removed the per-format brief; v7 gave ideas formats and every piece an idea; footage folders came in v5, v6 dropped the editor setting; M5 added script versions, the article draft and the shot list's kit; M7 added the voice, agent, research and first-run settings); older saved data is replaced by the seed.
 - Saved data with the current version but an older shape (from while the app was being changed) is replaced by the seed on load, instead of crashing a screen. For v10 that includes a `plans` table, or an idea with `formats`, without string `notes`, or without `brief.prep`.
 - "Reset demo data" and "Start empty" wait for the fresh data before moving on, so first run never opens with the old studio's settings.
+- Mac and phone windows stay in step: the store listens for the browser's `storage` event on its key (fired only in the other windows, never the one that saved), reloads the saved db and emits a `changed` event, so the hooks refetch. Saved data that isn't valid is ignored.
+- `?reset=1` resets the demo data on any address, `/m` included, before anything renders, then drops the parameter from the address.
 - `Piece.shootKit` is the shot list's "Kit" field. Its day is the shoot work block; its location and order are derived from the shots.

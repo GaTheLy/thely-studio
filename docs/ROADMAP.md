@@ -64,8 +64,19 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
   - typecheck, lint and tests pass; checked at 1440 × 900 and 1280 × 800.
 
 ### M8. Phone routes
-- `/m/capture`, `/m/share`, `/m/shoot` (today's shoot), `/m/shoot/:pieceId`, `/m/today` at 390 px, using the same mock db.
+- `/m/capture`, `/m/share`, `/m/shoot` (today's shoot), `/m/shoot/:pieceId`, `/m/today` at 390 px, using the same mock db. M8b replaced these three tabs; the old addresses redirect.
 - Done when: keeping a take on the phone route shows "take N of M" on the desktop shot list and in the Edit tab.
+
+### M8b. Phone app
+- The phone as CDE on a smaller screen: tabs Today, Ideas, Board, Calendar, Agent, a + sheet (New idea, Save a link, New chat), the Mac's idea and piece pages stacked, the agent's threads at full screen, and the "Mac asleep" demo. Phone screens hold layout only. Design: `docs/superpowers/specs/2026-12-14-phone-app-design.md`; checklist: `docs/PRODUCT.md` §7.
+- Done when:
+  - on the phone, a slipping piece shows in Today's "needs you", and picking one of its options there (at the top of its piece page) changes the piece as it does on the Mac;
+  - on the phone, the Fill my week proposal in Today's "needs you" opens its thread; changing a row's date there and pressing Make creates the pieces, and the Mac's board shows them with one receipt;
+  - a chat started on the phone from an idea shows in that idea's panel on the Mac, and the other way round;
+  - with the Mac asleep, a message sent from the phone shows "Waiting for your Mac", and is answered after waking it;
+  - an idea's notes, a script block and a caption edited on the phone show on the Mac in the other window without a reload;
+  - a date changed on the phone's Calendar runs the same checks as dragging on the Mac: a teaser moved before its video goes through on both, and the piece's Publish kit flags the link order with the agent's fix (rule 9);
+  - every screen works with the seed data and with Start empty; hit targets at least 44 px; typecheck, lint and tests pass; checked at 390 px wide, and the Mac screens still at 1440 × 900 and 1280 × 800.
 
 ### M9. Polish pass
 - Consistency audit across every screen against `docs/DESIGN.md`, empty and loading states, keyboard pass, copy pass.
@@ -73,6 +84,7 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 ## Phase 2: desktop app and real data
 
 - Electron (main process with Node, the React app as the renderer). Move the mock API behind IPC first, then replace the store with SQLite (Drizzle), with the main process as the only writer.
+- The main process hosts the data and the agent. The renderer and the phone are both clients of `CdeApi`, which becomes the shared contract.
 - A local HTTP API that the agent's MCP server will call.
 - The file system: footage folders, export files, drag and drop.
 
@@ -87,7 +99,7 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 
 - Research: scheduled source checks (feeds, no AI), plus on-demand research using the agent's web tools. Store only a summary and the link. Pages are treated as data, never as instructions.
 - Media: editor timelines from the kept takes in script order (CapCut, Premiere, Final Cut, Resolve), whisper.cpp transcripts, ffmpeg for cuts and previews, timeline export (OTIO, FCPXML, Premiere XML), a CapCut-friendly folder export, sharp for photo crops.
-- Phone companion: capture, share sheet, shoot list with takes, post reminders. It syncs through an encrypted relay, and drafts and footage stay on the Mac.
+- Phone: a React Native (Expo) app redrawing the `/m` screens over the same domain, contract and hooks. It reaches the Mac through an encrypted relay, paired by QR code; drafts and footage stay on the Mac. Push notifications when the agent needs you, a post is due or a shoot starts. Decide then whether phone edits made while the Mac is asleep are queued or refused.
 
 ## Phase 5: accounts and posting
 

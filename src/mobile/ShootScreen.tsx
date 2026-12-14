@@ -27,7 +27,7 @@ export function ShootScreen() {
   if (!db.data) return <Skeleton rows={6} label="Loading the shoot" />;
   const data = db.data;
   const piece = data.pieces[pieceId];
-  if (!piece) return <EmptyState>This piece isn't here any more. <Link to="/m/shoot" className="underline">Back to Shoot</Link></EmptyState>;
+  if (!piece) return <EmptyState>This piece isn't here any more. <Link to="/m" className="underline">Back to Today</Link></EmptyState>;
   const { camera, screen } = shootGroups(data, pieceId);
   const order = [...camera, ...screen];
   // The shot you're on stays put while you film it; with none picked, it's the next one not filmed yet.
@@ -38,7 +38,7 @@ export function ShootScreen() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-0.5">
-        <Text variant="small"><Link to="/m/shoot" className="rounded-tag text-ink-3 hover:text-ink">Shoot</Link></Text>
+        <Text variant="small"><Link to="/m" className="rounded-tag text-ink-3 hover:text-ink">Today</Link></Text>
         <Text as="h1" variant="section">{piece.title}</Text>
         <Text variant="caption" tone="muted" mono>{filmed} of {order.length} filmed</Text>
       </div>

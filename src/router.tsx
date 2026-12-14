@@ -1,10 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from './shell/AppShell';
 import { ErrorScreen } from './shell/ErrorScreen';
-import { CaptureScreen } from './mobile/CaptureScreen';
 import { PhoneShell } from './mobile/PhoneShell';
-import { ShareScreen } from './mobile/ShareScreen';
-import { ShootIndexScreen } from './mobile/ShootIndexScreen';
 import { ShootScreen } from './mobile/ShootScreen';
 import { TodayScreen } from './mobile/TodayScreen';
 import { EmptyState } from './ui/EmptyState';
@@ -30,12 +27,21 @@ export const router = createBrowserRouter([
     element: <PhoneShell />,
     errorElement: <ErrorScreen fullPage />,
     children: [
-      { index: true, element: <Navigate to="capture" replace /> },
-      { path: 'capture', element: <CaptureScreen /> },
-      { path: 'share', element: <ShareScreen /> },
-      { path: 'shoot', element: <ShootIndexScreen /> },
+      { index: true, element: <TodayScreen /> },
+      // Old addresses: Capture and Share live in the + sheet now, and Shoot opens from Today.
+      { path: 'today', element: <Navigate to="/m" replace /> },
+      { path: 'capture', element: <Navigate to="/m?add=idea" replace /> },
+      { path: 'share', element: <Navigate to="/m?add=link" replace /> },
+      { path: 'shoot', element: <Navigate to="/m" replace /> },
       { path: 'shoot/:pieceId', element: <ShootScreen /> },
-      { path: 'today', element: <TodayScreen /> },
+      { path: 'ideas', element: soon('Your ideas come to the phone in a later step.') },
+      { path: 'ideas/finds', element: soon('Finds come to the phone in a later step.') },
+      { path: 'ideas/:ideaId', element: soon('Ideas come to the phone in a later step.') },
+      { path: 'board', element: soon('The board comes to the phone in a later step.') },
+      { path: 'pieces/:id', element: soon('Pieces come to the phone in a later step.') },
+      { path: 'calendar', element: soon('The calendar comes to the phone in a later step.') },
+      { path: 'agent', element: soon('Chats come to the phone in a later step.') },
+      { path: 'agent/:thread', element: soon('Chats come to the phone in a later step.') },
     ],
   },
   {

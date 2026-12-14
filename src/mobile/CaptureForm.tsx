@@ -1,6 +1,5 @@
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { timePart } from '../domain/dates';
 import { useDb } from '../hooks/useDb';
 import { useCreateIdea } from '../hooks/useIdeas';
@@ -14,7 +13,7 @@ const HEARD = [
 ];
 
 /** Capture: type an idea or talk it out. Either way it's a new idea in Ideas, nothing more. */
-export function CaptureScreen() {
+export function CaptureForm() {
   const db = useDb();
   const create = useCreateIdea();
   const [text, setText] = useState('');
@@ -45,7 +44,6 @@ export function CaptureScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Text as="h1" variant="section">Capture</Text>
       <div className="flex flex-col gap-3">
         <Textarea aria-label="Your idea" rows={3} value={text} placeholder="What's the idea?" onChange={(e) => setText(e.target.value)} />
         <div className="flex gap-2">
@@ -83,7 +81,6 @@ export function CaptureScreen() {
           </ListGroup>
         )}
       </Section>
-      <Text variant="caption" tone="muted">Saving a link instead? Share it to CDE from any app, or <Link to="/m/share" className="rounded-tag text-ink underline">paste it here</Link>.</Text>
     </div>
   );
 }

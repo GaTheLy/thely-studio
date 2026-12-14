@@ -7,7 +7,7 @@ import { Button, Card, Field, Input, OutLink, Text, Textarea } from '../ui';
  * The share sheet (simulated): a link from another app, a note, and Save to Finds. In the real app
  * the link arrives from the share sheet; here you paste it.
  */
-export function ShareScreen() {
+export function ShareForm() {
   const save = useSaveFind();
   const [url, setUrl] = useState('');
   const [note, setNote] = useState('');
@@ -16,7 +16,6 @@ export function ShareScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Text as="h1" variant="section">Save a link</Text>
       <Field label="Link"><Input value={url} inputMode="url" placeholder="Paste or share a link" onChange={(e) => { setUrl(e.target.value); setSaved(undefined); }} /></Field>
       {url.trim() && !link && <Text variant="caption" tone="secondary">That isn't a link yet. Paste the full address.</Text>}
       {link && (

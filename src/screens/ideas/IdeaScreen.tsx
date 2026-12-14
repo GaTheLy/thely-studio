@@ -1,18 +1,19 @@
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { STAGE_NAMES } from '../../domain/board';
 import { STAGES } from '../../domain/types';
 import { isMade, piecesOf } from '../../domain/ideas';
-import { useDb, useRestoreRows } from '../../hooks/useDb';
-import { useRemoveIdea, useUpdateIdea } from '../../hooks/useIdeas';
-import { useToast } from '../../shell/Toasts';
-import { Button, EditableText, EmptyState, Select, Skeleton, StageSteps, Text } from '../../ui';
+import { useDb } from '../../hooks/useDb';
+import { useUpdateIdea } from '../../hooks/useIdeas';
+import { Button, EmptyState, Select, Skeleton, StageSteps, Text } from '../../ui';
 import { BriefLists } from './BriefLists';
 import { IdeaLists } from './IdeaLists';
 import { IdeaNotes } from './IdeaNotes';
+import { IdeaTitle } from './IdeaTitle';
 import { MadeAs } from './MadeAs';
 import { MakeItSheet } from './MakeItSheet';
+import { useRemoveIdeaWithUndo } from './useRemoveIdeaWithUndo';
 
 // Where an idea sits in the waterfall: before Queued. Make it is the step onto the board.
 const STEPS = [{ id: 'idea', label: 'Idea' }, ...STAGES.map((s) => ({ id: s, label: STAGE_NAMES[s] }))];
@@ -26,10 +27,7 @@ export function IdeaScreen() {
   const { ideaId = '' } = useParams();
   const db = useDb();
   const update = useUpdateIdea();
-  const remove = useRemoveIdea();
-  const restore = useRestoreRows();
-  const toast = useToast();
-  const navigate = useNavigate();
+  const remove = useRemoveIdeaWithUndo('/ideas');
   const [making, setMaking] = useState(false);
 
   if (!db.data) return <Skeleton rows={8} label="Loading the idea" />;
@@ -48,7 +46,7 @@ export function IdeaScreen() {
         <Text variant="small" tone="muted"><Link to="/ideas" className="rounded-tag hover:text-ink">Ideas{list ? ` / ${list}` : ''}</Link></Text>
         {/* The step onto the board is the page's one primary action, beside the title like a piece's next step. */}
         <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 flex-1"><EditableText key={idea.title} label="Working title" value={idea.title} size="page" onCommit={(title) => title.trim() && set({ title })} /></div>
+          <div className="min-w-0 flex-1"><IdeaTitle idea={idea} /></div>
           <div className="shrink-0 pt-1"><Button variant="primary" icon={ArrowRight} onClick={() => setMaking(true)}>{made ? 'Make another format' : 'Make it'}</Button></div>
         </div>
         <StageSteps steps={STEPS} current="idea" label="Where this idea is" />
@@ -78,20 +76,7 @@ export function IdeaScreen() {
 
       {!made && (
         <div>
-          <Button
-            variant="ghost"
-            icon={Trash2}
-            disabled={remove.isPending}
-            onClick={() =>
-              remove.mutate(idea.id, {
-                onSuccess: (rows) => {
-                  navigate('/ideas');
-                  toast({ text: `Removed "${idea.title}".`, undo: () => void restore.mutateAsync(rows).catch((err: Error) => toast({ text: err.message })) });
-                },
-                onError: (err) => toast({ text: err.message }),
-              })
-            }
-          >
+          <Button variant="ghost" icon={Trash2} disabled={remove.pending} onClick={() => remove.remove(idea)}>
             Remove idea
           </Button>
         </div>

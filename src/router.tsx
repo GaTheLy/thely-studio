@@ -2,6 +2,8 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from './shell/AppShell';
 import { ErrorScreen } from './shell/ErrorScreen';
 import { AgentScreen } from './mobile/AgentScreen';
+import { IdeaPage } from './mobile/IdeaPage';
+import { IdeasScreen } from './mobile/IdeasScreen';
 import { PhoneShell } from './mobile/PhoneShell';
 import { ShootScreen } from './mobile/ShootScreen';
 import { ThreadScreen } from './mobile/ThreadScreen';
@@ -36,9 +38,9 @@ export const router = createBrowserRouter([
       { path: 'share', element: <Navigate to="/m?add=link" replace /> },
       { path: 'shoot', element: <Navigate to="/m" replace /> },
       { path: 'shoot/:pieceId', element: <ShootScreen /> },
-      { path: 'ideas', element: soon('Your ideas come to the phone in a later step.') },
-      { path: 'ideas/finds', element: soon('Finds come to the phone in a later step.') },
-      { path: 'ideas/:ideaId', element: soon('Ideas come to the phone in a later step.') },
+      { path: 'ideas', element: <IdeasScreen tab="ideas" /> },
+      { path: 'ideas/finds', element: <IdeasScreen tab="finds" /> },
+      { path: 'ideas/:ideaId', element: <IdeaPage /> },
       { path: 'board', element: soon('The board comes to the phone in a later step.') },
       { path: 'pieces/:id', element: soon('Pieces come to the phone in a later step.') },
       { path: 'calendar', element: soon('The calendar comes to the phone in a later step.') },

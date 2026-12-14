@@ -2,6 +2,7 @@
 import { addDays, datePart } from './dates';
 import { calendarItems, type CalendarItem } from './calendar';
 import { familyOf } from './format';
+import { filterIdeas, newestFirst, piecesOf } from './ideas';
 import { slips } from './slips';
 import type { ChatMessage, Db, ID, Idea, ISODate, ISODateTime, Output, Piece, Platform, Shot, Task, WorkBlock } from './types';
 
@@ -118,7 +119,15 @@ export function recentThreads(db: Db, limit = 3): { thread: string; title: strin
 
 /** Ideas captured on the phone, newest first. */
 export const recentCaptures = (db: Db, limit = 6): Idea[] =>
-  Object.values(db.ideas).filter((i) => i.fromPhone).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  newestFirst(Object.values(db.ideas).filter((i) => i.fromPhone)).slice(0, limit);
+
+/** The phone's Ideas tab: every idea in the list ('all' for all of them), newest first, with its lists' names and how many pieces it was made as. */
+export const ideaRows = (db: Db, list: string): { idea: Idea; lists: string[]; made: number }[] =>
+  newestFirst(filterIdeas(Object.values(db.ideas), list)).map((idea) => ({
+    idea,
+    lists: idea.listIds.flatMap((id) => db.ideaLists[id]?.name ?? []),
+    made: piecesOf(db, idea).length,
+  }));
 
 /** What the agent is looking at in a thread, worded as the Mac's panel words it ("Context: …"). */
 export function threadContext(db: Db | undefined, thread: string): string {

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { seedDb } from '../api/mock/seed';
-import { agentThreads, daySchedule, needsYou, nextShoot, nextShot, recentCaptures, recentThreads, reminders, shootGroups, takeName, threadContext, threadTitle } from './phone';
+import { agentThreads, daySchedule, ideaRows, needsYou, nextShoot, nextShot, recentCaptures, recentThreads, reminders, shootGroups, takeName, threadContext, threadTitle } from './phone';
+import { filterIdeas } from './ideas';
 import type { ChatChoice, ChatMessage, ProposalRow } from './types';
 
 const T = '2026-12-12';
@@ -98,4 +99,18 @@ test('recent captures: phone ideas only, newest first, up to the limit', () => {
   expect(recentCaptures(db, 2).map((i) => i.id)).toEqual(['b', 'c']);
   expect(recentCaptures(db).map((i) => i.id)).not.toContain('d');
   expect(recentCaptures(db, 99)).toHaveLength(3 + seeded);
+});
+
+test("the Ideas tab: every idea in the list, newest first, with its lists' names and what it was made as", () => {
+  const db = seedDb();
+  const base = db.ideas['idea-morning-routine'];
+  if (!base) throw new Error('idea-morning-routine');
+  db.ideaLists['list-b'] = { id: 'list-b', name: 'Later', createdBy: 'user', createdAt: '2026-12-13T09:00' };
+  db.ideas.n = { ...base, id: 'n', createdAt: '2026-12-13T09:00', listIds: ['list-b', 'gone'], pillarId: undefined };
+  const all = ideaRows(db, 'all');
+  expect(all).toHaveLength(Object.keys(db.ideas).length);
+  expect(all[0]).toEqual({ idea: db.ideas.n, lists: ['Later'], made: 0 });
+  expect(all.find((r) => r.idea.id === 'idea-morning-routine')?.made).toBe(1);
+  expect(ideaRows(db, 'list-b').map((r) => r.idea.id)).toEqual(['n']);
+  expect(filterIdeas(Object.values(db.ideas), 'list-b', 'pillar-habits')).toEqual([]);
 });

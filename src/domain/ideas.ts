@@ -25,6 +25,13 @@ export const isMade = (db: Db, idea: Idea) => piecesOf(db, idea).length > 0;
 /** Order for planning: newest reason first; ideas without a find last. */
 export const planOrder = (ideas: Idea[]) => [...ideas].sort((a, b) => (b.whyNow?.at ?? '').localeCompare(a.whyNow?.at ?? ''));
 
+/** Newest first, by when the idea was added. */
+export const newestFirst = (ideas: Idea[]) => [...ideas].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/** The ideas filed under a list ('all' for every list), and under a pillar when one is picked. */
+export const filterIdeas = (ideas: Idea[], list: string, pillar = '') =>
+  ideas.filter((i) => (list === 'all' || i.listIds.includes(list)) && (!pillar || i.pillarId === pillar));
+
 /** Ideas with nothing made yet, newest reason first. */
 export const toMake = (db: Db) => planOrder(Object.values(db.ideas).filter((i) => !isMade(db, i)));
 

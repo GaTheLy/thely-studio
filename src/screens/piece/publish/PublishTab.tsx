@@ -33,14 +33,14 @@ export function PublishTab({ db, piece }: { db: Db; piece: Piece }) {
 
   return (
     <div className="flex max-w-doc flex-col gap-8">
-      <Banner icon={BellRing}>CDE doesn't post for you yet. At each time your phone gets a reminder with the video and caption ready to copy.</Banner>
+      <Banner icon={BellRing}>CDE doesn't post for you. At each time your phone gets a reminder with the video and caption ready to copy.</Banner>
 
       {problems.map((p) => {
         const from = db.outputs[p.outputId];
         const to = db.outputs[p.targetId];
         if (!from || !to) return null;
         return (
-          <ReviewBar key={p.outputId} actions={<Button size="sm" variant="primary" disabled={fix.isPending} onClick={() => fix.mutate(p.outputId, { onError })}>Fix it</Button>}>
+          <ReviewBar key={p.outputId} actions={<Button size="sm" variant="primary" disabled={fix.isPending} onClick={() => fix.mutate(p.outputId, { onError })}>Fix the order</Button>}>
             {linkProblemSummary(p, from, to)} Until then it should say "{p.reword}", with a task to add the link at {timePart(p.targetAt)} that day.
           </ReviewBar>
         );
@@ -84,7 +84,7 @@ export function PublishTab({ db, piece }: { db: Db; piece: Piece }) {
         <Button variant="primary" icon={BellRing} disabled={toRemind.length === 0 || remind.isPending} onClick={() => remind.mutate(piece.id, { onError })}>
           {toRemind.length === 0 ? 'Reminders are set' : `Set ${toRemind.length} ${toRemind.length === 1 ? 'reminder' : 'reminders'}`}
         </Button>
-        <Text as="span" variant="caption" tone="muted">{toRemind.length > 0 ? 'Each post goes on your phone\'s Today list at its time, and the piece moves to Scheduled.' : 'Tap "I posted it" on each post once it is out.'}</Text>
+        <Text as="span" variant="caption" tone="muted">{toRemind.length > 0 ? 'Each post goes on your phone\'s Today list at its time, and the piece moves to Scheduled.' : 'Press "I posted it" on each post once it is out.'}</Text>
       </div>
     </div>
   );

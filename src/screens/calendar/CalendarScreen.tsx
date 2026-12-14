@@ -79,7 +79,7 @@ export function CalendarScreen() {
       )}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <FormatLegend note="Filled: a post. Outline: shoot, edit or deadline" />
-        <Text variant="small" tone="muted">Times are reminders. CDE does not post for you yet.</Text>
+        <Text variant="small" tone="muted">Times are reminders. CDE doesn't post for you.</Text>
       </div>
     </div>
   );

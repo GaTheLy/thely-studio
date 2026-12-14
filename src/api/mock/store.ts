@@ -18,7 +18,7 @@ export class Tx {
   }
   must<T extends TableName>(table: T, id: ID): Tables[T] {
     const row = this.get(table, id);
-    if (!row) throw new Error(`Couldn't find that ${table.replace(/s$/, '')}. It may have been deleted.`);
+    if (!row) throw new Error("Couldn't find that. It may have been removed.");
     return row;
   }
   put<T extends TableName>(table: T, id: ID, row: Tables[T]) {

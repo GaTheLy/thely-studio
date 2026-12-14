@@ -49,7 +49,7 @@ test('asks before a day off, and only moves on yes', async () => {
   expect((await api.getSnapshot()).outputs['out-nt-youtube']?.scheduledAt).toBe('2026-12-22T19:00');
   await api.sendMessage('board', 'no');
   await settle();
-  expect((await last(api))?.text).toBe('Okay. Nothing moved.');
+  expect((await last(api))?.text).toBe('Nothing moved.');
   await api.sendMessage('board', 'move the note-takers video to Fri 25');
   await settle();
   await api.sendMessage('board', 'yes');

@@ -8,8 +8,8 @@ const HINTS: Record<Stage, string> = {
   writing: 'Scripting, outline, drafting',
   production: 'Shot list and shooting',
   editing: 'Cutting, captions and exports',
-  scheduled: 'Ready. Reminders set on your phone',
-  published: 'Out. Add numbers after 48 hours',
+  scheduled: 'Ready. Reminders are set on your phone.',
+  published: 'Out. Add numbers after 48 hours.',
 };
 
 export function BoardColumn(props: {

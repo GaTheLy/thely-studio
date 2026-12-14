@@ -67,7 +67,7 @@ describe('writes and undo', () => {
 
   test('undo refuses while a later change touched the same thing', async () => {
     const api = fast();
-    await expect(api.undoChange('ch-mr-teaser')).rejects.toThrow('Undo that one first: Teaser says "out Friday" until the video is live.');
+    await expect(api.undoChange('ch-mr-teaser')).rejects.toThrow('Undo that one first: Teaser says "out Friday" until the video is out.');
     await api.undoChange('ch-mr-teaser-draft');
     await api.undoChange('ch-mr-teaser');
     const db = await api.getSnapshot();

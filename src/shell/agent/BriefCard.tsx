@@ -22,7 +22,7 @@ export function BriefCard({ brief, onPlan }: { brief: Find; onPlan?: () => void 
             </li>
           ))}
         </ul>
-        <Text variant="caption" tone="muted">We keep a short summary and the link, never the full page.</Text>
+        <Text variant="caption" tone="muted">CDE keeps a short summary and the link, never the full page.</Text>
         {kept ? (
           <Text variant="small" tone="muted">Kept in Finds.</Text>
         ) : (

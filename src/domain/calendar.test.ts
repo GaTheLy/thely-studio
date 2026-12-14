@@ -34,3 +34,8 @@ test('a week in few characters for the phone', async () => {
   expect(fmtWeek('2026-12-14', '2026-12-20')).toBe('14 to 20 Dec');
   expect(fmtWeek('2026-12-28', '2027-01-03')).toBe('28 Dec to 3 Jan');
 });
+
+test('counts say "1 piece", never "1 pieces"', async () => {
+  const { count } = await import('./dates');
+  expect([count(1, 'piece'), count(3, 'piece'), count(1200, 'word'), count(1, 'day')]).toEqual(['1 piece', '3 pieces', '1,200 words', '1 day']);
+});

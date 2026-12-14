@@ -102,7 +102,7 @@ export function checkPlacement(p: Placement, req: PlanIdea, db: Db, today: ISODa
     if (req.format !== 'short') {
       const short = placeAt({ ...req, format: 'short', platforms: db.settings.templates.short.platforms }, p.publishDate, db, today);
       const shortWeeks = loadsOf(short, taken, db);
-      if (fits(shortWeeks) && !short.tooSoon) options.push({ id: 'smaller', title: 'Make it a short instead', consequence: consequence(shortWeeks, weekly), placement: short });
+      if (fits(shortWeeks) && !short.tooSoon) options.push({ id: 'smaller', title: 'Make it a short video instead', consequence: consequence(shortWeeks, weekly), placement: short });
     }
     options.push({ id: 'anyway', title: 'Make it anyway', consequence: consequence(weeks, weekly), placement: p });
   }

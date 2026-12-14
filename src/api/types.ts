@@ -99,7 +99,11 @@ export interface CdeApi {
 
   // ideas (user writes)
   /** `fromFindId` fills the title and why now from a find; `findIds` links more finds (a follow-up). */
-  createIdea(input: { title: string; pillarId?: ID; notes?: string; fromFindId?: ID; findIds?: ID[]; suggestedFormat?: Format }): Promise<ID>;
+  createIdea(input: { title: string; pillarId?: ID; notes?: string; fromFindId?: ID; findIds?: ID[]; suggestedFormat?: Format; fromPhone?: boolean }): Promise<ID>;
+  /** Phone: a take filmed for a shot (simulated). Its clip joins the piece's footage, named for Match by name. Returns the take id. */
+  recordTake(shotId: ID): Promise<ID>;
+  /** Phone: a link from the share sheet, saved to Finds with your note. */
+  saveFind(input: { url: string; note?: string }): Promise<ID>;
   updateIdea(id: ID, patch: Partial<Pick<Idea, 'title' | 'pillarId' | 'patternId' | 'notes' | 'suggestedFormat'>>): Promise<void>;
   /**
    * Make it: one piece per format, in Queued, with its posts dated at each platform's time,

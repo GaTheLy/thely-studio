@@ -159,10 +159,10 @@ Three tabs: what you make (Content), how you work (Planning), and setting CDE up
 
 ### 7. Phone (`/m/*`, phone-width layout)
 In phase 1 these are routes rendered at 390 px wide, sharing the same mock db.
-- [ ] Capture: hold to talk (simulated), type an idea, recent captures with their state ("In your ideas", "Waiting for your Mac"). A capture is a new idea.
+- [ ] Capture: hold to talk (simulated: the words appear in the box to fix before adding), type an idea, recent captures with their state ("In your ideas"; "Waiting for your Mac" comes with sync in phase 4). A capture is a new idea, marked as from the phone.
 - [ ] Share target (simulated): link preview, note, "Save to Finds", and an honest note when the Mac is asleep.
 - [ ] Shoot day: current shot card ("Filming now · 03, new clips go to this shot"), takes with Keep, Another take, Next shot. Then the shot list grouped by camera and screen recordings, showing kept takes. Tap any shot to film it next.
-- [ ] Today / post reminder: platform, time, video saved, caption with Copy, cover text, "Open Instagram", "I posted it", "Remind me in 30 minutes".
+- [ ] Today / post reminder: only posts with a reminder set (Today, Coming up), each with platform, time, the video file when it's exported, caption with Copy, cover text, "Open Instagram" (the app the post is made in), "I posted it", "Remind me in 30 minutes". A line counts the week's posts with no reminder yet, set from the Mac.
 - [ ] Shoot tab (`/m/shoot`): today's shoot, or the next one, opening `/m/shoot/:pieceId`; an empty state when nothing is scheduled to film.
 - [ ] Bottom tabs: Capture, Shoot, Today. Hit targets at least 44 px.
 

@@ -199,6 +199,8 @@ export interface Idea {
   notes: string;
   /** From the agent, pre-ticked at Make it. */
   suggestedFormat?: Format;
+  /** Captured on the phone (typed or a voice note). */
+  fromPhone?: boolean;
   pillarId?: ID;
   patternId?: ID;
   /** Backed by a find: its reason, source and date. */

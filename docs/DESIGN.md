@@ -65,7 +65,7 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Text` (`variant`: page, section, card, body, reading, reading-lg, small, caption, micro; `tone`: default, secondary, muted, faint; `mono`; `as`). All screen text goes through it.
 - `PageHeader` (title, optional subtitle and actions) and `Section` (section title plus content).
 
-- `Button` (default, primary, ghost; sizes md and sm; icon-only needs `aria-label`). `LinkButton` uses the same styles on `<a>`.
+- `Button` (default, primary, ghost; sizes lg, md and sm; lg is the phone's 44 px tap target; icon-only needs `aria-label`). `LinkButton` uses the same styles on a router link; `ExternalButton` on a link that opens another site or app in a new tab ("Open Instagram").
 - `Segmented` (pressed state: a white segment with a ring, on a `sunken` track).
 - `Tabs` (underline: 2 px `ink` under the current tab; a count in mono `ink-3` after the label; a `locked` page tab is `ink-4` with a lock and says when it opens). Two modes: with `to` on every item they are links (piece and workspace tabs are URLs); otherwise an ARIA tablist with arrow keys, Home and End.
 - `Chip` (platform or output label: 20 px high, `raised`, 12 px `ink-2`; long labels end in … and show in full on hover; `onRemove` adds a small × for removable tags like days off, sources and words to avoid) and `TrayChip` (an outlined white pill with a format dot; an unscheduled post you can drag).

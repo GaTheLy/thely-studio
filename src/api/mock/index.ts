@@ -9,6 +9,7 @@ import { fixLinkOrder, readScreenshot } from './toolsPublish';
 import { chooseFolder } from './folders';
 import { userWrites } from './writes';
 import { ideaWrites } from './writesIdeas';
+import { phoneWrites } from './writesPhone';
 
 export interface MockOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -28,7 +29,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
   const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });
-  const writes = { ...userWrites(store), ...ideaWrites(store, today) };
+  const writes = { ...userWrites(store), ...ideaWrites(store, today), ...phoneWrites(store) };
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
     async (...a: A): Promise<R> => {

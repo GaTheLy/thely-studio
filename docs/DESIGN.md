@@ -54,8 +54,9 @@ Text on tints uses the `-text` variant, for contrast. Never invent a new colour;
 - The phone frame (`src/mobile/PhoneShell.tsx`): a `w-phone` column on `surface`, centred on `bg`, with a `shadow-ring`; pages scroll inside it with 16 px padding. Bottom tabs (Today, Ideas, Board, Calendar, Agent): a 20 px icon over a caption label, `ink` when current, `ink-3` otherwise, above a 1 px `border-line`. The + is an icon-only primary `Button size="lg"` ("Add") 16 px from the bottom right of the page, on Today, Ideas and Board only. Phone rows that open something (an idea, a piece, a thread) are whole-row links at least 44 px tall with a chevron. Sheets on the phone rise from the bottom by themselves (see `Sheet`).
 - Both side panels can be hidden: a close button in the sidebar's logo row and in the agent panel's header, and a small "Show" button in that top corner of the page to bring it back. The choice is remembered per viewer (localStorage), and it changes nothing else: receipts stay in the change log and carets stay on the things they mark.
 - Main content padding 32. Reading columns: Ideas max 720 (`max-w-ideas`), doc page max 680 (`max-w-doc`).
+- **Page layout.** A screen's root is a column with `gap-6` between its header and sections; a `Section` keeps `gap-4` inside. The Ideas list, Finds, an idea page, Workspace and Welcome sit in `max-w-ideas`. Piece tabs made of prose or forms (Research, Edit, Publish kit, Results) sit in `max-w-doc`; tabs that are tables or grids (Script in Two columns or Timed, Shot list, Photos) and the Board and Calendar use the full width. A detail page starts with a `PageHeader` whose `back` is a `BackLink` ("‹ Board", "‹ Ideas").
 - Spacing is Tailwind's 4 px multiplier: `p-1` is 4 px, `p-8` is 32 px.
-- Nav rows 32 px high. Buttons 36 px (small 28 px). Phone hit targets at least 44 px.
+- Nav rows 36 px high (`h-9`, the same as a button). Buttons 36 px (small 28 px). Phone hit targets at least 44 px.
 
 ## Components (`src/ui`)
 
@@ -63,9 +64,9 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 
 **What screens may write themselves:** layout only (`flex`, `grid`, `gap-*`, `p-*`, `w-*`, `max-w-*`, `items-*`). Colour, type, radius and shadow always come from a component.
 
-- `PageHeader` takes a `meta` count shown in mono beside the title ("11 pieces · 23 posts"), and a title that can mix tones ("December" plus a muted "2026").
 - `Text` (`variant`: page, section, card, body, reading, reading-lg, small, caption, micro; `tone`: default, secondary, muted, faint; `mono`; `as`). All screen text goes through it.
-- `PageHeader` (title, optional subtitle and actions) and `Section` (section title plus content).
+- `PageHeader` (title, a `meta` count in mono beside it ("11 pieces · 23 posts"), a small muted subtitle under it, actions on the right, and `back` above it for a detail page) and `Section` (section title plus content).
+- `TextLink` (the one inline link style: ink, underline on hover; `to` for the app, `href` for outside pages, which open in a new tab), `BackLink` ("‹ Board", small and muted, the way back from a detail page) and `Disclosure` (every show / hide toggle: a small ghost button with a chevron that turns, `aria-expanded`).
 
 - `Button` (default, primary, ghost; sizes lg, md and sm; lg is the phone's 44 px tap target; icon-only needs `aria-label`). `LinkButton` uses the same styles on a router link; `ExternalButton` on a link that opens another site or app in a new tab ("Open Instagram").
 - `Segmented` (pressed state: a white segment with a ring, on a `sunken` track; 44 px tall on the phone).
@@ -101,9 +102,9 @@ Build these first. Screens use nothing else. Import them from `src/ui` (one barr
 - `Progress` (a 4 px bar).
 - `Banner` (`raised` background, an icon and a sentence; for system notes like "CDE doesn't post for you yet").
 - `DecisionCard` (a radio card: title plus consequence text; used for slips, overload choices, script style on first run), inside a `DecisionGroup` (a fieldset with the question as its legend).
-- `EmptyState` (one plain sentence about what will appear and when; no illustration; an optional action).
+- `EmptyState` (one plain sentence about what will appear and when; no illustration; an optional action, usually the one thing that fills it). `size="sm"` for narrow places (a board column, a research list). `LoadError` is the screen a failed load shows: "Couldn't load this. Reload to try again." with Reload.
 - `Skeleton` (grey rows in `raised` while data loads; announced as a status).
-- `Sheet` (a right-side drawer: New idea, Make it, Posts, the change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener. On the phone's pages (`/m`) it rises from the bottom instead, by itself, so no caller can forget: from the bottom of the 390 px phone column (`w-phone`, rounded top corners), as tall as its content and never taller than the screen (the phone's + sheet, and Make it and New idea there).
+- `Sheet` (a right-side drawer: New idea, Make it, Posts, the change log). A native `<dialog>`: focus is trapped, Escape and a backdrop click close it, focus returns to the opener. On the phone's pages (`/m`) it rises from the bottom instead, by itself, so no caller can forget. A `footer` holds the sheet's actions (primary first) and adds Cancel beside them; a field marked `data-autofocus` gets focus when it opens. On the phone it rises from the bottom of the 390 px phone column (`w-phone`, rounded top corners), as tall as its content and never taller than the screen (the phone's + sheet, and Make it and New idea there).
 - `Kbd`.
 - `Message` (a chat message: the user's in a `raised` bubble on the right, the agent's as plain text with receipts under it), `MessageTime` ("Today, 16:42", centred mono, where a day starts) and `Composer` (`initialText` starts it filled, e.g. "Research: "; one box: "Message the agent", then the mono context line and a black Send button; Enter sends, Shift+Enter adds a line). With `voice` (the phone's thread) a ghost `MicButton` sits before Send, and while listening the context line reads "Listening… 0:03 Let go when you're done."; what's heard is added to the box.
 - `MicButton` (hold to talk, simulated: press and hold, let go to stop; Enter or Space starts and a second press stops, for keyboards; `aria-pressed` while listening). Full size it's a `Button size="lg"` reading "Hold to talk" / "Listening… 0:03" (New idea on the phone); `compact` is icon only (Mic, Square while listening), in the `Composer`. It takes a `Voice` (`listening`, `start`, `stop`), which `useSimulatedVoice` gives.

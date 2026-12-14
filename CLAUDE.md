@@ -50,6 +50,7 @@ src/
 
 Rules:
 - Screens never import from `api/mock`. They use hooks, and hooks use `CdeApi`.
+- Phone screens hold layout only. Rules and data go through `src/domain` and hooks, so the phase 4 native app only redraws them.
 - Business rules (capacity, days off, what goes on the calendar, the rule that a teaser can't go out before what it links to) live in `src/domain` as pure functions with tests. The mock backend and the UI both call them. They must not be duplicated inside components.
 - Every write through `CdeApi` that the agent makes produces an `AgentChange` record with an undo patch. User writes don't create receipts.
 - The mock db persists to localStorage and has a "Reset demo data" action (in Workspace > Setup > Advanced, and on `?reset=1`).
@@ -106,7 +107,7 @@ These came out of two rounds of review with a working creator. Each one fixed a 
 - Works with the seed data and with an empty state (Workspace > Setup > Advanced > "Start empty").
 - Every agent change on it shows a receipt and can be undone.
 - Meets its checklist in `docs/PRODUCT.md`.
-- You opened it in the browser and checked it at 1440 × 900 and at 1280 × 800.
+- You opened it in the browser and checked it at 1440 × 900 and at 1280 × 800 (a phone screen at 390 px wide).
 
 ## Reference
 

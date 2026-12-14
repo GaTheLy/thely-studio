@@ -17,8 +17,8 @@ export function applyScriptChoice(templates: Settings['templates'], choice: Scri
   const v = video[choice];
   return {
     ...templates,
-    'long-video': { ...templates['long-video'], ...v, times: choice === 'timed' ? 'estimated' : 'off' },
-    short: { ...templates.short, ...v, times: choice === 'timed' ? 'estimated' : 'off' },
+    'long-video': { ...templates['long-video'], ...v },
+    short: { ...templates.short, ...v },
   };
 }
 

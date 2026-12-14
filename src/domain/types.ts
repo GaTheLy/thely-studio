@@ -281,14 +281,12 @@ export interface Settings {
   readingWordsPerSecond: number;
   /** basedOn null = starting guess */
   durations: Record<Format, { hours: number; spreadDays: number; basedOn: number | null }>;
-  templates: Record<Format, { scriptStyle: ScriptStyle; shotList: boolean; times: 'estimated' | 'off'; platforms: Platform[] }>;
+  templates: Record<Format, { scriptStyle: ScriptStyle; shotList: boolean; platforms: Platform[] }>;
   advanced: { showTerminal: boolean; showToolCount: boolean };
-  phone: { paired: boolean; name?: string; lastSync?: ISODateTime; features: { share: boolean; voiceNotes: boolean; shootLists: boolean } };
+  phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
   /** How the agent runs. CDE never sees the login; Claude Code handles it. */
   agent: { mode: 'plan' | 'api-key'; signedIn: boolean };
   voice: BrandVoice;
-  /** How often sources are checked for new finds. */
-  researchEvery: 'morning' | 'twice' | 'weekly';
   /** False until first run is done (or skipped). */
   firstRunDone: boolean;
   footageFolder: string;

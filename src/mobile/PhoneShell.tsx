@@ -33,14 +33,17 @@ export function PhoneShell() {
   const setAdd = (value: string | null) =>
     setParams((p) => { if (value === null) p.delete('add'); else p.set('add', value); return p; }, { replace: true });
 
+  const plus = PLUS_ON.includes(pathname.replace(/\/$/, ''));
+
   return (
     <div className="flex h-full justify-center bg-bg">
       <div className="flex h-full w-phone flex-col bg-surface shadow-ring">
         <div className="relative min-h-0 flex-1">
-          <main className="h-full overflow-auto p-4 pb-20">
+          {/* Room under the page for the + button, where it shows. */}
+          <main className={`h-full overflow-auto p-4 ${plus ? 'pb-20' : ''}`}>
             <Outlet />
           </main>
-          {PLUS_ON.includes(pathname.replace(/\/$/, '')) && (
+          {plus && (
             <div className="absolute right-4 bottom-4">
               <Button size="lg" variant="primary" icon={Plus} aria-label="Add" onClick={() => setAdd('')} />
             </div>

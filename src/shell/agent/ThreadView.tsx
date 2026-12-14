@@ -55,7 +55,7 @@ export function ThreadView({ thread, context, body }: { thread: string; context:
             const briefs = (m.attachments ?? []).flatMap((a) => (a.kind === 'brief' && data.finds[a.id] ? [data.finds[a.id]] : []));
             const newDay = i === 0 || list[i - 1]?.at.slice(0, 10) !== m.at.slice(0, 10);
             return (
-              <div key={m.id} className="flex flex-col gap-5">
+              <div key={m.id} id={m.id} className="flex flex-col gap-5">
                 {newDay && <MessageTime>{`${m.at.startsWith(today) ? 'Today' : fmtDay(m.at.slice(0, 10))}, ${timePart(m.at)}`}</MessageTime>}
                 <Message
                   role={m.role}

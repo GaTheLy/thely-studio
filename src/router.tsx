@@ -1,8 +1,10 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from './shell/AppShell';
 import { ErrorScreen } from './shell/ErrorScreen';
+import { AgentScreen } from './mobile/AgentScreen';
 import { PhoneShell } from './mobile/PhoneShell';
 import { ShootScreen } from './mobile/ShootScreen';
+import { ThreadScreen } from './mobile/ThreadScreen';
 import { TodayScreen } from './mobile/TodayScreen';
 import { EmptyState } from './ui/EmptyState';
 import { KitScreen } from './screens/kit/KitScreen';
@@ -40,8 +42,8 @@ export const router = createBrowserRouter([
       { path: 'board', element: soon('The board comes to the phone in a later step.') },
       { path: 'pieces/:id', element: soon('Pieces come to the phone in a later step.') },
       { path: 'calendar', element: soon('The calendar comes to the phone in a later step.') },
-      { path: 'agent', element: soon('Chats come to the phone in a later step.') },
-      { path: 'agent/:thread', element: soon('Chats come to the phone in a later step.') },
+      { path: 'agent', element: <AgentScreen /> },
+      { path: 'agent/:thread', element: <ThreadScreen /> },
     ],
   },
   {

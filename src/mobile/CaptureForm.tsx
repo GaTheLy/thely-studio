@@ -24,7 +24,7 @@ export function CaptureForm() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <Textarea aria-label="Your idea" rows={3} value={text} placeholder="What's the idea?" onChange={(e) => setText(e.target.value)} />
+        <Textarea data-autofocus aria-label="Your idea" rows={3} value={text} placeholder="What's the idea?" onChange={(e) => setText(e.target.value)} />
         <div className="flex gap-2">
           <MicButton voice={voice} onHeard={setText} />
           <span className="flex-1" />

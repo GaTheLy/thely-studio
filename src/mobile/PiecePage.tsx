@@ -11,7 +11,7 @@ import { PublishTab } from '../screens/piece/publish/PublishTab';
 import { ResearchTab } from '../screens/piece/ResearchTab';
 import { ResultsTab } from '../screens/piece/results/ResultsTab';
 import { ScriptTab } from '../screens/piece/ScriptTab';
-import { EmptyState, LinkButton, LoadError, Section, Skeleton, Tabs, Text } from '../ui';
+import { EmptyState, LinkButton, LoadError, Section, Skeleton, TabPanel, Tabs, Text } from '../ui';
 
 /** The shot list on the phone: read only, with Start filming. Building or reordering it is Mac only. */
 function Shots({ db, piece }: { db: Db; piece: Piece }) {
@@ -69,8 +69,9 @@ export function PiecePage() {
       </div>
       {slip && <SlipPanel key={slip.id} slip={slip} />}
       <div className="-mx-4 overflow-x-auto px-4">
-        <Tabs label="Piece" value={tab} onChange={(t) => setParams((p) => { p.set('tab', t); return p; }, { replace: true })} items={tabs.map((t) => ({ id: t, label: TAB_NAMES[t] }))} />
+        <Tabs label="Piece" panel="piece-tab" value={tab} onChange={(t) => setParams((p) => { p.set('tab', t); return p; }, { replace: true })} items={tabs.map((t) => ({ id: t, label: TAB_NAMES[t] }))} />
       </div>
+      <TabPanel id="piece-tab" value={tab}>
       {(tab === 'script' || tab === 'draft') && <ScriptTab db={data} piece={piece} phone />}
       {tab === 'shots' && <Shots db={data} piece={piece} />}
       {tab === 'photos' && <Text tone="secondary">Open this on your Mac. It works with the photo files there.</Text>}
@@ -78,6 +79,7 @@ export function PiecePage() {
       {tab === 'edit' && <Text tone="secondary">Open this on your Mac. It works with the footage files there.</Text>}
       {tab === 'publish' && <PublishTab db={data} piece={piece} />}
       {tab === 'results' && <ResultsTab db={data} piece={piece} />}
+      </TabPanel>
     </div>
   );
 }

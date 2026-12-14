@@ -110,7 +110,7 @@ export function EditableText({
       data-placeholder={placeholder}
       onBlur={commit}
       onKeyDown={onKeyDown}
-      className={`-mx-1 rounded-tag px-1 whitespace-pre-wrap outline-none touch:min-h-touch hover:bg-bg focus:bg-surface focus:ring-2 focus:ring-line-focus ${TONE[tone]} ${SIZE[size]} ${change ? CHANGE[change] : ''}`}
+      className={`-mx-1 rounded-tag px-1 whitespace-pre-wrap touch:min-h-touch hover:bg-bg focus:bg-surface ${TONE[tone]} ${SIZE[size]} ${change ? CHANGE[change] : ''}`}
     />
   );
 }

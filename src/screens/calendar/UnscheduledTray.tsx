@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router';
 import { PLATFORM_NAMES } from '../../domain/board';
 import { unscheduledOutputs } from '../../domain/calendar';
 import { addDays } from '../../domain/dates';
@@ -11,6 +12,7 @@ import { startDrag, Text, TrayChip } from '../../ui';
  * it and press Alt with ↓ to put it on tomorrow.
  */
 export function UnscheduledTray({ db, today, onSchedule }: { db: Db; today: ISODate; onSchedule: (outputId: string, date: ISODate) => void }) {
+  const navigate = useNavigate();
   const items = unscheduledOutputs(db).filter((o) => db.pieces[o.pieceId]?.stage !== 'published');
   return (
     <section aria-label="Unscheduled" className="flex h-11 shrink-0 items-center gap-3">
@@ -31,9 +33,13 @@ export function UnscheduledTray({ db, today, onSchedule }: { db: Db; today: ISOD
                   <TrayChip
                     family={familyOf(piece.format)}
                     title={`${piece.title} · ${o.label} · ${PLATFORM_NAMES[o.platform]}`}
-                    aria-label={`${piece.title}, ${o.label}, not scheduled. Drag onto a day, or press Alt and Down arrow for tomorrow.`}
+                    aria-label={`${piece.title}, ${o.label}, not scheduled. Drag onto a day, press Alt and Down arrow for tomorrow, or Enter to pick a date in its Publish kit.`}
                     onDragStart={(e) => startDrag(e, { kind: 'output', id: o.id })}
                     onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(`/pieces/${piece.id}/publish`);
+                      }
                       if (e.altKey && e.key === 'ArrowDown') {
                         e.preventDefault();
                         onSchedule(o.id, addDays(today, 1));

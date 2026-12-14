@@ -43,7 +43,10 @@ export function CalendarEntry({
   const family = entryFamily(item);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') return onOpen();
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      return onOpen();
+    }
     if (!e.altKey) return;
     const days = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     const up = { ArrowUp: -1, ArrowDown: 1 }[e.key];
@@ -61,7 +64,7 @@ export function CalendarEntry({
     role: 'button',
     tabIndex: 0,
     draggable: true,
-    'aria-label': `${head}, ${item.title}, ${fmtDay(item.date)}${changed ? ', changed by the agent' : ''}`,
+    'aria-label': `${head}, ${item.title}, ${fmtDay(item.date)}${changed ? ', changed by the agent' : ''}. Alt and arrow keys move it.`,
     title: `${head} · ${item.title}`,
     onDragStart: (e: React.DragEvent) => startDrag(e, { kind: isPost ? 'output' : 'block', id: item.id }),
     onClick: onOpen,

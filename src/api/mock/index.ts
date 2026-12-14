@@ -113,8 +113,12 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       });
       if (asleep) return;
       const waiting = Object.values(store.read().messages).filter((m) => m.waiting).sort((a, b) => a.at.localeCompare(b.at));
-      for (const m of waiting) {
-        store.write((tx) => tx.update('messages', m.id, { waiting: undefined }));
+      for (const { id } of waiting) {
+        // Re-read: a sleep/wake while an earlier reply ran may have stopped or taken over this loop.
+        if (store.read().meta.macAsleep) return;
+        const m = store.read().messages[id];
+        if (!m?.waiting) continue;
+        store.write((tx) => tx.update('messages', id, { waiting: undefined }));
         await agent.reply(m.thread, m.text);
       }
     }),

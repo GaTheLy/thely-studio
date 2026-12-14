@@ -10,7 +10,7 @@ export function Chip({ children, family, onRemove, label }: { children: ReactNod
       {family && <FormatDot family={family} />}
       <span className="truncate">{children}</span>
       {onRemove && (
-        <button type="button" onClick={onRemove} aria-label={`Remove ${label ?? (typeof children === 'string' ? children : '')}`} className="-mr-1 inline-flex size-4 items-center justify-center rounded-tag text-ink-3 hover:bg-hover hover:text-ink">
+        <button type="button" onClick={onRemove} aria-label={`Remove ${label ?? (typeof children === 'string' ? children : '')}`} className="tap -mr-1 inline-flex size-4 items-center justify-center rounded-tag text-ink-3 hover:bg-hover hover:text-ink">
           <X size={12} strokeWidth={2} aria-hidden />
         </button>
       )}

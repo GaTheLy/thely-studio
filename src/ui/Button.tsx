@@ -21,7 +21,7 @@ const ICON_ONLY: Record<Size, string> = { lg: 'w-11 px-0', md: 'w-9 px-0', sm: '
 export function buttonClass(variant: Variant = 'default', size: Size = 'md', iconOnly = false) {
   return `inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap select-none disabled:pointer-events-none disabled:text-ink-4 disabled:shadow-ring ${
     variant === 'primary' ? 'disabled:bg-raised' : ''
-  } ${VARIANT[variant]} ${SIZE[size]} ${iconOnly ? ICON_ONLY[size] : ''}`;
+  } ${VARIANT[variant]} ${SIZE[size]} ${iconOnly ? `${ICON_ONLY[size]} touch:min-w-touch` : ''} touch:min-h-touch`;
 }
 
 interface Common {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { fmtDay } from '../../domain/dates';
 import type { Db } from '../../domain/types';
 import { useSendMessage } from '../../hooks/useDb';
@@ -7,14 +8,14 @@ import { NewIdeaSheet, type NewIdeaInitial } from './NewIdeaSheet';
 
 /**
  * Every find and research brief. "Make it an idea" opens New idea with the find filled in; "Talk about this" asks the agent.
- * `phone` stacks each row, uses the phone's 44 px buttons, opens New idea from the bottom and goes to the phone's idea page.
+ * `phone` stacks each row, opens New idea from the bottom and goes to the phone's idea page and conversation.
  */
 export function FindsList({ db, phone = false }: { db: Db; phone?: boolean }) {
   const send = useSendMessage();
+  const navigate = useNavigate();
   const [from, setFrom] = useState<NewIdeaInitial>();
   const used = new Set(Object.values(db.ideas).flatMap((i) => i.findIds));
   const finds = Object.values(db.finds).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-  const size = phone ? 'lg' : 'sm';
 
   return (
     <>
@@ -35,12 +36,22 @@ export function FindsList({ db, phone = false }: { db: Db; phone?: boolean }) {
                   <Chip>Already an idea</Chip>
                 ) : (
                   f.kind === 'find' && (
-                    <Button size={size} onClick={() => setFrom({ title: f.title, fromFindId: f.id })}>
+                    <Button size="sm" onClick={() => setFrom({ title: f.title, fromFindId: f.id })}>
                       Make it an idea
                     </Button>
                   )
                 )}
-                <Button size={size} variant="ghost" onClick={() => send.mutate({ thread: 'ideas', text: `Tell me about "${f.title}"` })}>Talk about this</Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    send.mutate({ thread: 'ideas', text: `Tell me about "${f.title}"` });
+                    // The phone has no agent panel beside the list, so it opens the conversation.
+                    if (phone) navigate('/m/agent/ideas');
+                  }}
+                >
+                  Talk about this
+                </Button>
               </div>
             </div>
           ))}

@@ -41,7 +41,7 @@ export function LinkField({ url, label, onCommit }: { url?: string; label: strin
             if (e.key === 'Enter') { e.preventDefault(); save(); }
             if (e.key === 'Escape') { setDraft(null); setBad(false); }
           }}
-          className="h-7 w-56 rounded-control bg-surface px-2 text-caption text-ink shadow-ring-strong placeholder:text-ink-4"
+          className="h-7 w-56 rounded-control bg-surface px-2 text-caption text-ink shadow-ring-strong placeholder:text-ink-4 touch:min-h-touch"
         />
         {bad && <span className="text-caption text-ink-2">That isn't a link. Paste the full address.</span>}
       </span>
@@ -59,7 +59,7 @@ export function LinkField({ url, label, onCommit }: { url?: string; label: strin
 /** A link out of CDE: the site, short, in mono, opening in a new tab. */
 export function OutLink({ url }: { url: string }) {
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit min-w-0 items-center gap-1 rounded-tag font-mono text-caption text-ink-2 hover:text-ink hover:underline">
+    <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit min-w-0 items-center gap-1 rounded-tag font-mono touch:min-h-touch text-caption text-ink-2 hover:text-ink hover:underline">
       <ExternalLink size={12} strokeWidth={1.75} aria-hidden className="shrink-0" />
       <span className="max-w-48 truncate">{linkLabel(url)}</span>
       <span className="sr-only">(opens in a new tab)</span>

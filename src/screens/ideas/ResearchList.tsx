@@ -57,8 +57,8 @@ export function ResearchList({ title, items, empty, addLabel, subLabel, numbered
                 </div>
                 {subLabel && <EditableText label={`${subLabel}, line ${i + 1}`} value={item.sub ?? ''} placeholder={`Add ${subLabel.toLowerCase()}`} size="caption" tone="muted" onCommit={(sub) => sub.trim() !== (item.sub ?? '') && actions.edit(item.id, { sub: sub.trim() })} />}
               </div>
-              {/* A link shows when there is one; "Add link" only on hover or keyboard focus, so the list stays quiet. */}
-              <span className={item.url ? 'shrink-0' : 'shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100'}>
+              {/* A link shows when there is one; "Add link" only on hover or keyboard focus, so the list stays quiet. A phone has no hover, so there it always shows. */}
+              <span className={item.url ? 'shrink-0' : 'shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100'}>
                 <LinkField url={item.url} label={item.text} onCommit={(url) => actions.edit(item.id, { url: url ?? null })} />
               </span>
               <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Remove "${item.text}"`} onClick={() => remove(item, i)} />

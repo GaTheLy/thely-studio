@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import './tokens.css';
 
+/* `touch:` styles apply only inside the phone shell ([data-touch]), so the Mac never sees them. */
+@custom-variant touch (&:where([data-touch] *));
+
 @layer base {
   html,
   body,

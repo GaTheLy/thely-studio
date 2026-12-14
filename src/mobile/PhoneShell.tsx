@@ -36,31 +36,34 @@ export function PhoneShell() {
 
   const plus = PLUS_ON.includes(pathname.replace(/\/$/, ''));
 
+  // data-touch: everything inside, sheets and toasts too, gets the phone's 44 px tap targets (see `touch:` and `tap`).
   return (
-    <ToastHost>
-      <div className="flex h-full justify-center bg-bg">
-        <div className="flex h-full w-phone flex-col bg-surface shadow-ring">
-          <div className="relative min-h-0 flex-1">
-            {/* Room under the page for the + button, where it shows. */}
-            <main className={`h-full overflow-auto p-4 ${plus ? 'pb-20' : ''}`}>
-              <Outlet />
-            </main>
-            {plus && (
-              <div className="absolute right-4 bottom-4">
-                <Button size="lg" variant="primary" icon={Plus} aria-label="Add" onClick={() => setAdd('')} />
-              </div>
-            )}
+    <div data-touch className="h-full">
+      <ToastHost>
+        <div className="flex h-full justify-center bg-bg">
+          <div className="flex h-full w-phone flex-col bg-surface shadow-ring">
+            <div className="relative min-h-0 flex-1">
+              {/* Room under the page for the + button, where it shows. */}
+              <main className={`h-full overflow-auto p-4 ${plus ? 'pb-20' : ''}`}>
+                <Outlet />
+              </main>
+              {plus && (
+                <div className="absolute right-4 bottom-4">
+                  <Button size="lg" variant="primary" icon={Plus} aria-label="Add" onClick={() => setAdd('')} />
+                </div>
+              )}
+            </div>
+            <nav aria-label="Phone" className="flex border-t border-line">
+              <Tab to="/m" end icon={House} label="Today" />
+              <Tab to="/m/ideas" icon={Lightbulb} label="Ideas" />
+              <Tab to="/m/board" icon={Columns3} label="Board" />
+              <Tab to="/m/calendar" icon={Calendar} label="Calendar" />
+              <Tab to="/m/agent" icon={MessageSquare} label="Agent" />
+            </nav>
           </div>
-          <nav aria-label="Phone" className="flex border-t border-line">
-            <Tab to="/m" end icon={House} label="Today" />
-            <Tab to="/m/ideas" icon={Lightbulb} label="Ideas" />
-            <Tab to="/m/board" icon={Columns3} label="Board" />
-            <Tab to="/m/calendar" icon={Calendar} label="Calendar" />
-            <Tab to="/m/agent" icon={MessageSquare} label="Agent" />
-          </nav>
+          <PlusSheet open={add !== null} initial={CHOICES.find((c) => c === add)} onClose={() => setAdd(null)} />
         </div>
-        <PlusSheet open={add !== null} initial={CHOICES.find((c) => c === add)} onClose={() => setAdd(null)} />
-      </div>
-    </ToastHost>
+      </ToastHost>
+    </div>
   );
 }

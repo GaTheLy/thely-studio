@@ -26,7 +26,6 @@ export function IdeasScreen({ tab }: { tab: Tab }) {
       <Text as="h1" variant="section">Ideas</Text>
       <Segmented<Tab>
         label="Ideas or finds"
-        size="lg"
         value={tab}
         onChange={(t) => navigate(t === 'finds' ? '/m/ideas/finds' : '/m/ideas')}
         options={[{ value: 'ideas', label: 'Ideas' }, { value: 'finds', label: 'Finds' }]}
@@ -35,7 +34,7 @@ export function IdeasScreen({ tab }: { tab: Tab }) {
         <>
           {lists.length > 0 && (
             <div className="-mx-4 overflow-x-auto px-4">
-              <Segmented label="List" size="lg" value={list} onChange={setPicked} options={[{ value: 'all', label: 'All' }, ...lists.map((l) => ({ value: l.id, label: l.name }))]} />
+              <Segmented label="List" value={list} onChange={setPicked} options={[{ value: 'all', label: 'All' }, ...lists.map((l) => ({ value: l.id, label: l.name }))]} />
             </div>
           )}
           {rows.length === 0 ? (

@@ -10,7 +10,12 @@ test("a receipt opens what it changed: Mac paths on the Mac, the phone's pages o
   const piece = change({ kind: 'piece', id: 'piece-morning-routine' });
   expect(changePath(piece, db)).toBe('/pieces/piece-morning-routine/edit');
   expect(changePath(piece, db, true)).toBe('/m/pieces/piece-morning-routine?tab=edit');
+  // A post's receipt opens the Publish tab on the phone once the piece has one; before that, the stage's tab.
   expect(changePath(change({ kind: 'output', id: 'out-mr-youtube' }), db, true)).toBe('/m/pieces/piece-morning-routine?tab=edit');
+  expect(changePath(change({ kind: 'output', id: 'out-mr-youtube' }), db)).toBe('/pieces/piece-morning-routine/edit');
+  const ready = Object.values(db.outputs).find((o) => o.pieceId === 'piece-phone-grey');
+  if (!ready) throw new Error('seed has no output on piece-phone-grey');
+  expect(changePath(change({ kind: 'output', id: ready.id }), db, true)).toBe(`/m/pieces/${ready.pieceId}?tab=publish`);
   expect(changePath(change({ kind: 'shot', id: 'shot-sc-01' }), db, true)).toBe('/m/pieces/piece-shortcut?tab=shots');
   expect(changePath(change({ kind: 'script', id: 'piece-year-daily' }), db)).toBe('/pieces/piece-year-daily/draft');
   expect(changePath(change({ kind: 'script', id: 'piece-year-daily' }), db, true)).toBe('/m/pieces/piece-year-daily?tab=draft');

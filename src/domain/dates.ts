@@ -5,6 +5,7 @@ const toDate = (d: ISODate) => new Date(`${d}T00:00:00Z`);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const addDays = (d: ISODate, n: number): ISODate => {
@@ -48,3 +49,10 @@ export const shiftMonth = (m: string, n = 1) => {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)) - 1 + n, 1));
   return d.toISOString().slice(0, 7);
 };
+
+/** A date as the address carries it: "2026-12-14". */
+export const isDate = (s: string | null): s is ISODate => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+/** "2026-12" → "December". */
+export const monthName = (m: string) => MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? '';
+/** "2026-12" → "December 2026". */
+export const fmtMonth = (m: string) => `${monthName(m)} ${m.slice(0, 4)}`;

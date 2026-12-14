@@ -44,9 +44,9 @@ export function IdeaPage() {
       {/* Keyed by the saved notes too, so an Undo or a change on the Mac shows in the field. */}
       <IdeaNotes key={`${idea.id}:${idea.notes}`} idea={idea} />
       <BriefLists idea={idea} />
-      {pieces.length > 0 && <MadeAs db={data} ideaTitle={idea.title} pieces={pieces} base="/m" />}
+      {pieces.length > 0 && <MadeAs db={data} ideaTitle={idea.title} pieces={pieces} />}
       {!made && <div><Button variant="ghost" size="lg" icon={Trash2} disabled={remove.pending} onClick={() => remove.remove(idea)}>Remove idea</Button></div>}
-      <MakeItSheet db={data} idea={idea} open={making} onClose={() => setMaking(false)} placement="bottom" />
+      <MakeItSheet db={data} idea={idea} open={making} onClose={() => setMaking(false)} />
     </div>
   );
 }

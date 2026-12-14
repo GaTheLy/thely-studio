@@ -5,6 +5,7 @@ import type { RemovedRows } from '../api/types';
 import { applyItemOp, type ItemOp } from '../domain/items';
 import type { Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
+import { useAgentButton } from './useAgentButton';
 
 /** The whole db; components select what they need. Shared cache, one fetch. */
 export function useDb<T = Db>(select?: (db: Db) => T) {
@@ -178,7 +179,7 @@ export const useAddComment = () => useMutation({ mutationFn: (v: { pieceId: ID; 
 export const useRemoveComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; commentId: ID }) => api.removeComment(v.pieceId, v.blockId, v.commentId) });
 export const useSendComment = () => useMutation({ mutationFn: (v: { pieceId: ID; blockId: ID; commentId: ID }) => api.sendComment(v.pieceId, v.blockId, v.commentId) });
 export const usePickScriptHook = () => useMutation({ mutationFn: (v: { pieceId: ID; optionId: ID }) => api.pickScriptHook(v.pieceId, v.optionId) });
-export const useMakeShotList = () => useMutation({ mutationFn: (pieceId: ID) => api.makeShotList(pieceId) });
+export const useMakeShotList = () => useAgentButton((pieceId: ID) => api.makeShotList(pieceId));
 export const useUpsertShot = () =>
   useOptimistic(
     (v: Partial<ShotRow> & { pieceId: ID }) => api.upsertShot(v),
@@ -211,7 +212,7 @@ export const useUpdateOutput = () =>
   );
 export const useResolveOutputSuggestion = () => useMutation({ mutationFn: (v: { outputId: ID; accept: boolean }) => api.resolveOutputSuggestion(v.outputId, v.accept) });
 export const useAddTask = () => useMutation({ mutationFn: (v: { pieceId: ID; title: string; due?: ISODateTime }) => api.addTask(v.pieceId, v.title, v.due) });
-export const useResolveSlip = () => useMutation({ mutationFn: (v: { slipId: string; optionId: string }) => api.resolveSlip(v.slipId, v.optionId) });
+export const useResolveSlip = () => useAgentButton((v: { slipId: string; optionId: string }) => api.resolveSlip(v.slipId, v.optionId));
 export const useSetReminders = () => useMutation({ mutationFn: (pieceId: ID) => api.setReminders(pieceId) });
 export const useMarkPosted = () =>
   useOptimistic(
@@ -222,8 +223,8 @@ export const useMarkPosted = () =>
     },
   );
 export const useEnterResult = () => useMutation({ mutationFn: (r: Db['results'][string]) => api.enterResult(r) });
-export const useFixLinkOrder = () => useMutation({ mutationFn: (outputId: ID) => api.fixLinkOrder(outputId) });
-export const useReadScreenshot = () => useMutation({ mutationFn: (pieceId: ID) => api.readScreenshot(pieceId) });
+export const useFixLinkOrder = () => useAgentButton((outputId: ID) => api.fixLinkOrder(outputId));
+export const useReadScreenshot = () => useAgentButton((pieceId: ID) => api.readScreenshot(pieceId));
 
 // Workspace and first run (M7)
 export const useUpsertTopic = () => useMutation({ mutationFn: (t: Parameters<typeof api.upsertTopic>[0]) => api.upsertTopic(t) });

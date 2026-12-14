@@ -78,14 +78,24 @@ export function createStore(storage?: Storage) {
   };
 
   let db: Db = load() ?? seedDb();
+  let saved = true;
   const listeners = new Set<(e: DbEvent) => void>();
 
   const save = () => {
     try {
       storage?.setItem(KEY, JSON.stringify(db));
+      saved = true;
     } catch {
       // ponytail: a full or blocked localStorage only loses persistence, the session keeps working
+      saved = false;
     }
+  };
+  /**
+   * Every write starts from the latest saved data, so another window's write a moment ago (before its
+   * `storage` event arrives) isn't lost. Not when our own last save failed: then memory is the newest.
+   */
+  const fresh = () => {
+    if (saved) db = load() ?? db;
   };
   const emit = (e: DbEvent) => listeners.forEach((l) => l(e));
 
@@ -94,6 +104,7 @@ export function createStore(storage?: Storage) {
    * undo patches is recorded. If `fn` throws, every row it touched is put back.
    */
   function write<R>(fn: (tx: Tx) => R, change?: ChangeMeta): { result: R; change?: AgentChange } {
+    fresh();
     const tx = new Tx(db);
     let result: R;
     try {
@@ -118,6 +129,7 @@ export function createStore(storage?: Storage) {
    * it changed was removed since, or it made an idea that something has been made from since.
    */
   function undo(id: ID) {
+    fresh();
     const all = Object.values(db.changes);
     const index = all.findIndex((c) => c.id === id);
     const change = all[index];

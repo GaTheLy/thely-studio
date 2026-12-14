@@ -1,5 +1,6 @@
 import { ChevronUp } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Button } from './Button';
 
 type CaretKind = 'changed' | 'suggested';
@@ -8,9 +9,16 @@ const CARET_LABEL: Record<CaretKind, string> = {
   suggested: 'Suggested by the agent',
 };
 
-/** The accent mark. The only thing the accent colour is for (with tracked changes). */
-export function AgentCaret({ kind = 'changed', onClick }: { kind?: CaretKind; onClick?: () => void }) {
+/** The accent mark. The only thing the accent colour is for (with tracked changes). `onClick` or `to` (a link, the phone's) opens its receipt. */
+export function AgentCaret({ kind = 'changed', onClick, to }: { kind?: CaretKind; onClick?: () => void; to?: string }) {
   const mark = <ChevronUp size={12} strokeWidth={2.5} className="text-accent" aria-hidden />;
+  if (to) {
+    return (
+      <Link to={to} aria-label={CARET_LABEL[kind]} className="tap inline-flex size-4 shrink-0 items-center justify-center rounded-tag hover:bg-hover">
+        {mark}
+      </Link>
+    );
+  }
   if (onClick) {
     return (
       <button type="button" onClick={onClick} aria-label={CARET_LABEL[kind]} className="inline-flex size-4 items-center justify-center rounded-tag hover:bg-hover">

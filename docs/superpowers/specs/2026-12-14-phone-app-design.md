@@ -80,7 +80,7 @@ Pick up where you left off
 
 - The idea bank as a list, with the lists as filter chips and a switch to Finds.
 - An idea page is the Mac's idea page stacked: title, **Make it** (and "Make another format"), **Chat** (opens the idea's thread), lists as tags, notes, Before you make it, Sources, Made as, Remove idea. Everything edits in place, as on the Mac.
-- Make it opens a full-height sheet with the same form and suggested dates as the Mac's Make it.
+- Make it opens a bottom sheet, as tall as its content, with the same form and suggested dates as the Mac's Make it.
 
 ### Board (`/m/board`, `/m/pieces/:id`)
 
@@ -104,7 +104,7 @@ Pick up where you left off
 - A list of threads: **Waiting on you** first (threads with an open choice), then **Recent**. These are the Mac panel's threads: one per idea (`idea:<id>`), one per piece (`piece:<id>`), `board` and `ideas`. No new kind of thread.
 - A thread is the Mac's agent panel at full screen: messages, receipts with Undo, proposal cards with editable rows, overload choices, research and brief cards, and a composer with simulated voice input (the same as Capture's). A link at the top opens the idea or piece.
 - **New chat** (from the list and from +) asks what it's about: your ideas, your week, an idea or a piece. It opens that thread.
-- Status at the top: **Mac awake** or **Mac asleep**. In phase 1 a demo switch under it puts the Mac to sleep. While asleep, messages you send are saved and marked "Waiting for your Mac"; the agent doesn't answer. When the Mac wakes, it answers them in order. The switch is stored in the mock db so both windows agree; it is demo state, not a setting.
+- Status at the top: **Mac awake** or **Mac asleep**. In phase 1 a demo button under it puts the Mac to sleep. While asleep, messages you send are saved and marked "Waiting for your Mac"; the agent doesn't answer. When the Mac wakes, it answers them in order. The state is stored in the mock db so both windows agree; it is demo state, not a setting.
 
 ### + (any tab that shows it)
 
@@ -137,7 +137,7 @@ Open the Mac in one window and `/m` in another. A change in either shows in the 
 
 - `docs/PRODUCT.md` §7 Phone: rewrite to this design, with a checklist per tab.
 - `docs/DOMAIN.md`: the "Mac asleep" demo state, messages waiting for the Mac, and the phone derivations.
-- `docs/DESIGN.md`: any new `src/ui` component (likely the phone tab bar with the + button, and a full-height phone sheet).
+- `docs/DESIGN.md`: any new `src/ui` component (likely the phone tab bar with the + button, and the phone's bottom sheet, as tall as its content).
 - `docs/ROADMAP.md`:
   - A new milestone **M8b. Phone app** before M9, with the done check below.
   - Phase 2: the Electron main process hosts the data and the agent; the renderer and the phone are both clients of `CdeApi`, which becomes the shared contract.

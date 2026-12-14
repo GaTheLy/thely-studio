@@ -1,16 +1,16 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { PLATFORM_NAMES } from '../domain/board';
 import { WORK_NAMES } from '../domain/calendar';
 import { datePart, fmtDay, timePart } from '../domain/dates';
-import { daySchedule, needsYou, recentThreads, reminders, type NeedsYou } from '../domain/phone';
+import { daySchedule, needsYou, recentThreads, reminders, threadPath, type NeedsYou } from '../domain/phone';
 import { useDb, useToday, useToggleTask } from '../hooks/useDb';
-import { Card, Checkbox, EmptyState, Section, Skeleton, Text } from '../ui';
+import { Button, Card, Checkbox, EmptyState, Section, Skeleton, Text } from '../ui';
 import { Reminder } from './Reminder';
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-control text-left hover:bg-hover';
-const threadUrl = (thread: string) => `/m/agent/${encodeURIComponent(thread)}`;
-const needUrl = (n: NeedsYou) => (n.kind === 'choice' ? `${threadUrl(n.thread)}#${n.messageId}` : `/m/pieces/${n.pieceId}`);
+const needUrl = (n: NeedsYou) => (n.kind === 'choice' ? `${threadPath(n.thread)}#${n.messageId}` : `/m/pieces/${n.pieceId}`);
 const when = (at: string) => `${fmtDay(datePart(at))} · ${timePart(at)}`;
 
 /** Today: what needs you, the day's schedule, the week's post reminders, and where you left off. */
@@ -18,6 +18,8 @@ export function TodayScreen() {
   const db = useDb();
   const today = useToday();
   const toggle = useToggleTask();
+  // Past three, the rest of what needs you opens in the card itself: slips aren't in the Agent tab.
+  const [all, setAll] = useState(false);
   if (!db.data) return <Skeleton rows={5} label="Loading" />;
   const data = db.data;
   const needs = needsYou(data, today);
@@ -37,7 +39,7 @@ export function TodayScreen() {
           <div className="flex flex-col gap-1">
             <Text variant="card">{needs.length} {needs.length === 1 ? 'thing needs' : 'things need'} you</Text>
             <ul className="flex flex-col">
-              {needs.slice(0, 3).map((n) => (
+              {(all ? needs : needs.slice(0, 3)).map((n) => (
                 <li key={n.kind === 'choice' ? n.messageId : n.slipId}>
                   <Link to={needUrl(n)} className={ROW}>
                     <span className="flex min-w-0 flex-1 flex-col">
@@ -49,7 +51,7 @@ export function TodayScreen() {
                 </li>
               ))}
             </ul>
-            {needs.length > 3 && <Link to="/m/agent" className={`${ROW} text-small text-ink-2`}>See all</Link>}
+            {needs.length > 3 && <div><Button variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `See all ${needs.length}`}</Button></div>}
           </div>
         </Card>
       )}
@@ -101,7 +103,7 @@ export function TodayScreen() {
           <ul className="flex flex-col">
             {recent.map((t) => (
               <li key={t.thread}>
-                <Link to={threadUrl(t.thread)} className={ROW}>
+                <Link to={threadPath(t.thread)} className={ROW}>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <Text as="span" variant="small">Chat: {t.title}</Text>
                     <Text as="span" variant="caption" tone="muted" mono>{when(t.last.at)}</Text>

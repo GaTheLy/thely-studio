@@ -1,4 +1,4 @@
-import { defaultTab, type PieceTab } from './board';
+import { defaultTab, openTabs, type PieceTab } from './board';
 import type { AgentChange, Db, ID, ISODate } from './types';
 
 /**
@@ -25,7 +25,7 @@ export const changesToday = (db: Db, today: ISODate) => Object.values(db.changes
 /**
  * Where a receipt's Open goes: the thing it changed. Script changes open the script (or draft),
  * a new shot list opens the shot list, anything else on a piece opens its piece on the stage's tab.
- * `phone`: the phone's routes, where a piece's tab is `?tab=`.
+ * `phone`: the phone's routes, where a piece's tab is `?tab=`, and a post's change opens the Publish tab once it's open.
  */
 export function changePath(change: AgentChange, db: Db, phone = false): string | undefined {
   const t = change.target;
@@ -41,5 +41,6 @@ export function changePath(change: AgentChange, db: Db, phone = false): string |
   const pieceId =
     t?.kind === 'piece' ? t.id : t?.kind === 'output' ? db.outputs[t.id]?.pieceId : t?.kind === 'shot' ? db.shots[t.id]?.pieceId : task?.pieceId;
   const p = pieceId ? db.pieces[pieceId] : undefined;
-  return p && piece(p.id, defaultTab(p));
+  if (!p) return undefined;
+  return piece(p.id, phone && t?.kind === 'output' && openTabs(p).includes('publish') ? 'publish' : defaultTab(p));
 }

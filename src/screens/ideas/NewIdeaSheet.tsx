@@ -1,6 +1,7 @@
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Db, ID } from '../../domain/types';
+import { useBase } from '../../hooks/useBase';
 import { useRemovePieces, useToday } from '../../hooks/useDb';
 import { useCreateIdea, useMakeIt, useRemoveIdea } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
@@ -16,25 +17,19 @@ const NO_FINDS: ID[] = [];
  * The user's own idea, from anywhere (Ideas, the board, a find, a result). "Make it now" makes
  * it into pieces in the same step, for creators who already know; it is the same path, compressed.
  */
-export function NewIdeaSheet({ db, open, onClose, initial, placement, base = '' }: {
-  db: Db;
-  open: boolean;
-  onClose: () => void;
-  initial?: NewIdeaInitial;
-  placement?: ComponentProps<typeof Sheet>['placement'];
-  /** Where the idea pages live: '' on the Mac, '/m' on the phone. */
-  base?: string;
-}) {
+export function NewIdeaSheet({ db, open, onClose, initial }: { db: Db; open: boolean; onClose: () => void; initial?: NewIdeaInitial }) {
   return (
-    <Sheet open={open} onClose={onClose} title="New idea" placement={placement}>
+    <Sheet open={open} onClose={onClose} title="New idea">
       {/* Remounts on each open, so the fields start from `initial` again. */}
-      {open && <NewIdeaBody db={db} initial={initial} base={base} onDone={onClose} />}
+      {open && <NewIdeaBody db={db} initial={initial} onDone={onClose} />}
     </Sheet>
   );
 }
 
-function NewIdeaBody({ db, initial, base, onDone }: { db: Db; initial?: NewIdeaInitial; base: string; onDone: () => void }) {
+function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial; onDone: () => void }) {
   const today = useToday();
+  // Where the idea pages are: the Mac's, or the phone's.
+  const base = useBase();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [pillarId, setPillarId] = useState(initial?.pillarId ?? '');
   const [notes, setNotes] = useState('');

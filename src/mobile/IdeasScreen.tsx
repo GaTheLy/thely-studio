@@ -30,7 +30,7 @@ export function IdeasScreen({ tab }: { tab: Tab }) {
         onChange={(t) => navigate(t === 'finds' ? '/m/ideas/finds' : '/m/ideas')}
         options={[{ value: 'ideas', label: 'Ideas' }, { value: 'finds', label: 'Finds' }]}
       />
-      {tab === 'finds' ? <FindsList db={data} phone /> : (
+      {tab === 'finds' ? <FindsList db={data} /> : (
         <>
           {lists.length > 0 && (
             <div className="-mx-4 overflow-x-auto px-4">

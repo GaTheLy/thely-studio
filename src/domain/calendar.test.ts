@@ -22,3 +22,9 @@ test('agenda days: every day in order, empty ones too, days off marked, items on
   const empty = { ...db, outputs: {}, blocks: {} };
   expect(agendaDays(agendaRange('week', '2026-12-14'), empty).every((d) => d.items.length === 0)).toBe(true);
 });
+
+test('dates in the address and month titles', async () => {
+  const { fmtMonth, isDate, monthName } = await import('./dates');
+  expect([isDate('2026-12-14'), isDate('2026-12'), isDate(null), isDate('14 Dec')]).toEqual([true, false, false, false]);
+  expect([monthName('2026-12'), fmtMonth('2027-01')]).toEqual(['December', 'January 2027']);
+});

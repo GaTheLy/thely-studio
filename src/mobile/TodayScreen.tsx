@@ -1,81 +1,112 @@
-import { ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { Link } from 'react-router';
 import { PLATFORM_NAMES } from '../domain/board';
-import { datePart, fmtDay, fromMinutes, timePart, toMinutes } from '../domain/dates';
-import { POST_APP, postVideo, reminders } from '../domain/phone';
-import type { Db, Output } from '../domain/types';
-import { useDb, useMarkPosted, useToday } from '../hooks/useDb';
-import { Button, Card, CopyButton, EmptyState, ExternalButton, Section, Skeleton, Text } from '../ui';
+import { datePart, fmtDay, timePart } from '../domain/dates';
+import { daySchedule, needsYou, recentThreads, reminders, type NeedsYou } from '../domain/phone';
+import { useDb, useToday, useToggleTask } from '../hooks/useDb';
+import { WORK_NAMES } from '../screens/shared/CalendarEntry';
+import { Card, Checkbox, EmptyState, Section, Skeleton, Text } from '../ui';
+import { Reminder } from './Reminder';
 
-/**
- * Today: post reminders, each with the caption ready to copy. CDE doesn't post for you (rule 8):
- * you open the app, paste, post, then tap "I posted it".
- */
+const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-control text-left hover:bg-hover';
+const threadUrl = (thread: string) => `/m/agent/${encodeURIComponent(thread)}`;
+const needUrl = (n: NeedsYou) => (n.kind === 'choice' ? `${threadUrl(n.thread)}#${n.messageId}` : `/m/pieces/${n.pieceId}`);
+const when = (at: string) => `${fmtDay(datePart(at))} · ${timePart(at)}`;
+
+/** Today: what needs you, the day's schedule, the week's post reminders, and where you left off. */
 export function TodayScreen() {
   const db = useDb();
   const today = useToday();
+  const toggle = useToggleTask();
   if (!db.data) return <Skeleton rows={5} label="Loading" />;
-  const r = reminders(db.data, today);
-  const none = r.today.length === 0 && r.upcoming.length === 0;
+  const data = db.data;
+  const needs = needsYou(data, today);
+  const day = daySchedule(data, today);
+  const r = reminders(data, today);
+  const recent = recentThreads(data);
 
   return (
     <div className="flex flex-col gap-6">
-      <Text as="h1" variant="section">Today</Text>
-      {none && <EmptyState>No reminders this week. They're set from a piece's Publish kit on your Mac.</EmptyState>}
-      {r.today.length > 0 && (
-        <Section title="Today">
-          {r.today.map((o) => <Reminder key={o.id} db={db.data} output={o} />)}
-        </Section>
-      )}
-      {r.upcoming.length > 0 && (
-        <Section title="Coming up">
-          {r.upcoming.map((o) => <Reminder key={o.id} db={db.data} output={o} />)}
-        </Section>
-      )}
-      {r.unset > 0 && <Text variant="caption" tone="muted">{r.unset} more {r.unset === 1 ? 'post this week has' : 'posts this week have'} no reminder yet. Set them from the piece's Publish kit on your Mac.</Text>}
-    </div>
-  );
-}
-
-function Reminder({ db, output: o }: { db: Db; output: Output }) {
-  const posted = useMarkPosted();
-  const [snoozed, setSnoozed] = useState<string>();
-  const piece = db.pieces[o.pieceId];
-  if (!piece || !o.scheduledAt) return null;
-  const app = POST_APP[o.platform];
-  const video = postVideo(piece, o.platform);
-  const text = [o.title, o.caption, o.hashtags?.join(' ')].filter(Boolean).join('\n\n');
-
-  return (
-    <Card>
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-0.5">
-          <Text variant="caption" tone="muted"><Text as="span" variant="caption" tone="muted" mono>{fmtDay(datePart(o.scheduledAt))} · {timePart(o.scheduledAt)}</Text> · {o.label === PLATFORM_NAMES[o.platform] ? o.label : `${o.label} · ${PLATFORM_NAMES[o.platform]}`}</Text>
-          <Text variant="card">{piece.title}</Text>
-        </div>
-        {video !== undefined || piece.format === 'long-video' || piece.format === 'short'
-          ? <Text variant="small" tone="secondary">{video ? <>Video saved: <Text as="span" variant="small" tone="secondary" mono>{video}</Text></> : "The video isn't exported yet."}</Text>
-          : null}
-        <div className="flex flex-col gap-1.5">
-          <Text variant="caption" tone="muted">Caption</Text>
-          <Text variant="small">{text || 'No caption yet. Write it on your Mac, in the Publish kit.'}</Text>
-          {text && <div><CopyButton text={text} label="Copy caption" /></div>}
-        </div>
-        {o.coverText && (
-          <div className="flex flex-col gap-1.5">
-            <Text variant="caption" tone="muted">Cover text</Text>
-            <Text variant="small">{o.coverText}</Text>
-            <div><CopyButton text={o.coverText} label="Copy cover text" /></div>
-          </div>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <ExternalButton href={app.url} size="lg" icon={ExternalLink}>Open {app.name}</ExternalButton>
-          <Button size="lg" variant="primary" disabled={posted.isPending} onClick={() => posted.mutate(o.id)}>I posted it</Button>
-        </div>
-        {snoozed
-          ? <Text variant="caption" tone="muted">I'll remind you again at <Text as="span" variant="caption" tone="muted" mono>{snoozed}</Text>.</Text>
-          : <div><Button size="lg" variant="ghost" onClick={() => setSnoozed(fromMinutes(toMinutes(timePart(o.scheduledAt ?? '')) + 30))}>Remind me in 30 minutes</Button></div>}
+      <div className="flex items-baseline justify-between">
+        <Text as="h1" variant="section">Today</Text>
+        <Text variant="caption" tone="muted" mono>{fmtDay(today, true)}</Text>
       </div>
-    </Card>
+
+      {needs.length > 0 && (
+        <Card>
+          <div className="flex flex-col gap-1">
+            <Text variant="card">{needs.length} {needs.length === 1 ? 'thing needs' : 'things need'} you</Text>
+            <ul className="flex flex-col">
+              {needs.slice(0, 3).map((n) => (
+                <li key={n.kind === 'choice' ? n.messageId : n.slipId}>
+                  <Link to={needUrl(n)} className={ROW}>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <Text as="span" variant="small">{n.text}</Text>
+                      <Text as="span" variant="caption" tone="muted">{n.title}</Text>
+                    </span>
+                    <ChevronRight size={20} strokeWidth={1.75} className="text-ink-3" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Card>
+      )}
+
+      <Section title="Schedule">
+        {day.dayOff ? <EmptyState>Day off. Nothing's planned.</EmptyState>
+          : day.items.length === 0 && day.tasks.length === 0 ? <EmptyState>Nothing planned today.</EmptyState>
+          : (
+            <ul className="flex flex-col gap-1">
+              {day.items.map((i) => {
+                const time = <Text as="span" variant="caption" tone="muted" mono>{i.time ?? 'Any time'}</Text>;
+                if (i.kind === 'post') {
+                  const output = data.outputs[i.id];
+                  return (
+                    <li key={i.id}>
+                      <details>
+                        <summary className={`${ROW} cursor-pointer`}>{time}<Text as="span" variant="small">Post to {PLATFORM_NAMES[i.platform]} · {i.title}</Text></summary>
+                        {output && <div className="pt-2"><Reminder db={data} output={output} /></div>}
+                      </details>
+                    </li>
+                  );
+                }
+                const label = <>{time}<Text as="span" variant="small">{WORK_NAMES[i.work]}{i.label ? ` · ${i.label}` : ''} · {i.title}</Text></>;
+                return <li key={i.id}>{i.work === 'shoot' ? <Link to={`/m/shoot/${i.pieceId}`} className={ROW}>{label}</Link> : <div className={ROW}>{label}</div>}</li>;
+              })}
+              {day.tasks.map((t) => (
+                <li key={t.id} className="flex min-h-11 items-center">
+                  <Checkbox label={t.title} checked={t.done} disabled={toggle.isPending} onChange={() => toggle.mutate(t.id)} />
+                </li>
+              ))}
+            </ul>
+          )}
+      </Section>
+
+      <Section title="Coming up">
+        {r.upcoming.length === 0
+          ? <Text variant="small" tone="muted">No reminders in the next seven days. They're set from a piece's Publish kit on your Mac.</Text>
+          : r.upcoming.map((o) => <Reminder key={o.id} db={data} output={o} />)}
+        {r.unset > 0 && <Text variant="caption" tone="muted">{r.unset} more {r.unset === 1 ? 'post this week has' : 'posts this week have'} no reminder yet. Set them from the piece's Publish kit on your Mac.</Text>}
+      </Section>
+
+      <Section title="Pick up where you left off">
+        {recent.length === 0 ? <Text variant="small" tone="muted">Chats with the agent show up here.</Text> : (
+          <ul className="flex flex-col">
+            {recent.map((t) => (
+              <li key={t.thread}>
+                <Link to={threadUrl(t.thread)} className={ROW}>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <Text as="span" variant="small">Chat: {t.title}</Text>
+                    <Text as="span" variant="caption" tone="muted" mono>{when(t.last.at)}</Text>
+                  </span>
+                  <ChevronRight size={20} strokeWidth={1.75} className="text-ink-3" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
   );
 }

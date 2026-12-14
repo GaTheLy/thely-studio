@@ -3,6 +3,7 @@ import { createMockApi } from '.';
 import { brollRows } from '../../domain/edit';
 import { nextShot } from '../../domain/phone';
 
+const settle = () => new Promise((r) => setTimeout(r, 20));
 const fast = () => createMockApi({ latency: [0, 0], agentDelay: [0, 0] });
 
 test('a take filmed on the phone lands in the footage folder and on its shot; keeping another changes which one is kept', async () => {
@@ -40,4 +41,24 @@ test('an idea captured on the phone is a new idea, marked as from the phone', as
   const id = await api.createIdea({ title: 'Why I stopped using a standing desk', fromPhone: true });
   const idea = (await api.getSnapshot()).ideas[id];
   expect([idea?.fromPhone, idea?.createdBy]).toEqual([true, 'user']);
+});
+
+test('while the Mac is asleep, messages wait; waking answers them in order, once', async () => {
+  const api = fast();
+  await api.setMacAsleep(true);
+  await api.sendMessage('board', 'Move the morning routine to Saturday');
+  await api.sendMessage('ideas', 'Research: four-day weeks');
+  await settle();
+  let db = await api.getSnapshot();
+  const sent = Object.values(db.messages).filter((m) => m.waiting);
+  expect(sent.map((m) => m.thread)).toEqual(['board', 'ideas']);
+  expect((await api.getThread('board')).some((m) => m.text.startsWith('Moved "The morning routine'))).toBe(false);
+  expect(db.outputs['out-mr-youtube']?.scheduledAt).not.toBe('2026-12-19T19:00');
+  await api.setMacAsleep(false);
+  await api.setMacAsleep(false);
+  await settle();
+  db = await api.getSnapshot();
+  expect(Object.values(db.messages).some((m) => m.waiting)).toBe(false);
+  expect(db.outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-19T19:00');
+  expect((await api.getThread('board')).filter((m) => m.text.startsWith('Moved "The morning routine')).length).toBe(1);
 });

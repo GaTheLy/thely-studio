@@ -1,12 +1,12 @@
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { STAGE_NAMES } from '../../domain/board';
 import { STAGES } from '../../domain/types';
 import { isMade, piecesOf } from '../../domain/ideas';
 import { useDb } from '../../hooks/useDb';
 import { useUpdateIdea } from '../../hooks/useIdeas';
-import { Button, EmptyState, LinkButton, LoadError, Select, Skeleton, StageSteps, Text } from '../../ui';
+import { BackLink, Button, EmptyState, LinkButton, LoadError, Select, Skeleton, StageSteps, Text } from '../../ui';
 import { BriefLists } from './BriefLists';
 import { IdeaLists } from './IdeaLists';
 import { IdeaNotes } from './IdeaNotes';
@@ -41,9 +41,9 @@ export function IdeaScreen() {
   const set = (patch: Parameters<typeof update.mutate>[0]['patch']) => update.mutate({ id: idea.id, patch });
 
   return (
-    <div className="mx-auto flex max-w-doc flex-col gap-8 pb-12">
+    <div className="mx-auto flex max-w-doc flex-col gap-6 pb-12">
       <div className="flex flex-col gap-3">
-        <Text variant="small" tone="muted"><Link to="/ideas" className="rounded-tag hover:text-ink">Ideas{list ? ` / ${list}` : ''}</Link></Text>
+        <BackLink to="/ideas">Ideas{list ? ` / ${list}` : ''}</BackLink>
         {/* The step onto the board is the page's one primary action, beside the title like a piece's next step. */}
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1"><IdeaTitle idea={idea} /></div>

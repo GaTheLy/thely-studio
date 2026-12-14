@@ -4,7 +4,7 @@ import { fmtDay } from '../../domain/dates';
 import type { Db } from '../../domain/types';
 import { useBase } from '../../hooks/useBase';
 import { useSendMessage } from '../../hooks/useDb';
-import { Button, Chip, EmptyState, ListGroup, Text } from '../../ui';
+import { Button, Chip, EmptyState, LinkButton, ListGroup, Text } from '../../ui';
 import { NewIdeaSheet, type NewIdeaInitial } from './NewIdeaSheet';
 
 /**
@@ -22,7 +22,7 @@ export function FindsList({ db }: { db: Db }) {
   return (
     <>
       {finds.length === 0 ? (
-        <EmptyState>No finds yet. Finds from your research topics arrive each morning, and briefs you ask for land here too.</EmptyState>
+        <EmptyState action={phone ? undefined : <LinkButton size="sm" to="/workspace/content">Add a research topic</LinkButton>}>No finds yet. Finds from your research topics arrive each morning, and briefs you ask for land here too.</EmptyState>
       ) : (
         <ListGroup>
           {finds.map((f) => (

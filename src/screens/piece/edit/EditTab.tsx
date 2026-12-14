@@ -4,7 +4,7 @@ import { brollCsv, brollRows, exportSlots, type BrollRow } from '../../../domain
 import { slipFor } from '../../../domain/slips';
 import type { Db, Piece } from '../../../domain/types';
 import { useToday, useUpdatePiece } from '../../../hooks/useDb';
-import { Button, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
+import { Button, EmptyState, FileDrop, Input, LinkButton, Section, Table, Td, Text, Th, Tr } from '../../../ui';
 import { SlipPanel } from './SlipPanel';
 import { FolderBar } from '../FolderBar';
 
@@ -39,7 +39,7 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
       {slip && <SlipPanel key={slip.id} slip={slip} />}
 
       <Section title="B-roll">
-        {rows.length === 0 ? <EmptyState>No shots yet. B-roll comes from the shot list.</EmptyState> : (
+        {rows.length === 0 ? <EmptyState action={<LinkButton size="sm" to={`/pieces/${piece.id}/shots`}>Open the shot list</LinkButton>}>No shots yet. B-roll comes from the shot list.</EmptyState> : (
           <Table label="B-roll" head={<><Th>#</Th><Th>Shot</Th><Th>Where it goes</Th><Th>Clip</Th></>}>
             {rows.map((r) => (
               <Tr key={r.shotId}>

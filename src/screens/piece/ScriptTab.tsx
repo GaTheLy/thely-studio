@@ -119,7 +119,7 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
           <Button size="sm" variant="ghost" icon={MessageSquare} aria-label="Comment on the line you were in" disabled={!activeBlock || isHeading(activeBlock)} onClick={() => activeBlock && setCommenting({ blockId: activeBlock.id, lines: [activeBlock.id] })} />
         </span>
         <span className="flex-1" />
-        <Text as="span" variant="caption" tone="muted" mono>{words.toLocaleString('en-GB')} words · {readAloud(live, wps)} read aloud</Text>
+        {words > 0 && <Text as="span" variant="caption" tone="muted" mono>{words.toLocaleString('en-GB')} {words === 1 ? 'word' : 'words'} · {readAloud(live, wps)} read aloud</Text>}
         <ScriptVersions pieceId={piece.id} script={script} comparing={comparing} onCompare={setComparing} pendingVersion={pending.pending ? script.version - 1 : undefined} />
       </div>
 

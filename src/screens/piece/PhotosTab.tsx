@@ -31,7 +31,7 @@ export function PhotosTab({ db, piece }: { db: Db; piece: Piece }) {
   return (
     <div className="flex flex-col gap-8">
       <Section title="Photos">
-        <Text variant="small" tone="muted">{inPost.length} of {frames.length} in the post{post?.platform === 'instagram' ? ', in this order. Instagram takes up to 20.' : ', in this order.'}</Text>
+        {frames.length > 0 && <Text variant="small" tone="muted">{inPost.length} of {frames.length} in the post{post?.platform === 'instagram' ? ', in this order. Instagram takes up to 20.' : ', in this order.'}</Text>}
         <FolderBar db={db} piece={piece} />
         {frames.length === 0 ? <EmptyState action={<Button icon={Plus} onClick={add}>Add a photo</Button>}>No photos planned yet. Add the ones you want to take, then pick each from the folder.</EmptyState> : (
           <Table label="Photos" cols={['w-10', 'w-10', '', 'w-48', 'w-28', 'w-12']} head={<><Th><span className="sr-only">Order</span></Th><Th>#</Th><Th>What to take</Th><Th>Photo</Th><Th>In the post</Th><Th><span className="sr-only">Delete</span></Th></>}>

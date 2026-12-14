@@ -4,7 +4,7 @@ import { NavLink } from 'react-router';
 import { boardColumns } from '../domain/board';
 import { toMake } from '../domain/ideas';
 import { useDb, useToday } from '../hooks/useDb';
-import { Button, Kbd } from '../ui';
+import { Button } from '../ui';
 
 function NavRow({ to, icon: Icon, label, count }: { to: string; icon: LucideIcon; label: string; count?: number }) {
   return (
@@ -39,12 +39,10 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
         {db.data && <span className="ml-auto truncate text-small text-ink-3">{db.data.settings.studioName}</span>}
         <Button variant="ghost" size="sm" icon={PanelLeftClose} aria-label="Hide sidebar" onClick={onClose} />
       </div>
-      {/* ponytail: search is spec'd only as "⌘K" in PRODUCT.md; disabled until a milestone defines it */}
+      {/* ponytail: search is spec'd only as "⌘K" in PRODUCT.md; disabled until a milestone defines it, so no shortcut is advertised */}
       <button type="button" disabled aria-label="Search" className="flex h-9 items-center gap-2 rounded-control bg-surface px-2.5 text-body text-ink-3 shadow-ring">
         <Search size={16} strokeWidth={1.75} aria-hidden />
         <span className="flex-1 text-left">Search</span>
-        <Kbd>⌘</Kbd>
-        <Kbd>K</Kbd>
       </button>
       <div className="flex flex-col gap-1">
         <NavRow to="/ideas" icon={Lightbulb} label="Ideas" count={ideas} />

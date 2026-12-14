@@ -4,7 +4,7 @@ import { defaultTab } from '../../domain/board';
 import { changedToday } from '../../domain/changes';
 import { addDays, isDate, monthName, shiftMonth, weekStartOf } from '../../domain/dates';
 import { useDb, useToday } from '../../hooks/useDb';
-import { Button, FormatLegend, LoadError, PageHeader, Segmented, Skeleton, Text } from '../../ui';
+import { Button, EmptyState, FormatLegend, LinkButton, LoadError, PageHeader, Segmented, Skeleton, Text } from '../../ui';
 import type { Entry } from '../shared/CalendarEntry';
 import { useMoveToDay } from '../shared/useMoves';
 import { MonthGrid } from './MonthGrid';
@@ -49,7 +49,7 @@ export function CalendarScreen() {
   const marks = changedToday(db.data, today);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div className="flex h-full min-h-0 flex-col gap-6">
       <PageHeader
         title={<>{title.name} <Text as="span" variant="page" tone="muted">{title.year}</Text></>}
         actions={
@@ -66,6 +66,11 @@ export function CalendarScreen() {
           </>
         }
       />
+      {Object.keys(db.data.pieces).length === 0 && (
+        <EmptyState action={<LinkButton size="sm" to="/ideas">Go to Ideas</LinkButton>}>
+          Nothing scheduled yet. Posts, shoot days and edit days show up here once you make a piece from an idea.
+        </EmptyState>
+      )}
       <UnscheduledTray db={db.data} today={today} onSchedule={(id, date) => move({ kind: 'output', id }, date)} />
       {view === 'month' ? (
         <MonthGrid db={db.data} month={month} today={today} marks={marks} onMove={move} onOpen={open} />

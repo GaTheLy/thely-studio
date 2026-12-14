@@ -21,6 +21,7 @@ export * from './TagInput';
 export * from './LinkField';
 export * from './Skeleton';
 export * from './Composer';
+export * from './MicButton';
 export * from './DayCell';
 export * from './drag';
 export * from './DropZone';

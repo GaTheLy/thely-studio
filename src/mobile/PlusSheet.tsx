@@ -19,7 +19,7 @@ export function PlusSheet({ open, initial, onClose }: { open: boolean; initial: 
   const close = () => { setPicked(undefined); onClose(); };
 
   return (
-    <Sheet open={open} onClose={close} placement="bottom" title={CHOICES.find((c) => c.value === choice)?.label ?? 'Add'}>
+    <Sheet open={open} onClose={close} title={CHOICES.find((c) => c.value === choice)?.label ?? 'Add'}>
       {/* Rendered only while open, so a closed sheet forgets what was typed. */}
       {open && (choice === 'idea' ? <CaptureForm /> : choice === 'link' ? <ShareForm /> : choice === 'chat' ? <NewChatSheet /> : (
         <div className="flex flex-col gap-2">

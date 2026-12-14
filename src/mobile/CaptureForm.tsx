@@ -1,40 +1,18 @@
-import { Mic, Square } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { timePart } from '../domain/dates';
 import { recentCaptures } from '../domain/phone';
 import { useDb } from '../hooks/useDb';
 import { useCreateIdea } from '../hooks/useIdeas';
-import { Button, ListGroup, Section, Skeleton, Text, Textarea } from '../ui';
-
-// What the simulated voice note "hears", in turn. The real app transcribes on the phone.
-const HEARD = [
-  "A desk lamp that doesn't glare on camera",
-  'What I stopped buying for my desk this year',
-  'Three things I do before every shoot',
-];
+import { useSimulatedVoice } from '../hooks/useSimulatedVoice';
+import { Button, ListGroup, MicButton, Section, Skeleton, Text, Textarea } from '../ui';
 
 /** Capture: type an idea or talk it out. Either way it's a new idea in Ideas, nothing more. */
 export function CaptureForm() {
   const db = useDb();
   const create = useCreateIdea();
   const [text, setText] = useState('');
-  const [listening, setListening] = useState<number | null>(null);
-  const [heard, setHeard] = useState(0);
+  const voice = useSimulatedVoice();
   const [saved, setSaved] = useState<string>();
-
-  // While "listening", count the seconds, like a recording would.
-  useEffect(() => {
-    if (listening === null) return;
-    const t = setInterval(() => setListening((s) => (s === null ? s : s + 1)), 1000);
-    return () => clearInterval(t);
-  }, [listening]);
-
-  const stop = () => {
-    if (listening === null) return;
-    setListening(null);
-    setText(HEARD[heard % HEARD.length] ?? '');
-    setHeard(heard + 1);
-  };
   const add = () => {
     const title = text.trim();
     if (!title) return;
@@ -48,25 +26,11 @@ export function CaptureForm() {
       <div className="flex flex-col gap-3">
         <Textarea aria-label="Your idea" rows={3} value={text} placeholder="What's the idea?" onChange={(e) => setText(e.target.value)} />
         <div className="flex gap-2">
-          <Button
-            size="lg"
-            icon={listening === null ? Mic : Square}
-            aria-pressed={listening !== null}
-            // Hold to talk with a finger; a tap (or Enter) starts and a second one stops, for keyboards.
-            onPointerDown={() => listening === null && setListening(0)}
-            onPointerUp={stop}
-            onClick={(e) => {
-              if (e.detail !== 0) return;
-              if (listening === null) setListening(0);
-              else stop();
-            }}
-          >
-            {listening === null ? 'Hold to talk' : `Listening… 0:${String(listening).padStart(2, '0')}`}
-          </Button>
+          <MicButton voice={voice} onHeard={setText} />
           <span className="flex-1" />
           <Button size="lg" variant="primary" disabled={!text.trim() || create.isPending} onClick={add}>Add idea</Button>
         </div>
-        <Text variant="caption" tone="muted">{listening === null ? 'What you say is written out here, so you can fix it before adding.' : "Let go when you're done."}</Text>
+        <Text variant="caption" tone="muted">{voice.listening === null ? 'What you say is written out here, so you can fix it before adding.' : "Let go when you're done."}</Text>
         {saved && <Text variant="small" tone="secondary">"{saved}" is in your ideas.</Text>}
       </div>
 

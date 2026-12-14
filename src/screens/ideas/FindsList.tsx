@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { fmtDay } from '../../domain/dates';
 import type { Db } from '../../domain/types';
+import { useBase } from '../../hooks/useBase';
 import { useSendMessage } from '../../hooks/useDb';
 import { Button, Chip, EmptyState, ListGroup, Text } from '../../ui';
 import { NewIdeaSheet, type NewIdeaInitial } from './NewIdeaSheet';
 
 /**
  * Every find and research brief. "Make it an idea" opens New idea with the find filled in; "Talk about this" asks the agent.
- * `phone` stacks each row, opens New idea from the bottom and goes to the phone's idea page and conversation.
+ * On the phone each row stacks, and Talk about this opens the conversation.
  */
-export function FindsList({ db, phone = false }: { db: Db; phone?: boolean }) {
+export function FindsList({ db }: { db: Db }) {
+  const phone = useBase() === '/m';
   const send = useSendMessage();
   const navigate = useNavigate();
   const [from, setFrom] = useState<NewIdeaInitial>();
@@ -57,7 +59,7 @@ export function FindsList({ db, phone = false }: { db: Db; phone?: boolean }) {
           ))}
         </ListGroup>
       )}
-      <NewIdeaSheet db={db} open={Boolean(from)} initial={from} onClose={() => setFrom(undefined)} placement={phone ? 'bottom' : 'right'} base={phone ? '/m' : ''} />
+      <NewIdeaSheet db={db} open={Boolean(from)} initial={from} onClose={() => setFrom(undefined)} />
     </>
   );
 }

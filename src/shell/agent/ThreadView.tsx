@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDay, timePart } from '../../domain/dates';
 import { useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
 import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
-import { Banner, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text } from '../../ui';
+import { Banner, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
 import { OverloadChoice } from './OverloadChoice';
@@ -17,8 +17,8 @@ const EMPTY: Record<string, string> = {
   board: 'Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".',
 };
 
-/** The conversation for one thread: messages, research progress, errors and the composer. Fills its parent. `body` replaces the messages (the terminal log), keeping the composer. */
-export function ThreadView({ thread, context, body }: { thread: string; context: string; body?: ReactNode }) {
+/** The conversation for one thread: messages, research progress, errors and the composer. Fills its parent. `body` replaces the messages (the terminal log), keeping the composer. `voice` gives the composer a mic (the phone's). */
+export function ThreadView({ thread, context, body, voice }: { thread: string; context: string; body?: ReactNode; voice?: Voice }) {
   const db = useDb();
   const today = useToday();
   const messages = useThread(thread);
@@ -104,7 +104,7 @@ export function ThreadView({ thread, context, body }: { thread: string; context:
       </div>
 
       <div className="p-4">
-        <Composer context={`Context: ${context}`} disabled={working} onSend={(text) => send.mutate({ thread, text })} />
+        <Composer context={`Context: ${context}`} disabled={working} voice={voice} onSend={(text) => send.mutate({ thread, text })} />
       </div>
     </div>
   );

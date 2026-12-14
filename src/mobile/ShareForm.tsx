@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { linkLabel, toLink } from '../domain/urls';
+import { useDb } from '../hooks/useDb';
 import { useSaveFind } from '../hooks/usePhone';
 import { Button, Card, Field, Input, OutLink, Text, Textarea } from '../ui';
 
@@ -9,6 +10,7 @@ import { Button, Card, Field, Input, OutLink, Text, Textarea } from '../ui';
  */
 export function ShareForm() {
   const save = useSaveFind();
+  const asleep = useDb((db) => !!db.meta.macAsleep).data;
   const [url, setUrl] = useState('');
   const [note, setNote] = useState('');
   const [saved, setSaved] = useState<string>();
@@ -29,7 +31,7 @@ export function ShareForm() {
       <Field label="Note (optional)" hint="Why it caught your eye. It becomes the find's title."><Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       <Button size="lg" variant="primary" disabled={!link || save.isPending} onClick={() => link && save.mutate({ url: link, note }, { onSuccess: () => { setSaved(note.trim() || linkLabel(link)); setUrl(''); setNote(''); } })}>Save to Finds</Button>
       {saved && <Text variant="small" tone="secondary">"{saved}" is in Finds, in Ideas on your Mac.</Text>}
-      <Text variant="caption" tone="muted">If your Mac is asleep, the link waits on your phone and lands in Finds when it wakes.</Text>
+      {asleep && <Text variant="caption" tone="muted">Your Mac is asleep. Links you save are kept here and show in Finds on your Mac when it wakes.</Text>}
     </div>
   );
 }

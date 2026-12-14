@@ -1,16 +1,28 @@
-// What the phone shows: the next shoot, a shoot's shots in the order you film them, and post reminders.
+// What the phone shows: a shoot's shots in the order you film them, post reminders, and its routes.
 import { addDays, datePart } from './dates';
 import { calendarItems, type CalendarItem } from './calendar';
 import { familyOf } from './format';
 import { filterIdeas, newestFirst, piecesOf } from './ideas';
 import { slips } from './slips';
-import type { ChatMessage, Db, ID, Idea, ISODate, ISODateTime, Output, Piece, Platform, Shot, Task, WorkBlock } from './types';
+import type { ChatMessage, Db, ID, Idea, ISODate, ISODateTime, Output, Piece, Platform, Shot, Task } from './types';
 
-/** Today's shoot, or the next one: the earliest shoot day from today on. */
-export function nextShoot(db: Db, today: ISODate): WorkBlock | undefined {
-  return Object.values(db.blocks)
-    .filter((b) => b.kind === 'shoot' && b.date >= today && db.pieces[b.pieceId])
-    .sort((a, b) => `${a.date}${a.time ?? ''}`.localeCompare(`${b.date}${b.time ?? ''}`))[0];
+/** The phone's pages live under /m. */
+export const isPhonePath = (pathname: string) => /^\/m(\/|$)/.test(pathname);
+
+/** Where a Mac link goes on the phone, or undefined if the phone has no such page (Workspace). */
+export function phonePath(to: string): string | undefined {
+  const piece = /^\/pieces\/([^/?]+)(?:\/([^/?]+))?$/.exec(to);
+  if (piece) return `/m/pieces/${piece[1] ?? ''}${piece[2] ? `?tab=${piece[2]}` : ''}`;
+  return /^\/(ideas|board|calendar)(\/|$)/.test(to) ? `/m${to}` : undefined;
+}
+
+/** A conversation on the phone, optionally with one receipt selected. */
+export const threadPath = (thread: string, changeId?: ID) => `/m/agent/${encodeURIComponent(thread)}${changeId ? `?change=${changeId}` : ''}`;
+
+/** Where a caret on the phone goes: its receipt, in the conversation that holds it (the piece's if none does). */
+export function caretPath(db: Db, changeId: ID, pieceId: ID): string {
+  const m = Object.values(db.messages).find((x) => x.changeIds.includes(changeId));
+  return threadPath(m?.thread ?? `piece:${pieceId}`, changeId);
 }
 
 /** A shoot's shots in filming order, split into what the camera films and screen recordings. */
@@ -93,6 +105,8 @@ export function threadTitle(db: Db, thread: string): string {
   return thread;
 }
 
+const toApprove = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'} to approve`;
+
 /** Open agent choices (newest first), then slips. Resolved choices drop off. */
 export function needsYou(db: Db, today: ISODate): NeedsYou[] {
   const choices = Object.values(db.messages)
@@ -100,18 +114,18 @@ export function needsYou(db: Db, today: ISODate): NeedsYou[] {
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((m): NeedsYou => ({
       kind: 'choice', messageId: m.id, thread: m.thread, title: threadTitle(db, m.thread), at: m.at,
-      text: m.choice?.kind === 'proposal' ? `Fill my week: ${m.choice.rows.length} pieces to approve` : 'Too much for that week: pick what to do',
+      text: m.choice?.kind === 'proposal' ? `Fill my week: ${toApprove(m.choice.rows.filter((r) => r.ticked).length)}` : 'Too much for that week: pick what to do',
     }));
   const slipped = slips(db, today).map((s): NeedsYou => ({ kind: 'slip', slipId: s.id, pieceId: s.pieceId, title: db.pieces[s.pieceId]?.title ?? 'Removed piece', text: s.title }));
   return [...choices, ...slipped];
 }
 
-/** One day on the phone: work, posts with a reminder, open tasks. */
+/** One day on the phone: work, posts with a reminder, and the day's tasks (done ones too, so a tick can be taken back). */
 export function daySchedule(db: Db, day: ISODate): { items: Exclude<CalendarItem, { kind: 'day-off' }>[]; tasks: Task[]; dayOff: boolean } {
   const items = calendarItems({ from: day, to: day }, db).filter(
     (i): i is Exclude<CalendarItem, { kind: 'day-off' }> => i.kind === 'work' || (i.kind === 'post' && i.status === 'reminder-set'),
   );
-  const tasks = Object.values(db.tasks).filter((t) => !t.done && t.due && datePart(t.due) === day);
+  const tasks = Object.values(db.tasks).filter((t) => t.due && datePart(t.due) === day);
   return { items, tasks, dayOff: db.settings.daysOff.includes(day) };
 }
 
@@ -124,6 +138,16 @@ export function recentThreads(db: Db, limit = 3): { thread: string; title: strin
     if (!cur || m.at > cur.at) last.set(m.thread, m);
   }
   return [...last.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit).map((m) => ({ thread: m.thread, title: threadTitle(db, m.thread), last: m }));
+}
+
+/** New chat's choices: ideas whose title matches `query`, newest first, and every piece. */
+export function chatTargets(db: Db, query: string): { ideas: Idea[]; pieces: Piece[] } {
+  const q = query.trim().toLowerCase();
+  return {
+    ideas: newestFirst(Object.values(db.ideas).filter((i) => i.title.toLowerCase().includes(q))),
+    // ponytail: pieces carry no created time, so the latest publish date stands in for newest; add createdAt to Piece if that's wrong.
+    pieces: Object.values(db.pieces).sort((a, b) => (b.targetDate ?? '').localeCompare(a.targetDate ?? '')),
+  };
 }
 
 /** Ideas captured on the phone, newest first. */

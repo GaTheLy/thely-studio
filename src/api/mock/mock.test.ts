@@ -186,3 +186,48 @@ test('a second window sees a write after reload, and keeps its own last write', 
   mac.reload();
   expect(Object.keys(mac.read().ideas)).toEqual(expect.arrayContaining(['idea-x', 'idea-y']));
 });
+
+test('two windows writing close together keep both writes, and either can undo the other', () => {
+  const storage = memory();
+  const mac = createStore(storage);
+  const phone = createStore(storage);
+  const base = Object.values(seedDb().ideas)[0];
+  if (!base) throw new Error('no idea in seed');
+  const { change } = mac.write((tx) => tx.put('ideas', 'idea-x', { ...base, id: 'idea-x', title: 'From the Mac' }), { tool: 'save_draft', summary: 'x', detail: 'x' });
+  // No reload in between: the phone's write still starts from what the Mac saved.
+  phone.write((tx) => tx.put('ideas', 'idea-y', { ...base, id: 'idea-y', title: 'From the phone' }));
+  mac.reload();
+  expect(Object.keys(mac.read().ideas)).toEqual(expect.arrayContaining(['idea-x', 'idea-y']));
+  if (!change) throw new Error('no change');
+  mac.write((tx) => tx.put('ideas', 'idea-z', { ...base, id: 'idea-z', title: 'Mac again' }));
+  phone.undo(change.id);
+  mac.reload();
+  expect(mac.read().ideas['idea-x']).toBeUndefined();
+  expect(Object.keys(mac.read().ideas)).toEqual(expect.arrayContaining(['idea-y', 'idea-z']));
+});
+
+test('agent actions wait for the Mac: while it sleeps they are refused with a way out', async () => {
+  const api = fast();
+  await api.setMacAsleep(true);
+  const asleep = 'Your Mac is asleep. Wake it to do this.';
+  await expect(api.resolveSlip('task-mr-broll', 'move')).rejects.toThrow(asleep);
+  await expect(api.sendComment('piece-note-takers', 'sb-nt-04', 'cm-nt-1')).rejects.toThrow(asleep);
+  await expect(api.chooseOption('any', 'make')).rejects.toThrow(asleep);
+  const db = await api.getSnapshot();
+  expect(db.outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-18T19:00');
+  expect(db.scripts['piece-note-takers']?.blocks.find((b) => b.id === 'sb-nt-04')?.comments?.[0]?.sentToAgent).toBe(false);
+  await api.setMacAsleep(false);
+  await expect(api.resolveSlip('task-mr-broll', 'move')).resolves.toMatchObject({ tool: 'reschedule' });
+});
+
+test('messages left waiting when the app last closed are answered at start-up if the Mac is awake', async () => {
+  const storage = memory();
+  const db = seedDb();
+  db.messages['m-wait'] = { id: 'm-wait', thread: 'board', role: 'user', text: 'Move the morning routine to Saturday', changeIds: [], at: '2026-12-12T09:00', waiting: true };
+  storage.setItem('cde.db.v10', JSON.stringify(db));
+  const api = createMockApi({ storage, latency: [0, 0], agentDelay: [0, 0] });
+  await new Promise((r) => setTimeout(r, 20));
+  const after = await api.getSnapshot();
+  expect(after.messages['m-wait']?.waiting).toBeUndefined();
+  expect(after.outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-19T19:00');
+});

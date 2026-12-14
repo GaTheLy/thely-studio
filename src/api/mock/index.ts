@@ -37,7 +37,27 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       return await fn(...a);
     };
 
+  /** Agent actions need the Mac awake, as on the real app where the agent runs there. */
+  const awake = () => {
+    if (store.read().meta.macAsleep) throw new Error('Your Mac is asleep. Wake it to do this.');
+  };
+
+  /** Answers messages sent while the Mac slept, oldest first. */
+  const answerWaiting = async () => {
+    const waiting = Object.values(store.read().messages).filter((m) => m.waiting).sort((a, b) => a.at.localeCompare(b.at));
+    for (const { id } of waiting) {
+      // Re-read: a sleep/wake while an earlier reply ran may have stopped or taken over this loop.
+      if (store.read().meta.macAsleep) return;
+      const m = store.read().messages[id];
+      if (!m?.waiting) continue;
+      store.write((tx) => tx.update('messages', id, { waiting: undefined }));
+      await agent.reply(m.thread, m.text);
+    }
+  };
+
   agent.morning();
+  // Messages left waiting when the app last closed, with the Mac awake now.
+  if (!store.read().meta.macAsleep) void answerWaiting();
 
   /** Agent changes started from a button still show their receipt in the piece's conversation. */
   const announce = (pieceId: string | undefined, text: string, change: AgentChange) => {
@@ -65,6 +85,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (patch.audio !== undefined) void agent.lineChanged(pieceId, blockId);
     }),
     sendComment: delayed((pieceId: string, blockId: string, commentId: string) => {
+      awake();
       const block = store.read().scripts[pieceId]?.blocks.find((b) => b.id === blockId);
       const comment = block?.comments?.find((c) => c.id === commentId);
       if (!block || !comment) throw new Error('That comment is gone.');
@@ -93,6 +114,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     }),
     // The pick is applied by the agent's tool; its receipt goes in the piece's conversation.
     resolveSlip: delayed((slipId: string, optionId: string) => {
+      awake();
       const pieceId = store.read().tasks[slipId]?.pieceId;
       const change = resolveSlip(store, slipId, optionId, today);
       return announce(pieceId, `Done: ${change.detail.charAt(0).toLowerCase()}${change.detail.slice(1)}. Undo puts it all back.`, change);
@@ -111,18 +133,10 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       store.write(() => {
         store.read().meta.macAsleep = asleep || undefined;
       });
-      if (asleep) return;
-      const waiting = Object.values(store.read().messages).filter((m) => m.waiting).sort((a, b) => a.at.localeCompare(b.at));
-      for (const { id } of waiting) {
-        // Re-read: a sleep/wake while an earlier reply ran may have stopped or taken over this loop.
-        if (store.read().meta.macAsleep) return;
-        const m = store.read().messages[id];
-        if (!m?.waiting) continue;
-        store.write((tx) => tx.update('messages', id, { waiting: undefined }));
-        await agent.reply(m.thread, m.text);
-      }
+      if (!asleep) await answerWaiting();
     }),
     chooseOption: delayed((messageId: string, optionId: string) => {
+      awake();
       const choice = store.read().messages[messageId]?.choice;
       if (!choice || choice.resolved) throw new Error('That choice is already made.');
       void agent.choose(messageId, optionId);

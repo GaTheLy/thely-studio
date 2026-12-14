@@ -1,5 +1,6 @@
 import { RefreshCw, RotateCcw, SquareKanban } from 'lucide-react';
 import { isRouteErrorResponse, useRouteError } from 'react-router';
+import { useBase } from '../hooks/useBase';
 import { Button, Panel, Text } from '../ui';
 
 /**
@@ -9,6 +10,7 @@ import { Button, Panel, Text } from '../ui';
  */
 export function ErrorScreen({ fullPage = false }: { fullPage?: boolean }) {
   const error = useRouteError();
+  const base = useBase();
   const notFound = isRouteErrorResponse(error) && error.status === 404;
   const detail = error instanceof Error ? `${error.message}\n\n${error.stack ?? ''}` : isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : String(error);
   // Logged so it shows in the console, where a developer would look first.
@@ -27,8 +29,8 @@ export function ErrorScreen({ fullPage = false }: { fullPage?: boolean }) {
             </Text>
             <div className="flex flex-wrap gap-2">
               {!notFound && <Button variant="primary" icon={RefreshCw} onClick={() => location.reload()}>Reload</Button>}
-              <Button variant={notFound ? 'primary' : 'default'} icon={SquareKanban} onClick={() => location.assign('/board')}>Go to the board</Button>
-              {!notFound && <Button variant="ghost" icon={RotateCcw} onClick={() => location.assign('/board?reset=1')}>Reset demo data</Button>}
+              <Button variant={notFound ? 'primary' : 'default'} icon={SquareKanban} onClick={() => location.assign(`${base}/board`)}>Go to the board</Button>
+              {!notFound && <Button variant="ghost" icon={RotateCcw} onClick={() => location.assign(`${base}/board?reset=1`)}>Reset demo data</Button>}
             </div>
             {!notFound && (
               <details>

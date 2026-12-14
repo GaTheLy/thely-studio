@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { seedDb } from '../api/mock/seed';
-import { agentThreads, daySchedule, ideaRows, keptLabel, needsYou, nextShoot, nextShot, recentCaptures, recentThreads, reminders, shootGroups, shotNumber, takeName, threadContext, threadTitle } from './phone';
+import { agentThreads, caretPath, chatTargets, daySchedule, ideaRows, isPhonePath, keptLabel, needsYou, nextShot, phonePath, recentCaptures, recentThreads, reminders, shootGroups, shotNumber, takeName, threadContext, threadTitle } from './phone';
 import { filterIdeas } from './ideas';
 import type { ChatChoice, ChatMessage, ProposalRow } from './types';
 
@@ -9,12 +9,6 @@ const T = '2026-12-12';
 const row = (): ProposalRow => ({
   id: 'r', ideaId: 'i', ticked: true, madeBefore: 0, dayOff: false,
   publishDate: '2026-12-18', format: 'short', title: 'T', platforms: ['tiktok'], hoursThisWeek: 1, work: [], findIds: [],
-});
-
-test('the next shoot is the earliest from today on', () => {
-  const db = seedDb();
-  expect([nextShoot(db, T)?.pieceId, nextShoot(db, T)?.date]).toEqual(['piece-shortcut', '2026-12-14']);
-  expect(nextShoot(db, '2026-12-20')).toBeUndefined();
 });
 
 test("a shoot's shots split into camera and screen recordings, in order; the next is the first with no takes", () => {
@@ -43,18 +37,60 @@ test('the phone shows only posts with a reminder set, and counts the ones withou
 test('needs you: the seed has one slip; an open proposal comes first; a made one drops off', () => {
   const db = seedDb();
   expect(needsYou(db, T).map((n) => [n.kind, n.title])).toEqual([['slip', 'The morning routine that finally stuck']]);
-  const choice: ChatChoice = { kind: 'proposal', weekStart: '2026-12-14', notes: [], rows: [row(), row(), row()] };
+  // Only the ticked rows count: those are what Approve makes.
+  const choice: ChatChoice = { kind: 'proposal', weekStart: '2026-12-14', notes: [], rows: [row(), row(), { ...row(), ticked: false }] };
   db.messages['m-p'] = { id: 'm-p', thread: 'board', role: 'agent', text: 'Here is a week', changeIds: [], at: '2026-12-12T09:40', choice };
-  expect(needsYou(db, T)[0]).toMatchObject({ kind: 'choice', messageId: 'm-p', title: 'Your week', text: 'Fill my week: 3 pieces to approve' });
+  expect(needsYou(db, T)[0]).toMatchObject({ kind: 'choice', messageId: 'm-p', title: 'Your week', text: 'Fill my week: 2 pieces to approve' });
+  db.messages['m-p'] = { ...db.messages['m-p'], choice: { ...choice, rows: [row()] } } as ChatMessage;
+  expect(needsYou(db, T)[0]?.text).toBe('Fill my week: 1 piece to approve');
   db.messages['m-p'] = { ...db.messages['m-p'], choice: { ...choice, resolved: 'made' } } as ChatMessage;
   expect(needsYou(db, T).some((n) => n.kind === 'choice')).toBe(false);
 });
 
-test("the day's schedule: the shoot on Monday, reminder posts only, open tasks", () => {
-  const s = daySchedule(seedDb(), '2026-12-14');
+test("the day's schedule: the shoot on Monday, reminder posts only, the day's tasks done or not", () => {
+  const db = seedDb();
+  const task = { pieceId: 'piece-shortcut', title: 'T', due: '2026-12-14T09:00' };
+  db.tasks['t-open'] = { ...task, id: 't-open', done: false };
+  db.tasks['t-done'] = { ...task, id: 't-done', done: true };
+  db.tasks['t-other'] = { ...task, id: 't-other', done: false, due: '2026-12-15T09:00' };
+  const s = daySchedule(db, '2026-12-14');
   expect(s.items.some((i) => i.kind === 'work' && i.work === 'shoot' && i.pieceId === 'piece-shortcut')).toBe(true);
   expect(s.items.every((i) => i.kind === 'work' || i.status === 'reminder-set')).toBe(true);
-  expect(s.tasks.every((t) => !t.done && t.due?.startsWith('2026-12-14'))).toBe(true);
+  // A ticked task stays listed, ticked, so it can be unticked.
+  expect(s.tasks.filter((t) => t.id.startsWith('t-')).map((t) => [t.id, t.done])).toEqual([['t-open', false], ['t-done', true]]);
+  expect(s.tasks.every((t) => t.due?.startsWith('2026-12-14'))).toBe(true);
+});
+
+test('New chat: ideas matching the search, newest first, and pieces by latest publish date', () => {
+  const db = seedDb();
+  const base = db.ideas['idea-morning-routine'];
+  if (!base) throw new Error('idea-morning-routine');
+  db.ideas.x = { ...base, id: 'x', title: 'Desk lamps compared', createdAt: '2026-12-13T09:00' };
+  db.ideas.y = { ...base, id: 'y', title: 'Another DESK idea', createdAt: '2026-12-13T10:00' };
+  const all = chatTargets(db, '');
+  expect(all.ideas).toHaveLength(Object.keys(db.ideas).length);
+  expect(all.ideas[0]?.id).toBe('y');
+  expect(all.pieces).toHaveLength(Object.keys(db.pieces).length);
+  const dates = all.pieces.map((p) => p.targetDate ?? '');
+  expect(dates).toEqual([...dates].sort().reverse());
+  expect(chatTargets(db, '  desk ').ideas.map((i) => i.id).slice(0, 2)).toEqual(['y', 'x']);
+  expect(chatTargets(db, 'no such thing').ideas).toEqual([]);
+});
+
+test("a caret on the phone opens the receipt in the conversation it's in, or the piece's", () => {
+  const db = seedDb();
+  db.messages['m-r'] = { id: 'm-r', thread: 'board', role: 'agent', text: 'Moved it', changeIds: ['ch-x'], at: '2026-12-12T09:40' };
+  expect(caretPath(db, 'ch-x', 'piece-shortcut')).toBe('/m/agent/board?change=ch-x');
+  expect(caretPath(db, 'ch-none', 'piece-shortcut')).toBe('/m/agent/piece%3Apiece-shortcut?change=ch-none');
+});
+
+test("the phone's routes: what is on the phone, and where a Mac link goes there", () => {
+  expect([isPhonePath('/m'), isPhonePath('/m/ideas'), isPhonePath('/mac'), isPhonePath('/ideas')]).toEqual([true, true, false, false]);
+  expect(phonePath('/ideas')).toBe('/m/ideas');
+  expect(phonePath('/ideas/idea-x')).toBe('/m/ideas/idea-x');
+  expect(phonePath('/pieces/p/publish')).toBe('/m/pieces/p?tab=publish');
+  expect(phonePath('/pieces/p')).toBe('/m/pieces/p');
+  expect(phonePath('/workspace/planning')).toBeUndefined();
 });
 
 test('thread titles, including for something removed', () => {

@@ -3,14 +3,12 @@ import { Link, useSearchParams } from 'react-router';
 import { PLATFORM_NAMES } from '../domain/board';
 import { agendaDays, agendaRange, stepAgenda, WORK_NAMES, type AgendaView } from '../domain/calendar';
 import { changedToday } from '../domain/changes';
-import { fmtDay } from '../domain/dates';
+import { fmtDay, fmtMonth, isDate } from '../domain/dates';
+import { caretPath } from '../domain/phone';
 import { useDb, useToday } from '../hooks/useDb';
-import { MONTH_NAMES } from '../screens/calendar/CalendarScreen';
 import { entryFamily, type Entry } from '../screens/shared/CalendarEntry';
 import { useMoveToDay } from '../screens/shared/useMoves';
 import { AgentCaret, Button, DateField, FormatMarker, Segmented, Skeleton, Text } from '../ui';
-
-const isDate = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 /**
  * The Calendar tab as an agenda: the week or month's days down the page, from the same items as
@@ -32,8 +30,7 @@ export function CalendarScreen() {
       p.set('date', next.date);
       return p;
     });
-  const what = view === 'week' ? 'week' : 'month';
-  const title = view === 'week' ? `${fmtDay(range.from, true)} to ${fmtDay(range.to, true)}` : `${MONTH_NAMES[Number(anchor.slice(5, 7)) - 1] ?? ''} ${anchor.slice(0, 4)}`;
+  const title = view === 'week' ? `${fmtDay(range.from, true)} to ${fmtDay(range.to, true)}` : fmtMonth(anchor.slice(0, 7));
 
   if (!db.data) return <Skeleton rows={8} label="Loading the calendar" />;
   const data = db.data;
@@ -42,6 +39,7 @@ export function CalendarScreen() {
   const item = (i: Entry) => {
     const isPost = i.kind === 'post';
     const kind = isPost ? PLATFORM_NAMES[i.platform] : WORK_NAMES[i.work];
+    const changeId = marks.get(i.id);
     return (
       <li key={i.id} className="flex items-center gap-3">
         <Link to={`/m/pieces/${i.pieceId}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control py-1 hover:bg-hover">
@@ -52,8 +50,8 @@ export function CalendarScreen() {
               {[i.time, kind, isPost ? undefined : `${i.hours} h`].filter(Boolean).join(' · ')}
             </Text>
           </span>
-          {marks.has(i.id) && <AgentCaret />}
         </Link>
+        {changeId && <AgentCaret to={caretPath(data, changeId, i.pieceId)} />}
         <div className="w-36 shrink-0">
           <DateField label={`Move ${kind} for "${i.title}" to another day`} value={i.date} onCommit={(d) => move({ kind: isPost ? 'output' : 'block', id: i.id }, d)} />
         </div>
@@ -74,9 +72,9 @@ export function CalendarScreen() {
           />
         </div>
         <div className="flex items-center gap-2">
-          <Button icon={ChevronLeft} aria-label={`Previous ${what}`} onClick={() => go({ date: stepAgenda(view, anchor, -1) })} />
+          <Button icon={ChevronLeft} aria-label={`Previous ${view}`} onClick={() => go({ date: stepAgenda(view, anchor, -1) })} />
           <span className="min-w-0 flex-1 text-center"><Text as="span" variant="small" mono>{title}</Text></span>
-          <Button icon={ChevronRight} aria-label={`Next ${what}`} onClick={() => go({ date: stepAgenda(view, anchor, 1) })} />
+          <Button icon={ChevronRight} aria-label={`Next ${view}`} onClick={() => go({ date: stepAgenda(view, anchor, 1) })} />
           <Button onClick={() => go({ date: today })}>Today</Button>
         </div>
       </div>

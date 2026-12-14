@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { threadContext, threadTitle } from '../domain/phone';
 import { useDb, useThread } from '../hooks/useDb';
+import { useSimulatedVoice } from '../hooks/useSimulatedVoice';
 import { ThreadView } from '../shell/agent/ThreadView';
 import { LinkButton, Skeleton, Text } from '../ui';
 
@@ -12,6 +13,7 @@ export function ThreadScreen() {
   const { hash } = useLocation();
   const db = useDb();
   const messages = useThread(thread);
+  const voice = useSimulatedVoice();
   const ready = !!db.data && !!messages.data;
 
   // `#<messageId>` (from Today or Waiting on you) scrolls to that message once it's shown. This runs after
@@ -34,7 +36,7 @@ export function ThreadScreen() {
       </div>
       {/* Bleeds to the shell's edges, so the conversation scrolls on its own and the composer sits at the bottom. */}
       <div className="-mx-4 -mb-4 flex min-h-0 flex-1 flex-col">
-        <ThreadView thread={thread} context={threadContext(db.data, thread)} />
+        <ThreadView thread={thread} context={threadContext(db.data, thread)} voice={voice} />
       </div>
     </div>
   );

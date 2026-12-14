@@ -44,7 +44,8 @@ export function PieceScreen() {
   const restore = useRestoreRows();
   const navigate = useNavigate();
   const toast = useToast();
-  const [postsOpen, setPostsOpen] = useState(false);
+  // ?posts=1 opens the Posts sheet, where each post gets its date (the calendar tray's Enter).
+  const [postsOpen, setPostsOpen] = useState(() => new URLSearchParams(location.search).has('posts'));
 
   if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the piece" />;
   const data = db.data;

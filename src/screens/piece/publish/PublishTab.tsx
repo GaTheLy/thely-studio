@@ -69,20 +69,18 @@ export function PublishTab({ db, piece }: { db: Db; piece: Piece }) {
         <div className="flex items-center gap-2">
           <div className="flex-1"><Input aria-label="New after-posting task" placeholder="Add a task, for example: share it in the newsletter" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => {
             if (e.key === 'Enter' && draft.trim()) {
-              addTask.mutate({ pieceId: piece.id, title: draft.trim() });
-              setDraft('');
+              addTask.mutate({ pieceId: piece.id, title: draft.trim() }, { onSuccess: () => setDraft('') });
             }
           }} /></div>
           <Button size="sm" icon={Plus} disabled={!draft.trim()} onClick={() => {
-            addTask.mutate({ pieceId: piece.id, title: draft.trim() });
-            setDraft('');
+            addTask.mutate({ pieceId: piece.id, title: draft.trim() }, { onSuccess: () => setDraft('') });
           }}>Add</Button>
         </div>
       </Section>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="primary" icon={BellRing} disabled={toRemind.length === 0 || remind.isPending} onClick={() => remind.mutate(piece.id, { onError })}>
-          {toRemind.length === 0 ? 'Reminders are set' : `Set ${toRemind.length} ${toRemind.length === 1 ? 'reminder' : 'reminders'}`}
+          {toRemind.length === 0 ? (outputs.some((o) => o.status === 'reminder-set') ? 'Reminders are set' : 'Set reminders') : `Set ${toRemind.length} ${toRemind.length === 1 ? 'reminder' : 'reminders'}`}
         </Button>
         <Text as="span" variant="caption" tone="muted">{toRemind.length > 0 ? 'Each post goes on your phone\'s Today list at its time, and the piece moves to Scheduled.' : 'Press "I posted it" on each post once it is out.'}</Text>
       </div>

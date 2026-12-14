@@ -8,7 +8,7 @@ import { caretPath } from '../domain/phone';
 import { useDb, useToday } from '../hooks/useDb';
 import { entryFamily, type Entry } from '../screens/shared/CalendarEntry';
 import { useMoveToDay } from '../screens/shared/useMoves';
-import { AgentCaret, Button, DateField, FormatMarker, LoadError, Segmented, Skeleton, Text } from '../ui';
+import { AgentCaret, Button, DateField, EmptyState, FormatMarker, LoadError, Segmented, Skeleton, Text } from '../ui';
 
 /**
  * The Calendar tab as an agenda: the week or month's days down the page, from the same items as
@@ -34,6 +34,7 @@ export function CalendarScreen() {
 
   if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the calendar" />;
   const data = db.data;
+  const days = agendaDays(range, data);
   const marks = changedToday(data, today);
 
   const item = (i: Entry) => {
@@ -78,7 +79,8 @@ export function CalendarScreen() {
           <Button onClick={() => go({ date: today })}>Today</Button>
         </div>
       </div>
-      {agendaDays(range, data).map((d) => (
+      {days.every((d) => d.items.length === 0) && <EmptyState>Nothing planned {view === 'week' ? 'this week' : 'this month'}. Posts, shoot days and edit days show up here once you make a piece from an idea.</EmptyState>}
+      {days.filter((d) => view === 'week' || d.items.length > 0).map((d) => (
         <section key={d.date} aria-label={fmtDay(d.date, true)} className="flex flex-col gap-1">
           <div className="flex items-baseline gap-2">
             <Text as="h2" variant="card" mono>{fmtDay(d.date, true)}</Text>

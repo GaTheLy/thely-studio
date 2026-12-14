@@ -32,7 +32,7 @@ export function ShootScreen() {
       <div className="flex flex-col gap-0.5">
         <BackLink to="/m">Today</BackLink>
         <Text as="h1" variant="section">{piece.title}</Text>
-        <Text variant="caption" tone="muted" mono>{filmed} of {order.length} filmed</Text>
+        {order.length > 0 && <Text variant="caption" tone="muted" mono>{filmed} of {order.length} filmed</Text>}
       </div>
 
       {shot ? (

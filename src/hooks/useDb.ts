@@ -167,8 +167,8 @@ export const useReorderScriptBlocks = () =>
         return v.ids.flatMap((i) => byId.get(i) ?? []);
       }),
   );
-export const useResolveSuggestion = () => useMutation({ meta: { handlesError: true }, mutationFn: (v: { kind: 'script' | 'shot'; id: ID; accept: boolean }) => api.resolveSuggestion(v.kind, v.id, v.accept) });
-export const useReviewChanges = () => useMutation({ meta: { handlesError: true }, mutationFn: (v: { pieceId: ID; accept: boolean; ids?: ID[] }) => api.reviewChanges(v.pieceId, v.accept, v.ids) });
+export const useResolveSuggestion = () => useMutation({ mutationFn: (v: { kind: 'script' | 'shot'; id: ID; accept: boolean }) => api.resolveSuggestion(v.kind, v.id, v.accept) });
+export const useReviewChanges = () => useMutation({ mutationFn: (v: { pieceId: ID; accept: boolean; ids?: ID[] }) => api.reviewChanges(v.pieceId, v.accept, v.ids) });
 export const useReplaceScriptBlocks = () =>
   useOptimistic(
     (v: { pieceId: ID; blocks: Block[] }) => api.replaceScriptBlocks(v.pieceId, v.blocks),
@@ -210,7 +210,7 @@ export const useUpdateOutput = () =>
       if (o) db.outputs[v.id] = { ...o, ...v.patch };
     },
   );
-export const useResolveOutputSuggestion = () => useMutation({ meta: { handlesError: true }, mutationFn: (v: { outputId: ID; accept: boolean }) => api.resolveOutputSuggestion(v.outputId, v.accept) });
+export const useResolveOutputSuggestion = () => useMutation({ mutationFn: (v: { outputId: ID; accept: boolean }) => api.resolveOutputSuggestion(v.outputId, v.accept) });
 export const useAddTask = () => useMutation({ mutationFn: (v: { pieceId: ID; title: string; due?: ISODateTime }) => api.addTask(v.pieceId, v.title, v.due) });
 export const useResolveSlip = () => useAgentButton((v: { slipId: string; optionId: string }) => api.resolveSlip(v.slipId, v.optionId));
 export const useSetReminders = () => useMutation({ meta: { handlesError: true }, mutationFn: (pieceId: ID) => api.setReminders(pieceId) });
@@ -235,4 +235,4 @@ export const useFinishFirstRun = () => useMutation({ mutationFn: (a: Parameters<
 export const useLinkClip = () => useMutation({ mutationFn: (v: { shotId: ID; fileName: string }) => api.linkClip(v.shotId, v.fileName) });
 export const useUnlinkTake = () => useMutation({ mutationFn: (v: { shotId: ID; takeId: ID }) => api.unlinkTake(v.shotId, v.takeId) });
 export const useMatchFiles = () => useMutation({ mutationFn: (pieceId: ID) => api.matchFiles(pieceId) });
-export const useChooseFolder = () => useMutation({ meta: { handlesError: true }, mutationFn: (kind: 'video' | 'photo') => api.chooseFolder(kind) });
+export const useChooseFolder = () => useMutation({ mutationFn: (kind: 'video' | 'photo') => api.chooseFolder(kind) });

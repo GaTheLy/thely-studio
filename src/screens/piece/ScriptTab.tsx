@@ -128,8 +128,8 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
           actions={
             <>
               <Button size="sm" variant="ghost" onClick={() => setComparing(script.version - 1)}>Compare with v{script.version - 1}</Button>
-              <Button size="sm" onClick={() => review.mutate({ pieceId: piece.id, accept: false }, { onError })}>Reject all</Button>
-              <Button size="sm" variant="primary" onClick={() => review.mutate({ pieceId: piece.id, accept: true }, { onError })}>Accept all</Button>
+              <Button size="sm" onClick={() => review.mutate({ pieceId: piece.id, accept: false })}>Reject all</Button>
+              <Button size="sm" variant="primary" onClick={() => review.mutate({ pieceId: piece.id, accept: true })}>Accept all</Button>
             </>
           }
         >

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { onSaveError } from '../hooks/saveErrors';
+import { isTypingTarget, isUndoShortcut } from './undoShortcut';
 import { Button, Toast } from '../ui';
 
 interface ToastData { text: string; undo?: () => void }
@@ -16,7 +17,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
   // Alt+Z presses the open toast's Undo, so it's reachable without a mouse before it closes.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (!e.altKey || e.code !== 'KeyZ' || !toast?.undo) return;
+      if (!toast?.undo || !isUndoShortcut({ altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, isComposing: e.isComposing, code: e.code, typing: isTypingTarget(e.target) })) return;
       e.preventDefault();
       toast.undo();
       setToast(undefined);

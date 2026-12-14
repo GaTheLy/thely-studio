@@ -20,7 +20,7 @@ export function UnscheduledTray({ db, today, onSchedule }: { db: Db; today: ISOD
         <span className="whitespace-nowrap">Unscheduled <Text as="span" tone="muted" mono>{items.length}</Text></span>
       </Text>
       {items.length === 0 ? (
-        <Text as="span" variant="small" tone="muted">Every post has a date.</Text>
+        <Text as="span" variant="small" tone="muted">{Object.keys(db.outputs).length ? 'Every post has a date.' : 'No posts yet.'}</Text>
       ) : (
         <>
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
@@ -33,12 +33,12 @@ export function UnscheduledTray({ db, today, onSchedule }: { db: Db; today: ISOD
                   <TrayChip
                     family={familyOf(piece.format)}
                     title={`${piece.title} · ${o.label} · ${PLATFORM_NAMES[o.platform]}`}
-                    aria-label={`${piece.title}, ${o.label}, not scheduled. Drag onto a day, press Alt and Down arrow for tomorrow, or Enter to pick a date in its Publish kit.`}
+                    aria-label={`${piece.title}, ${o.label}, not scheduled. Drag onto a day, press Alt and Down arrow for tomorrow, or Enter to pick a date for it.`}
                     onDragStart={(e) => startDrag(e, { kind: 'output', id: o.id })}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        navigate(`/pieces/${piece.id}/publish`);
+                        navigate(`/pieces/${piece.id}?posts=1`);
                       }
                       if (e.altKey && e.key === 'ArrowDown') {
                         e.preventDefault();

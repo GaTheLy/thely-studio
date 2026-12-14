@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { seedDb } from '../api/mock/seed';
-import { daySchedule, needsYou, nextShoot, nextShot, recentCaptures, recentThreads, reminders, shootGroups, takeName, threadTitle } from './phone';
+import { agentThreads, daySchedule, needsYou, nextShoot, nextShot, recentCaptures, recentThreads, reminders, shootGroups, takeName, threadContext, threadTitle } from './phone';
 import type { ChatChoice, ChatMessage, ProposalRow } from './types';
 
 const T = '2026-12-12';
@@ -66,6 +66,25 @@ test('thread titles, including for something removed', () => {
 
 test('recent threads, newest first', () => {
   expect(recentThreads(seedDb()).map((r) => r.thread)).toEqual(['board']);
+});
+
+test('thread context is worded as on the Mac', () => {
+  const db = seedDb();
+  expect(threadContext(db, 'ideas')).toBe('your ideas and finds');
+  expect(threadContext(db, 'board')).toBe('board');
+  expect(threadContext(db, 'piece:piece-morning-routine')).toBe('The morning routine that finally stuck');
+  expect(threadContext(db, 'idea:gone')).toBe('this idea');
+});
+
+test('agent threads: those with an open choice first, linked to it, and not again under recent', () => {
+  const db = seedDb();
+  expect(agentThreads(db, T)).toMatchObject({ waiting: [], recent: [{ thread: 'board' }] });
+  const choice: ChatChoice = { kind: 'proposal', weekStart: '2026-12-14', notes: [], rows: [row()] };
+  db.messages['m-p'] = { id: 'm-p', thread: 'ideas', role: 'agent', text: 'Here is a week', changeIds: [], at: '2026-12-12T09:40', choice };
+  db.messages['m-q'] = { id: 'm-q', thread: 'ideas', role: 'user', text: 'Thanks\nmore', changeIds: [], at: '2026-12-12T09:50' };
+  const t = agentThreads(db, T);
+  expect(t.waiting.map((w) => [w.thread, w.messageId, w.last.id])).toEqual([['ideas', 'm-p', 'm-q']]);
+  expect(t.recent.map((r) => r.thread)).toEqual(['board']);
 });
 
 test('recent captures: phone ideas only, newest first, up to the limit', () => {

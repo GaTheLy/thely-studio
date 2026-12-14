@@ -119,3 +119,22 @@ export function recentThreads(db: Db, limit = 3): { thread: string; title: strin
 /** Ideas captured on the phone, newest first. */
 export const recentCaptures = (db: Db, limit = 6): Idea[] =>
   Object.values(db.ideas).filter((i) => i.fromPhone).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+
+/** What the agent is looking at in a thread, worded as the Mac's panel words it ("Context: …"). */
+export function threadContext(db: Db | undefined, thread: string): string {
+  if (thread === 'ideas') return 'your ideas and finds';
+  if (thread.startsWith('idea:')) return db?.ideas[thread.slice(5)]?.title ?? 'this idea';
+  if (thread.startsWith('piece:')) return db?.pieces[thread.slice(6)]?.title ?? 'this piece';
+  return 'board';
+}
+
+/** The Agent tab: threads with an open choice (with that choice's message, newest), then the rest by latest message. */
+export function agentThreads(db: Db, today: ISODate, limit = 20) {
+  const open = new Map<string, ID>();
+  for (const n of needsYou(db, today)) if (n.kind === 'choice' && !open.has(n.thread)) open.set(n.thread, n.messageId);
+  const all = recentThreads(db, Infinity);
+  return {
+    waiting: all.flatMap((t) => { const messageId = open.get(t.thread); return messageId ? [{ ...t, messageId }] : []; }),
+    recent: all.filter((t) => !open.has(t.thread)).slice(0, limit),
+  };
+}

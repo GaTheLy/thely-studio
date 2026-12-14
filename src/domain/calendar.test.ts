@@ -1,0 +1,24 @@
+import { expect, test } from 'vitest';
+import { seedDb } from '../api/mock/seed';
+import { agendaDays, agendaRange, stepAgenda } from './calendar';
+
+test('agenda ranges: the Monday-to-Sunday week, or the whole month', () => {
+  expect(agendaRange('week', '2026-12-17')).toEqual({ from: '2026-12-14', to: '2026-12-20' });
+  expect(agendaRange('month', '2026-12-17')).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+  expect(agendaRange('month', '2027-02-10')).toEqual({ from: '2027-02-01', to: '2027-02-28' });
+  expect(stepAgenda('week', '2026-12-17', 1)).toBe('2026-12-21');
+  expect(stepAgenda('month', '2026-12-17', 1)).toBe('2027-01-01');
+  expect(stepAgenda('month', '2026-01-31', -1)).toBe('2025-12-01');
+});
+
+test('agenda days: every day in order, empty ones too, days off marked, items on their day', () => {
+  const db = seedDb();
+  const week = agendaDays(agendaRange('week', '2026-12-14'), db);
+  expect(week.map((d) => d.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
+  expect(week[0]?.items.some((i) => i.kind === 'work' && i.work === 'shoot' && i.pieceId === 'piece-shortcut')).toBe(true);
+  expect(week.every((d) => d.items.every((i) => i.date === d.date))).toBe(true);
+  const xmas = agendaDays({ from: '2026-12-24', to: '2026-12-26' }, db);
+  expect(xmas.map((d) => d.off)).toEqual([false, true, false]);
+  const empty = { ...db, outputs: {}, blocks: {} };
+  expect(agendaDays(agendaRange('week', '2026-12-14'), empty).every((d) => d.items.length === 0)).toBe(true);
+});

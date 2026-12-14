@@ -42,3 +42,9 @@ export const fromMinutes = (n: number) => {
   const c = Math.max(0, Math.min(23 * 60 + 59, Math.round(n)));
   return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`;
 };
+
+/** "2026-12" moved by `n` months: "2027-01". */
+export const shiftMonth = (m: string, n = 1) => {
+  const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)) - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};

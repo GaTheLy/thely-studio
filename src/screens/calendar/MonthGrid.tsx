@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { calendarItems } from '../../domain/calendar';
-import { addDays, daysBetween, fmtDay, weekStartOf } from '../../domain/dates';
+import { addDays, daysBetween, fmtDay, shiftMonth, weekStartOf } from '../../domain/dates';
 import type { Db, ISODate } from '../../domain/types';
 import { DayCell, Popover, type DragItem } from '../../ui';
 import { CalendarEntry, type Entry } from '../shared/CalendarEntry';
@@ -90,10 +90,3 @@ export function MonthGrid({ db, month, today, marks, onMove, onOpen }: {
     </div>
   );
 }
-
-export const shiftMonth = (m: string, n = 1) => {
-  const y = Number(m.slice(0, 4));
-  const mo = Number(m.slice(5)) - 1 + n;
-  const d = new Date(Date.UTC(y, mo, 1));
-  return d.toISOString().slice(0, 7);
-};

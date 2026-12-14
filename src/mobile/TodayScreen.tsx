@@ -1,10 +1,10 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { PLATFORM_NAMES } from '../domain/board';
+import { WORK_NAMES } from '../domain/calendar';
 import { datePart, fmtDay, timePart } from '../domain/dates';
 import { daySchedule, needsYou, recentThreads, reminders, type NeedsYou } from '../domain/phone';
 import { useDb, useToday, useToggleTask } from '../hooks/useDb';
-import { WORK_NAMES } from '../screens/shared/CalendarEntry';
 import { Card, Checkbox, EmptyState, Section, Skeleton, Text } from '../ui';
 import { Reminder } from './Reminder';
 
@@ -49,14 +49,15 @@ export function TodayScreen() {
                 </li>
               ))}
             </ul>
+            {needs.length > 3 && <Link to="/m/agent" className={`${ROW} text-small text-ink-2`}>See all</Link>}
           </div>
         </Card>
       )}
 
       <Section title="Schedule">
-        {day.dayOff ? <EmptyState>Day off. Nothing's planned.</EmptyState>
-          : day.items.length === 0 && day.tasks.length === 0 ? <EmptyState>Nothing planned today.</EmptyState>
-          : (
+        {day.items.length === 0 && day.tasks.length === 0 ? <EmptyState>{day.dayOff ? "Day off. Nothing's planned." : 'Nothing planned today.'}</EmptyState> : (
+          <>
+            {day.dayOff && <Text variant="caption" tone="muted">Day off</Text>}
             <ul className="flex flex-col gap-1">
               {day.items.map((i) => {
                 const time = <Text as="span" variant="caption" tone="muted" mono>{i.time ?? 'Any time'}</Text>;
@@ -64,8 +65,12 @@ export function TodayScreen() {
                   const output = data.outputs[i.id];
                   return (
                     <li key={i.id}>
-                      <details>
-                        <summary className={`${ROW} cursor-pointer`}>{time}<Text as="span" variant="small">Post to {PLATFORM_NAMES[i.platform]} · {i.title}</Text></summary>
+                      <details className="group">
+                        <summary className={`${ROW} cursor-pointer`}>
+                          {time}
+                          <span className="min-w-0 flex-1"><Text as="span" variant="small">Post to {PLATFORM_NAMES[i.platform]} · {i.title}</Text></span>
+                          <ChevronDown size={20} strokeWidth={1.75} className="text-ink-3 group-open:rotate-180" aria-hidden />
+                        </summary>
                         {output && <div className="pt-2"><Reminder db={data} output={output} /></div>}
                       </details>
                     </li>
@@ -80,7 +85,8 @@ export function TodayScreen() {
                 </li>
               ))}
             </ul>
-          )}
+          </>
+        )}
       </Section>
 
       <Section title="Coming up">

@@ -1,11 +1,9 @@
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { PLATFORM_NAMES } from '../../domain/board';
-import type { CalendarItem } from '../../domain/calendar';
+import { WORK_NAMES, type CalendarItem } from '../../domain/calendar';
 import { addDays, fmtDay, fromMinutes, toMinutes } from '../../domain/dates';
-import type { ISODate, WorkKind } from '../../domain/types';
+import type { ISODate } from '../../domain/types';
 import { AgentCaret, FormatMarker, FormatTint, startDrag } from '../../ui';
-
-export const WORK_NAMES: Record<WorkKind, string> = { shoot: 'Shoot', edit: 'Edit', broll: 'B-roll', 'export-due': 'Export due', target: 'Target' };
 
 export type Entry = Exclude<CalendarItem, { kind: 'day-off' }>;
 

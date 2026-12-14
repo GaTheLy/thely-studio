@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { seedDb } from '../api/mock/seed';
-import { daySchedule, needsYou, nextShoot, nextShot, recentThreads, reminders, shootGroups, takeName, threadTitle } from './phone';
+import { daySchedule, needsYou, nextShoot, nextShot, recentCaptures, recentThreads, reminders, shootGroups, takeName, threadTitle } from './phone';
 import type { ChatChoice, ChatMessage, ProposalRow } from './types';
 
 const T = '2026-12-12';
@@ -66,4 +66,17 @@ test('thread titles, including for something removed', () => {
 
 test('recent threads, newest first', () => {
   expect(recentThreads(seedDb()).map((r) => r.thread)).toEqual(['board']);
+});
+
+test('recent captures: phone ideas only, newest first, up to the limit', () => {
+  const db = seedDb();
+  const base = Object.values(db.ideas)[0];
+  if (!base) throw new Error('seed has no ideas');
+  for (const [id, at, fromPhone] of [['a', '2026-12-10T09:00', true], ['b', '2026-12-12T09:00', true], ['c', '2026-12-11T09:00', true], ['d', '2026-12-13T09:00', false]] as const) {
+    db.ideas[id] = { ...base, id, createdAt: at, fromPhone };
+  }
+  const seeded = Object.values(db.ideas).filter((i) => i.fromPhone && !['a', 'b', 'c'].includes(i.id)).length;
+  expect(recentCaptures(db, 2).map((i) => i.id)).toEqual(['b', 'c']);
+  expect(recentCaptures(db).map((i) => i.id)).not.toContain('d');
+  expect(recentCaptures(db, 99)).toHaveLength(3 + seeded);
 });

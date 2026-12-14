@@ -17,7 +17,7 @@ Solo creators and small teams who make short and long video, articles (LinkedIn,
 ## Layout
 
 - Both side panels can be hidden and brought back; the choice is remembered.
-- Left sidebar (248 px): wordmark, studio name, search (⌘K), then Ideas (with the count of ideas not made yet), Board (with count), Calendar. Workspace is pinned to the bottom.
+- Left sidebar (248 px): wordmark, studio name, search (disabled until a milestone builds it), then Ideas (with the count of ideas not made yet), Board (with count), Calendar. Workspace is pinned to the bottom.
 - Right agent panel (360 px) on Ideas, Board, Calendar and piece screens. It's hidden on Workspace.
 - Status bar (28 px, light, monospaced) across the bottom. Left: agent connection ("Claude Code · your plan", green dot), "Research checked 07:00". Right: "N agent changes today" (opens the change log), "Saved on this Mac · phone synced HH:MM".
 
@@ -54,7 +54,7 @@ Ideas is for thinking; the board is for making. There is one way between them: *
 
 **Idea list (`/ideas`)**, with tabs Ideas · Finds
 - [ ] A strategy strip on top: each pillar and the number of guardrails, linking to Workspace > Content.
-- [ ] Lists ("This week's bangers", the agent's or your own) as filter chips, plus All. With a list chosen, "Remove list" (its ideas stay; Undo puts the list back on them, keeping any edits made since). A filter for pillar.
+- [ ] Lists ("This week's ideas", the agent's or your own) as filter chips, plus All. With a list chosen, "Remove list" (its ideas stay; Undo puts the list back on them, keeping any edits made since). A filter for pillar.
 - [ ] A table of ideas with nothing made yet: working title, pillar, why now (the find's source and date, never invented), and Make it with the suggested format (each row's button is named for its idea). A row opens the idea; Make it opens the sheet. When every idea has been made: "Every idea here has been made. Add a new one, or ask the agent for ideas from your research."
 - [ ] "Made into pieces (N)", folded: ideas something was made from, each with its pieces and their stages.
 - [ ] "New idea": title, pillar, notes, and "Make it now". Asking the agent ("Give me ideas from this morning's finds") creates a list with a receipt and Undo.
@@ -88,7 +88,7 @@ Ideas is for thinking; the board is for making. There is one way between them: *
 - [ ] Work blocks (shoot, edit, B-roll, export due, target) are outlined, not filled.
 - [ ] Days off are hatched and labelled "Day off". Nothing auto-planned may land on them.
 - [ ] Unscheduled tray above the grid, one row of fixed height that scrolls sideways, so the grid never moves. Drag onto a day (or a time in week view) to schedule.
-- [ ] Footer note: "Times are reminders. CDE does not post for you yet."
+- [ ] Footer note: "Times are reminders. CDE doesn't post for you."
 - [ ] Moving an item here moves it everywhere (publish kit, board meta, Next 7 days).
 
 ### 5. Piece (`/pieces/:id/:tab`)
@@ -136,7 +136,7 @@ Tabs depend on the piece: Research (your notes on the idea first, then its finds
 - [ ] Slip state: when a task that blocks a deadline goes overdue, a banner offers 2 to 3 options with consequences ("Film Tue 15 at 07:00: export still makes Thu 17", "Use stock footage", "Move the video to Sun 20, its other posts move with it"), plus Do this and Ask me tonight. Nothing changes until the user picks.
 
 **Publish kit tab**
-- [ ] A banner: "CDE doesn't post for you yet. At each time your phone gets a reminder with the video and caption ready to copy."
+- [ ] A banner: "CDE doesn't post for you. At each time your phone gets a reminder with the video and caption ready to copy."
 - [ ] YouTube: title options with character counts, thumbnail concepts as sketches with a reason each (each editable and removable, with Undo, and you can add your own), description with chapters built from script times, tags.
 - [ ] Vertical cut: one card per platform (TikTok, Reels, Shorts), each with time, caption or title, cover text, hashtags and Copy. Captions differ by platform.
 - [ ] LinkedIn: headline options and a "What people see in the feed" preview with the cut line, cover and paste format. Medium: title, subtitle, up to 5 tags, copy as HTML, link back to the original.

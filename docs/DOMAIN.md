@@ -430,7 +430,7 @@ Topics: Remote work habits; Desks on a budget; Focus and attention; Calendar and
 
 Finds this morning (21 total; show 3): "People who tried a four-day week, and what changed" (r/WorkFromHome, "In Remote work habits, one of your topics · 400 upvotes in a day"); "A desk under $300 that doesn't look cheap" (r/battlestations, "Your desk posts got 3x the saves of everything else this month"); "Calendar apps add automatic scheduling" (The Verge, "New in Calendar and note tools, one of your topics").
 
-Ideas: six from this morning's finds, in the list "This week's bangers", each with empty notes and a suggested format (the desk idea suggests a carousel and has the note "Could also be a 60-second short of the same desk."). Each board and history piece also has the idea it came from (`idea-<slug>`, same title). There are no plans.
+Ideas: six from this morning's finds, in the list "This week's ideas", each with empty notes and a suggested format (the desk idea suggests a carousel and has the note "Could also be a 60-second short of the same desk."). Each board and history piece also has the idea it came from (`idea-<slug>`, same title). There are no plans.
 
 Pieces (11):
 - Queued: "Why I stopped batch-filming on Sundays" (article, LinkedIn, target Wed 16); "My three-tab browser rule" (short, TikTok/Reels/Shorts, target Thu 17, Doc-style script).

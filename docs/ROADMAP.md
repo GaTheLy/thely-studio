@@ -79,7 +79,15 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
   - every screen works with the seed data and with Start empty; hit targets at least 44 px; typecheck, lint and tests pass; checked at 390 px wide, and the Mac screens still at 1440 × 900 and 1280 × 800.
 
 ### M9. Polish pass
-- Consistency audit across every screen against `docs/DESIGN.md`, empty and loading states, keyboard pass, copy pass.
+- Consistency audit across every screen against `docs/DESIGN.md`, empty and loading states, keyboard pass, copy pass. Plan: `docs/superpowers/plans/2026-12-14-m9-polish.md`.
+- Done:
+  - shared parts in `src/ui`: `TextLink`, `BackLink`, `Disclosure`, `EmptyState size="sm"` and `LoadError`, a `Sheet` footer with Cancel and `data-autofocus`, `PageHeader` `back`, `TabPanel`; a "Page layout" section in DESIGN.md;
+  - a failed load shows "Couldn't load this" with Reload instead of an endless skeleton; a failed save always shows a toast (one, never two); removed or unknown pages offer a way back, on the Mac and the phone;
+  - keyboard: the ink focus outline everywhere, tab panels tied to their tabs, toasts announced and their Undo on Alt+Z, Enter or Space on calendar entries and tray chips;
+  - empty states that say what to do next (calendar, results, edit, finds, phone Today and piece tabs), no "0 of 0" counts;
+  - the phone: a short week title, a narrow script gutter, truncated rows, one back-link style, chat-like voice lines;
+  - copy: one set of terms ("your Mac", "out", "Publish kit"), counts that pluralise, no developer words in errors, no "yet" about posting.
+- Left for later (small, recorded in the M9 ledger and summary): hand-built rows that could become `ListRow`/`PropertyList`/`AddRow`, half-step spacing classes, a few button labels ("Do this"), some keyboard hints for drags on the board.
 
 ## Phase 2: desktop app and real data
 

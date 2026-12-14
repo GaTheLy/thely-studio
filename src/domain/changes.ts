@@ -1,4 +1,5 @@
-import type { Db, ID, ISODate } from './types';
+import { defaultTab, type PieceTab } from './board';
+import type { AgentChange, Db, ID, ISODate } from './types';
 
 /**
  * Pieces and outputs the agent changed today (and hasn't been undone), mapped to the
@@ -20,3 +21,25 @@ export function changedToday(db: Db, today: ISODate): Map<ID, ID> {
 }
 
 export const changesToday = (db: Db, today: ISODate) => Object.values(db.changes).filter((c) => c.at.startsWith(today));
+
+/**
+ * Where a receipt's Open goes: the thing it changed. Script changes open the script (or draft),
+ * a new shot list opens the shot list, anything else on a piece opens its piece on the stage's tab.
+ * `phone`: the phone's routes, where a piece's tab is `?tab=`.
+ */
+export function changePath(change: AgentChange, db: Db, phone = false): string | undefined {
+  const t = change.target;
+  const m = phone ? '/m' : '';
+  const piece = (id: ID, tab: PieceTab) => (phone ? `/m/pieces/${id}?tab=${tab}` : `/pieces/${id}/${tab}`);
+  if (t?.kind === 'idea') return db.ideas[t.id] ? `${m}/ideas/${t.id}` : `${m}/ideas`;
+  if (t?.kind === 'find') return `${m}/ideas/finds`;
+  const writing = (id: ID): PieceTab => (db.pieces[id]?.format === 'article' ? 'draft' : 'script');
+  if (t?.kind === 'script' && db.pieces[t.id]) return piece(t.id, writing(t.id));
+  if (change.tool === 'set_shot_list' && t && db.pieces[t.id]?.hasShotList) return piece(t.id, 'shots');
+  const task = t?.kind === 'task' ? db.tasks[t.id] : undefined;
+  if (task?.source?.kind === 'script-line') return piece(task.pieceId, writing(task.pieceId));
+  const pieceId =
+    t?.kind === 'piece' ? t.id : t?.kind === 'output' ? db.outputs[t.id]?.pieceId : t?.kind === 'shot' ? db.shots[t.id]?.pieceId : task?.pieceId;
+  const p = pieceId ? db.pieces[pieceId] : undefined;
+  return p && piece(p.id, defaultTab(p));
+}

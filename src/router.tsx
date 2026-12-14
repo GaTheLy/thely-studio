@@ -2,9 +2,11 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from './shell/AppShell';
 import { ErrorScreen } from './shell/ErrorScreen';
 import { AgentScreen } from './mobile/AgentScreen';
+import { BoardScreen as BoardTab } from './mobile/BoardScreen';
 import { IdeaPage } from './mobile/IdeaPage';
 import { IdeasScreen } from './mobile/IdeasScreen';
 import { PhoneShell } from './mobile/PhoneShell';
+import { PiecePage } from './mobile/PiecePage';
 import { ShootScreen } from './mobile/ShootScreen';
 import { ThreadScreen } from './mobile/ThreadScreen';
 import { TodayScreen } from './mobile/TodayScreen';
@@ -41,8 +43,8 @@ export const router = createBrowserRouter([
       { path: 'ideas', element: <IdeasScreen tab="ideas" /> },
       { path: 'ideas/finds', element: <IdeasScreen tab="finds" /> },
       { path: 'ideas/:ideaId', element: <IdeaPage /> },
-      { path: 'board', element: soon('The board comes to the phone in a later step.') },
-      { path: 'pieces/:id', element: soon('Pieces come to the phone in a later step.') },
+      { path: 'board', element: <BoardTab /> },
+      { path: 'pieces/:id', element: <PiecePage /> },
       { path: 'calendar', element: soon('The calendar comes to the phone in a later step.') },
       { path: 'agent', element: <AgentScreen /> },
       { path: 'agent/:thread', element: <ThreadScreen /> },

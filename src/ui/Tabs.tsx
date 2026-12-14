@@ -13,7 +13,7 @@ export interface TabItem {
 }
 
 const tabClass = (current: boolean) =>
-  `-mb-px flex h-10 items-center gap-1.5 border-b-2 text-body ${
+  `-mb-px flex h-10 items-center gap-1.5 border-b-2 text-body touch:min-h-touch touch:shrink-0 touch:whitespace-nowrap ${
     current ? 'border-ink text-ink' : 'border-transparent text-ink-2 hover:text-ink'
   }`;
 
@@ -48,7 +48,7 @@ export function Tabs({
       <nav aria-label={label} className="flex gap-6 border-b border-line">
         {items.map((item) =>
           item.locked ? (
-            <span key={item.id} aria-disabled="true" title={item.locked} className="-mb-px flex h-10 cursor-not-allowed items-center gap-1.5 border-b-2 border-transparent text-body text-ink-4">
+            <span key={item.id} aria-disabled="true" title={item.locked} className="-mb-px flex h-10 touch:min-h-touch touch:shrink-0 touch:whitespace-nowrap cursor-not-allowed items-center gap-1.5 border-b-2 border-transparent text-body text-ink-4">
               <Lock size={12} strokeWidth={2} aria-hidden />
               {item.label}
               <span className="sr-only">, {item.locked}</span>

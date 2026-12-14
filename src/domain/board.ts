@@ -21,6 +21,8 @@ export function boardColumns(pieces: Piece[], outputs: Output[], today: ISODate)
 
 export type PieceTab = 'script' | 'draft' | 'shots' | 'photos' | 'edit' | 'publish' | 'research' | 'results';
 
+export const TAB_NAMES: Record<PieceTab, string> = { script: 'Script', draft: 'Draft', shots: 'Shot list', photos: 'Photos', edit: 'Edit', publish: 'Publish kit', research: 'Research', results: 'Results' };
+
 /** Every tab this piece's format can have, in order. Which ones are open depends on its stage. */
 export function pieceTabs(piece: Piece): PieceTab[] {
   const tabs: PieceTab[] = ['research'];

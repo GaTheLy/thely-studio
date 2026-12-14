@@ -19,6 +19,15 @@ export function shootGroups(db: Db, pieceId: ID): { camera: Shot[]; screen: Shot
   return { camera: shots.filter((s) => s.framing !== 'screen'), screen: shots.filter((s) => s.framing === 'screen') };
 }
 
+/** A shot's number as the phone shows it: "03". */
+export const shotNumber = (s: Pick<Shot, 'order'>) => String(s.order).padStart(2, '0');
+
+/** "Take 2 of 3", the same words the Mac's shot list and Edit tab use. */
+export function keptLabel(s: Pick<Shot, 'takes'>): string {
+  const k = s.takes.findIndex((t) => t.kept);
+  return s.takes.length === 0 ? 'Not filmed' : k >= 0 ? `Take ${k + 1} of ${s.takes.length}` : `${s.takes.length} takes`;
+}
+
 /** The shot to film next: the first with no takes yet, in filming order (camera, then screen). */
 export function nextShot(db: Db, pieceId: ID): Shot | undefined {
   const { camera, screen } = shootGroups(db, pieceId);

@@ -2,7 +2,6 @@ import { ArrowRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { STAGE_NAMES } from '../../domain/board';
-import { fmtDay } from '../../domain/dates';
 import { STAGES } from '../../domain/types';
 import { isMade, piecesOf } from '../../domain/ideas';
 import { useDb, useRestoreRows } from '../../hooks/useDb';
@@ -69,14 +68,6 @@ export function IdeaScreen() {
         <div className="flex items-center gap-3">
           <dt className="w-24 shrink-0"><Text as="span" variant="small" tone="muted">Lists</Text></dt>
           <dd className="min-w-0 flex-1"><IdeaLists db={data} idea={idea} /></dd>
-        </div>
-        <div className="flex items-start gap-3 pt-2">
-          <dt className="w-24 shrink-0"><Text as="span" variant="small" tone="muted">Why now</Text></dt>
-          <dd className="min-w-0 flex-1">
-            <Text variant="small" tone="secondary">
-              {idea.whyNow ? <>{idea.whyNow.text} <Text as="span" variant="caption" tone="muted" mono>· {idea.whyNow.source} · {fmtDay(idea.whyNow.at.slice(0, 10))}</Text></> : 'No find behind this one yet. Ask the agent to research it.'}
-            </Text>
-          </dd>
         </div>
       </dl>
 

@@ -184,9 +184,9 @@ export interface Strategy {
 /** The idea's research, shared by every piece made from it. */
 export interface IdeaBrief {
   /** Before you make it: things to read, watch, get or do. Open ones become prep tasks for the first piece. */
-  prep: { id: ID; text: string; note?: string; done: boolean }[];
+  prep: { id: ID; text: string; note?: string; url?: string; done: boolean }[];
   /** Where the research came from, for reference. */
-  sources: { id: ID; title: string; note?: string }[];
+  sources: { id: ID; title: string; note?: string; url?: string }[];
 }
 /**
  * The story. Formats are picked when it's made (Make it); each becomes its own piece on the

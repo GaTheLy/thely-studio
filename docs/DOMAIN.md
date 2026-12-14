@@ -232,7 +232,7 @@ interface Idea {                                                    // the story
   whyNow?: { text; source; at; findIds };                           // always from a find
   listIds; findIds; brief: IdeaBrief; createdBy; createdAt;
 }
-interface IdeaBrief { prep: { id; text; note?; done }[]; sources: { id; title; note? }[] }  // the idea's research, shared by its pieces: before you make it (open items become prep tasks), and sources
+interface IdeaBrief { prep: { id; text; note?; url?; done }[]; sources: { id; title; note?; url? }[] }  // the idea's research, shared by its pieces: before you make it (open items become prep tasks), and sources
 interface IdeaList { id; name; description?; createdBy; createdAt }
 // Formats are picked at Make it, not stored on the idea. Piece.ideaId links a piece to its idea;
 // what an idea became is derived from its pieces (piecesOf). PlanSlot.ideaId and PlanIdea.ideaId carry it through the planner.

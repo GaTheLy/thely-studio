@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { fmtDay } from '../../domain/dates';
 import type { Db, Piece } from '../../domain/types';
-import { EmptyState, ListGroup, Section, Text } from '../../ui';
+import { EmptyState, ListGroup, OutLink, Section, Text } from '../../ui';
 
 /** What the piece came from: your notes on its idea, its finds and briefs, what was to do before making it, and the idea's sources. Only what CDE saved. */
 export function ResearchTab({ db, piece }: { db: Db; piece: Piece }) {
@@ -39,6 +39,7 @@ export function ResearchTab({ db, piece }: { db: Db; piece: Piece }) {
             {prep.map((p) => (
               <div key={p.id} className="flex flex-col gap-0.5">
                 <Text variant="small" tone={p.done ? 'muted' : 'default'}>{p.text}{p.done ? ' (done)' : ''}</Text>
+                {p.url && <OutLink url={p.url} />}
                 {p.note && <Text variant="caption" tone="muted">{p.note}</Text>}
               </div>
             ))}
@@ -53,6 +54,7 @@ export function ResearchTab({ db, piece }: { db: Db; piece: Piece }) {
               <div key={s.id} className="flex flex-col gap-0.5">
                 <Text variant="small">{s.title}</Text>
                 {s.note && <Text variant="caption" tone="muted">{s.note}</Text>}
+                {s.url && <OutLink url={s.url} />}
               </div>
             ))}
           </ListGroup>
@@ -61,3 +63,4 @@ export function ResearchTab({ db, piece }: { db: Db; piece: Piece }) {
     </div>
   );
 }
+

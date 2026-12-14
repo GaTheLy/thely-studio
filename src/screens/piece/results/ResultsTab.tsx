@@ -1,3 +1,4 @@
+import { useBase } from '../../../hooks/useBase';
 import { ImageUp, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { datePart, fmtDay } from '../../../domain/dates';
@@ -5,7 +6,7 @@ import { insights, INSIGHTS_MIN_RESULTS } from '../../../domain/insights';
 import { PLATFORM_NAMES } from '../../../domain/board';
 import type { Db, Piece, Result } from '../../../domain/types';
 import { useEnterResult, useReadScreenshot, useToday } from '../../../hooks/useDb';
-import { Button, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
+import { Button, EmptyState, FileDrop, Input, LinkButton, Section, Table, Td, Text, Th, Tr } from '../../../ui';
 import { InsightList } from '../../shared/InsightList';
 import { NewIdeaSheet } from '../../ideas/NewIdeaSheet';
 
@@ -14,6 +15,7 @@ const LABELS: Record<(typeof FIELDS)[number], string> = { views: 'Views', likes:
 
 /** 48-hour numbers per post, typed in or read from a screenshot, then what's working across the last 30 days. */
 export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
+  const base = useBase();
   const today = useToday();
   const enter = useEnterResult();
   const read = useReadScreenshot();
@@ -38,7 +40,7 @@ export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
   return (
     <div className="flex flex-col gap-10">
       <Section title="48-hour numbers">
-        {outputs.length === 0 ? <EmptyState>Numbers go here once a post is out. Tap "I posted it" on the Publish kit tab first.</EmptyState> : (
+        {outputs.length === 0 ? <EmptyState action={<LinkButton size="sm" to={`${base}/pieces/${piece.id}${base ? '?tab=publish' : '/publish'}`}>Open the Publish kit</LinkButton>}>{`Numbers go here once a post is out. ${base ? 'Tap' : 'Press'} "I posted it" in the Publish kit first.`}</EmptyState> : (
           <>
             <Table label="48-hour numbers" head={<><Th>Post</Th>{FIELDS.map((f) => <Th key={f}>{LABELS[f]}</Th>)}</>}>
               {outputs.map((o) => {

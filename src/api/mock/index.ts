@@ -32,9 +32,9 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   const writes = { ...userWrites(store), ...ideaWrites(store, today), ...phoneWrites(store) };
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
-    async (...a: A): Promise<R> => {
+    async (...a: A): Promise<Awaited<R>> => {
       await wait();
-      return fn(...a);
+      return await fn(...a);
     };
 
   agent.morning();
@@ -99,11 +99,24 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     }),
 
     sendMessage: delayed((thread: string, text: string) => {
+      const asleep = !!store.read().meta.macAsleep;
       store.write((tx) => {
         const id = newId('msg');
-        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: mockNow() });
+        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: mockNow(), ...(asleep && { waiting: true as const }) });
       });
-      void agent.reply(thread, text);
+      if (!asleep) void agent.reply(thread, text);
+    }),
+    setMacAsleep: delayed(async (asleep: boolean) => {
+      if (asleep === !!store.read().meta.macAsleep) return;
+      store.write(() => {
+        store.read().meta.macAsleep = asleep || undefined;
+      });
+      if (asleep) return;
+      const waiting = Object.values(store.read().messages).filter((m) => m.waiting).sort((a, b) => a.at.localeCompare(b.at));
+      for (const m of waiting) {
+        store.write((tx) => tx.update('messages', m.id, { waiting: undefined }));
+        await agent.reply(m.thread, m.text);
+      }
     }),
     chooseOption: delayed((messageId: string, optionId: string) => {
       const choice = store.read().messages[messageId]?.choice;

@@ -141,6 +141,8 @@ export interface CdeApi {
 
   // agent
   sendMessage(thread: string, text: string): Promise<void>; // the reply arrives via subscribe
+  /** Phone: the Mac asleep holds the agent's replies; waking answers waiting messages in order. */
+  setMacAsleep(asleep: boolean): Promise<void>;
   /**
    * Answer a card the agent offered in a message. A proposal: "make" (the ticked rows) or "dismissed"
    * (Not now). An overload: a `PlacementOption` id or "dismissed". The agent acts on it.

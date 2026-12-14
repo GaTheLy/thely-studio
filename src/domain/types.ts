@@ -313,6 +313,8 @@ export interface ChatMessage {
   changeIds: ID[];
   attachments?: { kind: 'brief' | 'progress'; id: ID }[];
   choice?: ChatChoice;
+  /** Sent from the phone while the Mac was asleep; the agent answers when it wakes. */
+  waiting?: true;
   at: ISODateTime;
 }
 
@@ -351,5 +353,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 10; lastMorning?: ISODate };
+  meta: { version: 10; lastMorning?: ISODate; macAsleep?: boolean };
 };

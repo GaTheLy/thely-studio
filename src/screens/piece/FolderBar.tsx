@@ -30,7 +30,6 @@ export function FolderBar({ db, piece }: { db: Db; piece: Piece }) {
         update.mutate({ id: piece.id, patch: { footageFolder: folder.name, footage: folder.files } });
         toast({ text: `${folder.name}: ${folder.files.length} ${folder.files.length === 1 ? 'file' : 'files'} found. Nothing was copied.` });
       },
-      onError: (e) => toast({ text: e.message }),
     });
 
   return (

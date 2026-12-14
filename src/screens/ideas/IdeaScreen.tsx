@@ -6,7 +6,7 @@ import { STAGES } from '../../domain/types';
 import { isMade, piecesOf } from '../../domain/ideas';
 import { useDb } from '../../hooks/useDb';
 import { useUpdateIdea } from '../../hooks/useIdeas';
-import { Button, EmptyState, Select, Skeleton, StageSteps, Text } from '../../ui';
+import { Button, EmptyState, LinkButton, LoadError, Select, Skeleton, StageSteps, Text } from '../../ui';
 import { BriefLists } from './BriefLists';
 import { IdeaLists } from './IdeaLists';
 import { IdeaNotes } from './IdeaNotes';
@@ -30,10 +30,10 @@ export function IdeaScreen() {
   const remove = useRemoveIdeaWithUndo('/ideas');
   const [making, setMaking] = useState(false);
 
-  if (!db.data) return <Skeleton rows={8} label="Loading the idea" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the idea" />;
   const data = db.data;
   const idea = data.ideas[ideaId];
-  if (!idea) return <EmptyState>This idea doesn't exist any more. It may have been removed or undone.</EmptyState>;
+  if (!idea) return <EmptyState action={<LinkButton to="/ideas">Go to Ideas</LinkButton>}>This idea isn't here any more. It may have been removed or undone.</EmptyState>;
   const { pillars } = data.settings.strategy;
   const list = idea.listIds.map((l) => data.ideaLists[l]?.name).find(Boolean);
   const made = isMade(data, idea);

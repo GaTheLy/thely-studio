@@ -1,7 +1,6 @@
 import type { ResearchChange } from '../../domain/items';
 import type { Idea } from '../../domain/types';
 import { useEditResearch } from '../../hooks/useIdeas';
-import { useToast } from '../../shell/Toasts';
 import { Text } from '../../ui';
 import { ResearchList, type ResearchActions } from './ResearchList';
 
@@ -15,9 +14,8 @@ const newId = () => crypto.randomUUID();
  */
 export function BriefLists({ idea }: { idea: Idea }) {
   const edit = useEditResearch();
-  const toast = useToast();
   const { prep, sources } = idea.brief;
-  const send = (change: ResearchChange) => edit.mutate({ ideaId: idea.id, change }, { onError: (e) => toast({ text: e.message }) });
+  const send = (change: ResearchChange) => edit.mutate({ ideaId: idea.id, change });
 
   const before: ResearchActions = {
     add: (text, url) => send({ list: 'prep', op: { kind: 'add', item: { id: newId(), text, ...(url ? { url } : {}), done: false } } }),

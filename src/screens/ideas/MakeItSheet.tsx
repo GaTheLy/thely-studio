@@ -56,15 +56,15 @@ function MakeItBody({ db, idea, onDone }: { db: Db; idea: Idea; onDone: () => vo
           (ids) => {
             onDone();
             // The sheet is closed by the time Undo is pressed, so the error comes back through the promise.
-            toast({ text: madeText(idea.title, rows), undo: () => void remove.mutateAsync(ids).catch((err: Error) => toast({ text: err.message })) });
+            toast({ text: madeText(idea.title, rows), undo: () => void remove.mutateAsync(ids).catch(() => undefined) });
           },
-          (err: Error) => toast({ text: err.message }),
+          () => undefined, // the failed save shows its own toast
         );
       }}
     >
       <MakeItForm db={db} made={made} value={picks} rows={rows} today={today} onChange={setPicks} />
       <Text variant="small" tone="muted">Each piece goes into Queued with an empty script, its posts dated, and its shoot and edit days on the calendar.</Text>
-      <div><Button type="submit" variant="primary" disabled={!ready || make.isPending}>{makeLabel(rows)}</Button></div>
+      <div><Button type="submit" variant="primary" disabled={!ready || make.isPending}>{make.isPending ? 'Making…' : makeLabel(rows)}</Button></div>
     </form>
   );
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { boardColumns, outputsLabel, PLATFORM_NAMES } from '../../domain/board';
 import { fmtDay } from '../../domain/dates';
 import { useChanges, useDb, useResetDemo, useToday, useUndoChange } from '../../hooks/useDb';
-import { Banner, Button, Chip, EmptyState, PageHeader, Receipt, ReceiptList, Section, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
+import { Banner, Button, Chip, EmptyState, LoadError, PageHeader, Receipt, ReceiptList, Section, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 
 /** Developer page: what's in the mock db, and Undo for every agent change. */
 export function DebugScreen() {
@@ -18,7 +18,7 @@ export function DebugScreen() {
     undo.mutate(id, { onError: (e) => setError(e.message) });
   };
 
-  if (!db.data) return <Skeleton rows={8} label="Loading the mock database" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the mock database" />;
   const data = db.data;
   const pieces = Object.values(boardColumns(Object.values(data.pieces), Object.values(data.outputs), today)).flat();
   const outputs = Object.values(data.outputs).filter((o) => pieces.some((p) => p.id === o.pieceId));

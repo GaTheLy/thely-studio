@@ -21,8 +21,8 @@ export const useEditResearch = () =>
     },
     'research',
   );
-export const useSetIdeaLists = () => useMutation({ mutationFn: (v: { ideaId: ID; listIds: ID[] }) => api.setIdeaLists(v.ideaId, v.listIds) });
-export const useCreateList = () => useMutation({ mutationFn: (name: string) => api.createList(name) });
+export const useSetIdeaLists = () => useMutation({ meta: { handlesError: true }, mutationFn: (v: { ideaId: ID; listIds: ID[] }) => api.setIdeaLists(v.ideaId, v.listIds) });
+export const useCreateList = () => useMutation({ meta: { handlesError: true }, mutationFn: (name: string) => api.createList(name) });
 export const useRemoveList = () => useMutation({ mutationFn: (id: ID) => api.removeList(id) });
 export const useRestoreList = () => useMutation({ mutationFn: (removed: RemovedList) => api.restoreList(removed) });
 
@@ -32,7 +32,7 @@ export function useResearchProgress(thread: string) {
 }
 
 // The agent's cards: a proposal or an overload. Nothing is made until the user answers.
-export const useChooseOption = () => useMutation({ mutationFn: (v: { messageId: ID; optionId: Parameters<typeof api.chooseOption>[1] }) => api.chooseOption(v.messageId, v.optionId) });
+export const useChooseOption = () => useMutation({ meta: { handlesError: true }, mutationFn: (v: { messageId: ID; optionId: Parameters<typeof api.chooseOption>[1] }) => api.chooseOption(v.messageId, v.optionId) });
 /** Ticking shows at once; a new date or format waits for the work days to be redone. */
 export function useUpdateProposalRow(thread: string) {
   const qc = useQueryClient();

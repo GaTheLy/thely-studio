@@ -4,7 +4,7 @@ import { defaultTab } from '../../domain/board';
 import { changedToday } from '../../domain/changes';
 import { addDays, isDate, monthName, shiftMonth, weekStartOf } from '../../domain/dates';
 import { useDb, useToday } from '../../hooks/useDb';
-import { Button, FormatLegend, PageHeader, Segmented, Skeleton, Text } from '../../ui';
+import { Button, FormatLegend, LoadError, PageHeader, Segmented, Skeleton, Text } from '../../ui';
 import type { Entry } from '../shared/CalendarEntry';
 import { useMoveToDay } from '../shared/useMoves';
 import { MonthGrid } from './MonthGrid';
@@ -45,7 +45,7 @@ export function CalendarScreen() {
     if (p) navigate(`/pieces/${p.id}/${i.kind === 'post' ? 'publish' : defaultTab(p)}`);
   };
 
-  if (!db.data) return <Skeleton rows={10} label="Loading the calendar" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={10} label="Loading the calendar" />;
   const marks = changedToday(db.data, today);
 
   return (

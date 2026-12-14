@@ -20,6 +20,7 @@ export function StatusBar() {
 
   return (
     <footer className="flex h-statusbar shrink-0 items-center gap-4 border-t border-line bg-raised px-3 font-mono text-caption text-ink-3">
+      {!db.data ? <span aria-label="Loading">…</span> : (<>
       <span className="flex items-center gap-1.5 text-ink">
         <span className={`size-1.5 rounded-full ${db.data?.settings.agent.signedIn === false ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
         {db.data?.settings.agent.signedIn === false ? 'Claude Code · signed out' : `Claude Code · ${db.data?.settings.agent.mode === 'api-key' ? 'API key' : 'your plan'}`}
@@ -32,6 +33,7 @@ export function StatusBar() {
         {changes.length} agent {changes.length === 1 ? 'change' : 'changes'} today
       </button>
       <span>Saved on this Mac{sync ? ` · phone synced ${timePart(sync)}` : ''}</span>
+      </>)}
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Agent changes today">
         {error && <Banner>{error}</Banner>}

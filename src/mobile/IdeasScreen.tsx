@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { ideaRows } from '../domain/phone';
 import { useDb } from '../hooks/useDb';
 import { FindsList } from '../screens/ideas/FindsList';
-import { EmptyState, Segmented, Skeleton, Text } from '../ui';
+import { EmptyState, LoadError, Segmented, Skeleton, Text } from '../ui';
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-control py-1 text-left hover:bg-hover';
 type Tab = 'ideas' | 'finds';
@@ -14,7 +14,7 @@ export function IdeasScreen({ tab }: { tab: Tab }) {
   const db = useDb();
   const navigate = useNavigate();
   const [picked, setPicked] = useState('all');
-  if (!db.data) return <Skeleton rows={5} label="Loading ideas" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={5} label="Loading ideas" />;
   const data = db.data;
   const lists = Object.values(data.ideaLists);
   // A list removed on the Mac falls back to All.

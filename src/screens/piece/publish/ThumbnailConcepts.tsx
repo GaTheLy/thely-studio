@@ -17,7 +17,7 @@ export function ThumbnailConcepts({ output: o }: { output: Output }) {
   const toast = useToast();
   const [adding, setAdding] = useState('');
   const concepts = o.thumbnails ?? [];
-  const send = (op: ItemOp<Concept>) => edit.mutate({ outputId: o.id, op }, { onError: (e) => toast({ text: e.message }) });
+  const send = (op: ItemOp<Concept>) => edit.mutate({ outputId: o.id, op });
   const remove = (t: Concept, at: number) => {
     send({ kind: 'remove', id: t.id });
     toast({ text: `Removed the concept "${t.text}".`, undo: () => send({ kind: 'add', item: t, at }) });

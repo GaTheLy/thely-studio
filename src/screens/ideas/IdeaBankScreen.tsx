@@ -10,7 +10,7 @@ import type { Db, Idea } from '../../domain/types';
 import { useDb, useToday } from '../../hooks/useDb';
 import { useRemoveList, useRestoreList } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
-import { Button, EmptyState, ListGroup, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
+import { Button, EmptyState, ListGroup, LoadError, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
 import { MakeItSheet } from './MakeItSheet';
 import { WorkingSheet } from './WorkingSheet';
@@ -43,7 +43,7 @@ export function IdeaBankScreen() {
   const restore = useRestoreList();
   const toast = useToast();
 
-  if (!db.data) return <Skeleton rows={8} label="Loading ideas" />;
+  if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading ideas" />;
   const data = db.data;
   const { pillars } = data.settings.strategy;
   // Newest reason first.
@@ -71,9 +71,8 @@ export function IdeaBankScreen() {
               removeList.mutate(list, {
                 onSuccess: (removed) => {
                   setList('all');
-                  toast({ text: `Removed the list "${name}". Its ideas are still here.`, undo: () => void restore.mutateAsync(removed).catch((e: Error) => toast({ text: e.message })) });
+                  toast({ text: `Removed the list "${name}". Its ideas are still here.`, undo: () => void restore.mutateAsync(removed).catch(() => undefined) });
                 },
-                onError: (e) => toast({ text: e.message }),
               });
             }}
           >

@@ -104,7 +104,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
       </div>
 
       <div className="p-4">
-        <Composer context={`Context: ${context}`} disabled={working} voice={voice} onSend={(text) => send.mutate({ thread, text })} />
+        <Composer context={`Context: ${context}`} disabled={working || !messages.data} voice={voice} onSend={(text) => send.mutate({ thread, text })} />
       </div>
     </div>
   );

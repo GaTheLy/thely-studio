@@ -32,3 +32,4 @@ export * from './Script';
 export * from './Framing';
 export * from './Publish';
 export * from './Stages';
+export * from './TextLink';

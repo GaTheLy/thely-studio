@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Format } from '../../domain/format';
 import { familyOf, FORMAT_NAMES } from '../../domain/format';
 import {
-  Banner, Button, Card, Chip, EmptyState, FormatDot, FormatIcon, FormatTint, Kbd, LinkButton,
+  BackLink, Banner, Button, Card, Chip, Disclosure, EmptyState, LoadError, TextLink, FormatDot, FormatIcon, FormatTint, Kbd, LinkButton,
   ListGroup, Panel, Section, Segmented, Skeleton, Tabs, Text,
 } from '../../ui';
 import { Demo } from './Demo';
@@ -75,6 +75,15 @@ export function KitBasics() {
         <Demo label="EmptyState">
           <EmptyState>Your first finds appear here tomorrow morning.</EmptyState>
           <EmptyState action={<Button size="sm">Add a topic</Button>}>Add a research topic and CDE checks it each morning.</EmptyState>
+          <EmptyState size="sm">Nothing here yet.</EmptyState>
+          <LoadError />
+        </Demo>
+        <Demo label="TextLink, BackLink, Disclosure">
+          <div className="flex flex-col gap-3">
+            <BackLink to="/board">Board</BackLink>
+            <Text variant="small">From the idea <TextLink to="/ideas">What changed when people tried a four-day week</TextLink>.</Text>
+            <KitDisclosure />
+          </div>
         </Demo>
         <Demo label="Skeleton">
           <div className="w-100"><Skeleton rows={3} /></div>
@@ -86,4 +95,9 @@ export function KitBasics() {
       </Section>
     </>
   );
+}
+
+function KitDisclosure() {
+  const [open, setOpen] = useState(false);
+  return <Disclosure open={open} onToggle={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</Disclosure>;
 }

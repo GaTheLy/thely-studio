@@ -29,15 +29,16 @@ export function Text({ variant = 'body', tone = 'default', mono, as: As = 'p', c
 }
 
 /** Page title, with an optional mono count beside it ("15 pieces · 30 posts"), a subtitle under it, and actions on the right. */
-export function PageHeader({ title, meta, subtitle, actions }: { title: ReactNode; meta?: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, meta, subtitle, actions, back }: { title: ReactNode; meta?: string; subtitle?: ReactNode; actions?: ReactNode; back?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1">
+        {back}
         <div className="flex items-baseline gap-3">
           <Text as="h1" variant="page">{title}</Text>
           {meta && <span className="font-mono text-body whitespace-nowrap text-ink-3">{meta}</span>}
         </div>
-        {subtitle && <Text tone="muted">{subtitle}</Text>}
+        {subtitle && <Text variant="small" tone="muted">{subtitle}</Text>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

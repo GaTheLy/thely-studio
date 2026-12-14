@@ -1,7 +1,7 @@
 // The scripted agent on Ideas: research, ideas from finds, talking about a find, and proposing
 // pieces (Fill my week, add, make one) that the user edits and approves. Nothing is made until then.
 // It only claims what CDE has: topic matches, public counts, numbers the user typed in.
-import { fmtDay } from '../../domain/dates';
+import { count, fmtDay } from '../../domain/dates';
 import { aFormat, FORMAT_NAMES } from '../../domain/format';
 import { defaultPlatforms, piecesOf, toMake, toPlanIdea } from '../../domain/ideas';
 import { checkPlacement, placeAt, placePiece } from '../../domain/placement';
@@ -31,7 +31,7 @@ export async function research(ctx: IdeasCtx, thread: string, question: string, 
     await ctx.step();
     if (ctx.stopped(thread)) {
       ctx.store.emit({ type: 'progress', thread, progress: null });
-      return ctx.say(thread, `Stopped after ${progress.pagesRead} pages. Nothing was saved.`);
+      return ctx.say(thread, `Stopped after ${count(progress.pagesRead, 'page')}. Nothing was saved.`);
     }
     // A fresh object per event: listeners may keep earlier ones.
     progress = { ...progress, pagesRead: progress.pagesRead + s.pages, sources: progress.sources.map((x, j) => (j === i ? { ...x, done: true } : x)) };
@@ -53,14 +53,14 @@ export async function research(ctx: IdeasCtx, thread: string, question: string, 
     );
     return ctx.say(
       thread,
-      `I read ${progress.pagesRead} pages across ${sources.length} sources. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} I added the sources, and three things to read before you make it, in the order I'd read them.`,
+      `I read ${count(progress.pagesRead, 'page')} across ${count(sources.length, 'source')}. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} I added the sources, and three things to read before you make it, in the order I'd read them.`,
       [change.id, attached.change.id],
       { attachments: [{ kind: 'brief', id: briefId }] },
     );
   }
   await ctx.say(
     thread,
-    `I read ${progress.pagesRead} pages across ${sources.length} sources. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} The brief is in Finds.`,
+    `I read ${count(progress.pagesRead, 'page')} across ${count(sources.length, 'source')}. ${top ? `The clearest pattern: ${top.text.charAt(0).toLowerCase()}${top.text.slice(1)}` : ''} The brief is in Finds.`,
     [change.id],
     { attachments: [{ kind: 'brief', id: briefId }] },
   );
@@ -82,7 +82,7 @@ export async function ideas(ctx: IdeasCtx, thread: string) {
   if (!made) return ctx.say(thread, "Every find from this morning is already an idea. New finds arrive tomorrow morning, or ask me to research a question.");
   await ctx.say(
     thread,
-    `I made ${made.count} ideas from this morning's finds, in a list called "Ideas from this morning". Each says why now, from the find it came from. The patterns are general advice, not something your numbers have shown yet. Open one to build its brief.`,
+    `I made ${count(made.count, 'idea')} from this morning's finds, in a list called "Ideas from this morning". Each says why now, from the find it came from. The patterns are general advice, not something your numbers have shown yet. Open one to build its brief.`,
     [made.change.id],
   );
 }
@@ -201,7 +201,7 @@ export async function answer(ctx: IdeasCtx, messageId: ID, optionId: string) {
   const close = (resolved: 'made' | 'dismissed', made?: number) => ctx.store.write((tx) => tx.put('messages', msg.id, { ...msg, choice: { ...choice, resolved, ...(made === undefined ? {} : { made }) } }));
   if (optionId === 'dismissed') {
     close('dismissed');
-    return ctx.say(msg.thread, 'Okay. Nothing was made.');
+    return ctx.say(msg.thread, 'Nothing was made.');
   }
   // The card is a snapshot: an idea made by hand or removed since is left, and said so.
   const db = ctx.store.read();

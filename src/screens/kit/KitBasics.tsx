@@ -89,7 +89,7 @@ export function KitBasics() {
           <div className="w-100"><Skeleton rows={3} /></div>
         </Demo>
         <Demo label="Banner">
-          <div className="w-full"><Banner>CDE doesn't post for you yet. At each time your phone gets a reminder with the caption ready to copy.</Banner></div>
+          <div className="w-full"><Banner>CDE doesn't post for you. At each time your phone gets a reminder with the caption ready to copy.</Banner></div>
           <div className="w-full"><Banner action={<Button size="sm">Set 4 reminders</Button>}>4 posts are ready.</Banner></div>
         </Demo>
       </Section>

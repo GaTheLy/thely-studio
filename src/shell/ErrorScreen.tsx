@@ -25,7 +25,7 @@ export function ErrorScreen({ fullPage = false }: { fullPage?: boolean }) {
             <Text tone="secondary">
               {notFound
                 ? 'The link may be old, or the piece or idea it pointed to was removed. Your work is all still here.'
-                : "Your work is saved on this Mac, so nothing is lost. Reloading usually fixes it. If it keeps happening, resetting the demo data puts Mira's studio back as it started."}
+                : "Your work is saved on this Mac, so nothing is lost. Reloading usually fixes it. If it keeps happening, resetting the demo data puts the sample studio back as it started."}
             </Text>
             <div className="flex flex-wrap gap-2">
               {!notFound && <Button variant="primary" icon={RefreshCw} onClick={() => location.reload()}>Reload</Button>}

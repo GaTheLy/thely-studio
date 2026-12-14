@@ -49,7 +49,7 @@ export function BriefLists({ idea }: { idea: Idea }) {
         empty="No sources yet."
         items={sources.map((s) => ({ id: s.id, text: s.title, sub: s.note, url: s.url }))}
         actions={from}
-        footer={<Text variant="caption" tone="muted">Where the research came from. We keep a short summary and the link, never the full page.</Text>}
+        footer={<Text variant="caption" tone="muted">Where the research came from. CDE keeps a short summary and the link, never the full page.</Text>}
       />
     </div>
   );

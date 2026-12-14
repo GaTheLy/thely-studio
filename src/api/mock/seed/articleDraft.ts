@@ -14,7 +14,7 @@ export const YEAR_DAILY: [string, string[]][] = [
   ['A system beats motivation', [
     'I stopped waiting for ideas. I kept a list, and every Sunday I picked seven.',
     'Motivation got me through January. It did not get me through a Tuesday in April when I had a cold and nothing to say. What got me through that day was a list of forty half-ideas and a rule that I only had to pick one and make it small.',
-    'The list worked because it was cheap to add to. Anything that made me think "huh" went on it: a question from a friend, a setting I changed, a comment under someone else’s post. Most items never became posts. The ones that did were usually the ones I had added twice, weeks apart, without noticing.',
+    "The list worked because it was cheap to add to. Anything that made me think \"huh\" went on it: a question from a friend, a setting I changed, a comment under someone else's post. Most items never became posts. The ones that did were usually the ones I had added twice, weeks apart, without noticing.",
     'Sunday became planning day. I spent about forty minutes picking seven ideas, matching them to the days I knew would be busy, and writing the first line of each. The first line is the hard part. With it written, the rest of the post could be done in twenty minutes on a weekday morning.',
     'I also gave myself permission to post something small. A photo of my desk with one sentence counted. A short clip of a shortcut counted. The rule was "every day", not "something great every day". That one change is the reason I missed four days and not forty.',
   ]],

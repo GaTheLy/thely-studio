@@ -1,7 +1,7 @@
 import { Info, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-/** A system note, e.g. "CDE doesn't post for you yet." */
+/** A system note, e.g. "CDE doesn't post for you." */
 export function Banner({ icon: Icon = Info, children, action }: { icon?: LucideIcon; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-center gap-3 rounded-card bg-raised px-4 py-3">

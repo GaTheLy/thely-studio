@@ -7,7 +7,7 @@ import { mockNow } from './clock';
 import { newId, type Store } from './store';
 
 const must = (c: AgentChange | undefined) => {
-  if (!c) throw new Error('The tool ran without recording a change.');
+  if (!c) throw new Error('Nothing changed. Try again.');
   return c;
 };
 

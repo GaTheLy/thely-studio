@@ -72,7 +72,7 @@ function reelsVsTiktok(rows: Pair[]): Insight | undefined {
   if (!(rs > ts && tv > rv)) return undefined;
   return {
     id: 'insight-reels-tiktok',
-    title: 'Reels gets the saves, TikTok gets the views',
+    title: 'Reels get the saves, TikTok gets the views',
     basis: `${both.length} vertical videos`,
     bars: [
       { label: 'Reels saves', value: rs, strong: true },

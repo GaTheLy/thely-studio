@@ -63,3 +63,6 @@ export const isDate = (s: string | null): s is ISODate => !!s && /^\d{4}-\d{2}-\
 export const monthName = (m: string) => MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? '';
 /** "2026-12" → "December 2026". */
 export const fmtMonth = (m: string) => `${monthName(m)} ${m.slice(0, 4)}`;
+
+/** "1 piece", "3 pieces": a count with its noun. `many` when adding "s" is wrong. */
+export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;

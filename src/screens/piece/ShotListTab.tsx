@@ -60,7 +60,7 @@ export function ShotListTab({ db, piece }: { db: Db; piece: Piece }) {
         <Text as="span" variant="caption" tone="muted" mono>{shots.length} {shots.length === 1 ? 'shot' : 'shots'} · {shots.filter((s) => s.done).length} filmed</Text>
         <span className="flex-1" />
         {fromNotes > 0 && <Button size="sm" icon={Clapperboard} disabled={makeShots.isPending} onClick={() => makeShots.mutate(piece.id, { onError })}>Make shots from notes</Button>}
-        <LinkButton size="sm" variant="ghost" icon={Smartphone} to={`/m/shoot/${piece.id}`}>Open on phone</LinkButton>
+        <LinkButton size="sm" variant="ghost" icon={Smartphone} to={`/m/shoot/${piece.id}`}>Open on your phone</LinkButton>
         <Button size="sm" variant="ghost" icon={Printer} onClick={() => window.print()}>Print</Button>
         <Button size="sm" variant="ghost" icon={MoreHorizontal} aria-label="More shot list actions" onClick={(e) => setMenu(e.currentTarget)} />
         {menu && (

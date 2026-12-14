@@ -42,7 +42,7 @@ export const changes: AgentChange[] = [
     id: 'ch-mr-teaser-draft',
     at: '2026-12-12T08:12',
     tool: 'save_draft',
-    summary: 'Teaser says "out Friday" until the video is live',
+    summary: 'Teaser says "out Friday" until the video is out',
     detail: 'LinkedIn teaser caption · task to add the link Fri 18, 19:00',
     target: { kind: 'output', id: 'out-mr-teaser' },
     undo: [
@@ -67,7 +67,7 @@ export const messages: ChatMessage[] = [
     id: 'msg-b3',
     thread: 'board',
     role: 'agent',
-    text: 'Added a LinkedIn teaser for Thu 17 at 08:30. The video is not live then, so the teaser says "out Friday at 19:00", and there is a task to add the link on Fri 18 at 19:00.',
+    text: 'Added a LinkedIn teaser for Thu 17 at 08:30. The video is not out then, so the teaser says "out Friday at 19:00", and there is a task to add the link on Fri 18 at 19:00.',
     changeIds: ['ch-mr-teaser', 'ch-mr-teaser-draft'],
     at: '2026-12-12T08:12',
   },

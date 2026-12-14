@@ -1,3 +1,4 @@
+import { count } from '../../domain/dates';
 // Agent tools for the Ideas flow: research_topic, suggest_ideas (a list, or one idea) and write_brief.
 import { emptyBrief } from '../../domain/ideas';
 import type { AgentChange, Format, ID, Idea, ISODate } from '../../domain/types';
@@ -5,7 +6,7 @@ import { MOCK_TODAY, mockNow } from './clock';
 import { newId, type Store } from './store';
 
 const must = (c: AgentChange | undefined) => {
-  if (!c) throw new Error('The tool ran without recording a change.');
+  if (!c) throw new Error('Nothing changed. Try again.');
   return c;
 };
 
@@ -38,7 +39,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
   const formats: Format[] = ['short', 'article', 'carousel'];
   const { change } = store.write(
     (tx) => {
-      tx.put('ideaLists', listId, { id: listId, name: 'Ideas from this morning', description: 'From today’s finds, tied to your pillars', createdBy: 'agent', createdAt: mockNow() });
+      tx.put('ideaLists', listId, { id: listId, name: 'Ideas from this morning', description: "From today's finds, tied to your pillars", createdBy: 'agent', createdAt: mockNow() });
       fresh.forEach((f, i) => {
         const id = newId('idea');
         const format = formats[i % formats.length] ?? 'short';
@@ -56,7 +57,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
         });
       });
     },
-    { tool: 'suggest_ideas', summary: `${fresh.length} ideas from this morning's finds`, detail: 'Ideas from this morning', target: { kind: 'idea', id: listId } },
+    { tool: 'suggest_ideas', summary: `${count(fresh.length, 'idea')} from this morning's finds`, detail: 'Ideas from this morning', target: { kind: 'idea', id: listId } },
   );
   return { listId, count: fresh.length, change: must(change) };
 }

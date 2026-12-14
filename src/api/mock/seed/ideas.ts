@@ -33,7 +33,7 @@ const idea = (i: Omit<Idea, 'listIds' | 'createdBy' | 'createdAt' | 'brief' | 'n
 });
 
 export const ideaLists: IdeaList[] = [
-  { id: 'list-bangers', name: "This week's bangers", description: "From this morning's finds, tied to your pillars", createdBy: 'agent', createdAt: AT },
+  { id: 'list-bangers', name: "This week's ideas", description: "From this morning's finds, tied to your pillars", createdBy: 'agent', createdAt: AT },
 ];
 
 export const ideas: Idea[] = [

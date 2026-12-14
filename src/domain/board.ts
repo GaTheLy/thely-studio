@@ -1,4 +1,4 @@
-import { addDays, datePart, fmtDay, timePart } from './dates';
+import { addDays, count, datePart, fmtDay, timePart } from './dates';
 import { familyOf } from './format';
 import { wordCount } from './script';
 import { STAGES, type Db, type ISODate, type Output, type Piece, type Platform, type Stage } from './types';
@@ -135,13 +135,13 @@ export function cardMeta(piece: Piece, db: Db): string {
       const words = blocksIn.reduce((n, b) => n + wordCount(b.audio), 0);
       if (piece.format === 'article') {
         const sections = blocksIn.filter((b) => b.section && !b.audio.trim()).length;
-        return words === 0 ? `Outline · ${sections} sections` : `Drafting · ${words.toLocaleString('en-GB')} words`;
+        return words === 0 ? `Outline · ${count(sections, 'section')}` : `Drafting · ${count(words, 'word')}`;
       }
-      return join('Scripting', script && `v${script.version}`, pending > 0 && `${pending} edits to review`);
+      return join('Scripting', script && `v${script.version}`, pending > 0 && `${count(pending, 'edit')} to review`);
     }
     case 'production':
-      if (piece.format === 'photo' || piece.format === 'carousel') return `Shot list · ${shots.length} frames`;
-      return join(shoot && `Shoot ${fmtDay(shoot.date)}`, shots.length > 0 && `${shots.filter((s) => s.done).length} of ${shots.length} shot`);
+      if (piece.format === 'photo' || piece.format === 'carousel') return `Shot list · ${count(shots.length, 'shot')}`;
+      return join(shoot && `Shoot ${fmtDay(shoot.date)}`, shots.length > 0 && `${shots.filter((s) => s.done).length} of ${count(shots.length, 'shot')} filmed`);
     case 'editing': {
       const exp = blocks.find((b) => b.kind === 'export-due');
       const missing = shots.filter((s) => !s.done).length;

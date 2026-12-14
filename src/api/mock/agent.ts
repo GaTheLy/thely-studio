@@ -15,7 +15,7 @@ import { DayOffError, reschedule } from './tools';
 /** "That didn't work: <why>. Nothing changed." The message's own period is dropped, so there's one. */
 const failed = (err: unknown) => `That didn't work: ${(err instanceof Error ? err.message : 'something went wrong').replace(/\.$/, '')}. Nothing changed.`;
 
-export const FALLBACK_REPLY = "In the demo I can research, plan, rewrite, suggest and reschedule. Try 'Research: …' or 'Fill my week'.";
+export const FALLBACK_REPLY = 'In the demo I can research, plan, rewrite, suggest and reschedule. Try "Research: …" or "Fill my week".';
 
 const MOVE_HELP: Record<'piece' | 'date' | 'unscheduled', string> = {
   piece: 'I couldn\'t tell which piece you mean. Try "Move the morning routine to Sat 19".',
@@ -92,7 +92,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         if (wait && (isYes(text) || isNo(text))) {
           pending.delete(thread);
           if (isYes(text)) await move(thread, wait.outputId, wait.to, true);
-          else await say(thread, 'Okay. Nothing moved.');
+          else await say(thread, 'Nothing moved.');
           return;
         }
         pending.delete(thread);

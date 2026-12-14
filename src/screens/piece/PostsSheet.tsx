@@ -67,10 +67,10 @@ export function PostsSheet({ db, piece, open, onClose }: { db: Db; piece: Piece;
             </Field>
           </div>
           <Text variant="caption" tone="muted">
-            {kind === 'teaser' ? 'A teaser goes out the day before and links to the main post. Until that post is live, the Publish kit words it as "out on Friday".'
+            {kind === 'teaser' ? 'A teaser goes out the day before and links to the main post. Until that post is out, the Publish kit words it as "out on Friday".'
               : kind === 'vertical-cut' ? 'A vertical cut goes out the day after the main post. Set the cut range in the Publish kit.'
               : kind === 'crosspost' ? 'A cross-post goes out two days after and links back to the original.'
-              : 'It goes out on the same day as the main post, at the platform’s usual time. You can change it above.'}
+              : "It goes out on the same day as the main post, at the platform's usual time. You can change it above."}
           </Text>
           <div><Button icon={Plus} disabled={!chosen || add.isPending} onClick={() => chosen && add.mutate({ pieceId: piece.id, output: { kind, platform: chosen } })}>Add post</Button></div>
         </Section>

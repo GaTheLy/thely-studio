@@ -76,7 +76,7 @@ test('insights need 5 outputs with numbers, and name their basis', () => {
   expect(insights(emptyDb(), TODAY)).toEqual([]);
   expect(insights(db, TODAY).map((i) => [i.title, i.basis])).toEqual([
     ['Desk posts get 3x the saves', '5 desk posts, 9 others'],
-    ['Reels gets the saves, TikTok gets the views', '4 vertical videos'],
+    ['Reels get the saves, TikTok gets the views', '4 vertical videos'],
     ['LinkedIn before 9:00 gets twice the comments', '6 posts before 9:00, 5 after'],
   ]);
   const few = seedDb();
@@ -160,8 +160,8 @@ test('card meta lines', async () => {
   expect(m('piece-note-takers')).toBe('Scripting · v3 · 6 edits to review');
   expect(m('piece-year-daily')).toBe('Drafting · 1,240 words');
   expect(m('piece-notion-obsidian')).toBe('Outline · 4 sections');
-  expect(m('piece-shortcut')).toBe('Shoot Mon 14 · 2 of 9 shot');
-  expect(m('piece-desk-setup')).toBe('Shot list · 12 frames');
+  expect(m('piece-shortcut')).toBe('Shoot Mon 14 · 2 of 9 shots filmed');
+  expect(m('piece-desk-setup')).toBe('Shot list · 12 shots');
   expect(m('piece-subscriptions')).toBe('Tue 15 · 08:30 · reminder set');
   expect(m('piece-batch-filming')).toBe('Target Wed 16');
 });

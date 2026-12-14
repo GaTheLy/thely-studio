@@ -1,6 +1,6 @@
 // Agent tools for scripts and shot lists. The agent rewrites only lines the user hasn't
 // typed in (as tracked changes); on the rest it can only leave a suggestion.
-import { datePart, fmtDay, timePart } from '../../domain/dates';
+import { count, datePart, fmtDay, timePart } from '../../domain/dates';
 import { hookBlock, isHeading, promiseTask, reviewSummary, shotsFromNotes } from '../../domain/script';
 import type { AgentChange, ID, Idea, Script, ScriptBlock } from '../../domain/types';
 import { starterScript } from './starter';
@@ -8,7 +8,7 @@ import { mockNow } from './clock';
 import { newId, type Store } from './store';
 
 const must = (c: AgentChange | undefined) => {
-  if (!c) throw new Error('The tool ran without recording a change.');
+  if (!c) throw new Error('Nothing changed. Try again.');
   return c;
 };
 
@@ -95,7 +95,7 @@ export function proposeHooks(store: Store, pieceId: ID, options: string[]): Agen
   return must(
     store.write(
       (tx) => tx.put('scripts', pieceId, { ...script, hookOptions: texts.map((text, i) => ({ id: newId('hk'), text, selected: i === 0 })) }),
-      { tool: 'propose_variations', summary: store.read().pieces[pieceId]?.title ?? 'Script', detail: `${texts.length - 1} hook options`, target: { kind: 'script', id: pieceId } },
+      { tool: 'propose_variations', summary: store.read().pieces[pieceId]?.title ?? 'Script', detail: `${count(texts.length - 1, 'hook option')}`, target: { kind: 'script', id: pieceId } },
     ).change,
   );
 }
@@ -117,7 +117,7 @@ export function setShotList(store: Store, pieceId: ID): { change?: AgentChange; 
       }
       if (!piece.hasShotList) tx.update('pieces', pieceId, { hasShotList: true });
     },
-    { tool: 'set_shot_list', summary: piece.title, detail: `${fresh.length} shots from filming notes`, target: { kind: 'piece', id: pieceId } },
+    { tool: 'set_shot_list', summary: piece.title, detail: `${count(fresh.length, 'shot')} from filming notes`, target: { kind: 'piece', id: pieceId } },
   );
   return { change: must(change), count: fresh.length };
 }

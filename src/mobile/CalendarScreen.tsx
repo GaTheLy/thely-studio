@@ -88,7 +88,7 @@ export function CalendarScreen() {
           {d.items.length > 0 ? <ul className="flex flex-col">{d.items.map(item)}</ul> : <Text variant="caption" tone="muted">Nothing planned.</Text>}
         </section>
       ))}
-      <Text variant="caption" tone="muted">Times are reminders. CDE does not post for you yet.</Text>
+      <Text variant="caption" tone="muted">Times are reminders. CDE doesn't post for you.</Text>
     </div>
   );
 }

@@ -81,7 +81,7 @@ function Welcome({ settings, hasPosts }: { settings: Settings; hasPosts: boolean
         </Section>
 
         <Section title="What's working">
-          <EmptyState>Patterns show up here after about 5 posts with numbers. Until then CDE won't guess what works for you.</EmptyState>
+          <EmptyState>Patterns show up here after 5 posts with numbers. Until then CDE won't guess what works for you.</EmptyState>
         </Section>
 
         <Section title="One thing to research">

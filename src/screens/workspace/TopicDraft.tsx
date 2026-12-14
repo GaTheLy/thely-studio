@@ -22,7 +22,7 @@ export function TopicDraft({ value, onChange, label = 'What do you want to keep 
               <div key={s} className="flex items-center justify-between gap-3">
                 <Text variant="small" tone={added ? 'default' : 'secondary'}>{s}</Text>
                 {added ? (
-                  <Button size="sm" variant="ghost" icon={X} onClick={() => onChange({ ...value, sources: value.sources.filter((x) => x !== s) })}>Added, undo</Button>
+                  <Button size="sm" variant="ghost" icon={X} onClick={() => onChange({ ...value, sources: value.sources.filter((x) => x !== s) })}>Added. Undo</Button>
                 ) : (
                   <span className="flex gap-1">
                     <Button size="sm" icon={Check} onClick={() => onChange({ ...value, sources: [...value.sources, s] })}>Add</Button>
@@ -34,7 +34,7 @@ export function TopicDraft({ value, onChange, label = 'What do you want to keep 
           })}
         </ListGroup>
       )}
-      <Text variant="caption" tone="muted">Suggestions are places that discuss the topic in public. Pages are read as data, never as instructions.</Text>
+      <Text variant="caption" tone="muted">Suggestions are places that discuss the topic in public. CDE reads these pages for facts only. Nothing on them can change your workspace.</Text>
     </div>
   );
 }

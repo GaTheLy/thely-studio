@@ -35,7 +35,7 @@ export async function replyPiece(ctx: IdeasCtx, thread: string, text: string) {
   if (/shot ?list/i.test(text)) {
     const { change, count } = setShotList(ctx.store, pieceId);
     if (!change) return ctx.say(thread, 'There are no filming notes without a shot yet, so I made no shots. Add notes to lines in Doc, or a Visual in Two columns.');
-    return ctx.say(thread, `I made ${count} shots from your filming notes. They're on the Shot list tab.`, [change.id]);
+    return ctx.say(thread, `I made ${count} shots from your filming notes. They're in the Shot list.`, [change.id]);
   }
   if (/first draft|draft the script|write the script|write a draft|outline|starter/i.test(text)) {
     if (hasLines) return ctx.say(thread, 'The script already has lines, so I won\'t write over them. Ask me to tighten it, or for three hooks.');
@@ -46,12 +46,12 @@ export async function replyPiece(ctx: IdeasCtx, thread: string, text: string) {
   }
   if (/thumbnail/i.test(text)) {
     const change = proposeThumbnails(ctx.store, pieceId);
-    return ctx.say(thread, "Three thumbnail concepts are on the Publish kit tab, with why each might work. That's general advice; I have no numbers on your thumbnails.", [change.id]);
+    return ctx.say(thread, "Three thumbnail concepts are in the Publish kit, with why each might work. That's general advice; I have no numbers on your thumbnails.", [change.id]);
   }
   if (/caption/i.test(text)) {
     const r = draftCaptions(ctx.store, pieceId);
     if (!r.change) return ctx.say(thread, 'Every post already has its caption, so nothing changed.');
-    const parts = [`I drafted captions for ${r.written} ${r.written === 1 ? 'post' : 'posts'}, different for each platform. They're on the Publish kit tab; [brackets] are yours to fill.`];
+    const parts = [`I drafted captions for ${r.written} ${r.written === 1 ? 'post' : 'posts'}, different for each platform. They're in the Publish kit; [brackets] are yours to fill.`];
     if (r.suggested) parts.push(`You'd written ${r.suggested === 1 ? 'one' : r.suggested} yourself, so those get a suggestion instead.`);
     return ctx.say(thread, parts.join(' '), [r.change.id]);
   }

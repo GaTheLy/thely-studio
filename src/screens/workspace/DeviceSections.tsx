@@ -22,7 +22,7 @@ export function PhoneSection({ settings }: { settings: Settings }) {
             </div>
           ) : (
             <div className="flex items-center justify-between gap-4">
-              <Text variant="small" tone="secondary">No phone paired. Reminders, the share sheet and shoot lists need the phone app.</Text>
+              <Text variant="small" tone="secondary">No phone paired. Reminders, the share sheet and shoot lists need CDE on your phone.</Text>
               {/* In the demo, pairing just comes back; the real app pairs with a code. */}
               <Button size="sm" onClick={() => update.mutate({ phone: { ...phone, paired: true } })}>Pair again</Button>
             </div>

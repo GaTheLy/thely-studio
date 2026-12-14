@@ -1,6 +1,6 @@
 // Agent tools. Each mutates the db through the store with change metadata, so it
 // records an AgentChange with undo patches. Names match docs/DOMAIN.md and the future cde-mcp.
-import { addDays, datePart, fmtDay, timePart } from '../../domain/dates';
+import { addDays, count, datePart, fmtDay, timePart } from '../../domain/dates';
 import { makePieces } from './handoff';
 import { outputMoveEffects } from '../../domain/moves';
 import { slips } from '../../domain/slips';
@@ -10,7 +10,7 @@ import { MOCK_TODAY } from './clock';
 import { newId, type ChangeMeta, type Store } from './store';
 
 const mustChange = (c: AgentChange | undefined) => {
-  if (!c) throw new Error('The tool ran without recording a change.');
+  if (!c) throw new Error('Nothing changed. Try again.');
   return c;
 };
 
@@ -107,7 +107,7 @@ export function resolveSlip(store: Store, slipId: string, optionId: string, toda
       }
       if (piece?.targetDate) tx.update('pieces', piece.id, { targetDate: addDays(piece.targetDate, shift) });
     },
-    { tool: 'reschedule', summary: title, detail: `Everything moves ${shift} days, posts included`, target: { kind: 'piece', id: slip.pieceId } },
+    { tool: 'reschedule', summary: title, detail: `Everything moves ${count(shift, 'day')}, posts included`, target: { kind: 'piece', id: slip.pieceId } },
   );
   return mustChange(change);
 }

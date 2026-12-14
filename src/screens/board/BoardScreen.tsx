@@ -4,20 +4,21 @@ import { STAGE_NAMES, boardColumns, canMoveStage, nextStage, stageFlow } from '.
 import { changedToday } from '../../domain/changes';
 import { familyOf } from '../../domain/format';
 import { STAGES, type FormatFamily, type Piece } from '../../domain/types';
-import { useDb, useMoveStage, useToday } from '../../hooks/useDb';
+import { useDb, useToday } from '../../hooks/useDb';
 import { useChangeLink } from '../../shell/useChangeLink';
 import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, Kbd, PageHeader, Segmented, Skeleton, Text } from '../../ui';
 import { NewIdeaSheet } from '../ideas/NewIdeaSheet';
 import { BoardColumn } from './BoardColumn';
 import { NextSevenDays } from './NextSevenDays';
+import { useMoveWithUndo } from './useMoveWithUndo';
 
 type Filter = FormatFamily | 'all';
 
 export function BoardScreen() {
   const db = useDb();
   const today = useToday();
-  const moveStage = useMoveStage();
+  const moveStage = useMoveWithUndo();
   const toast = useToast();
   const link = useChangeLink();
   const [filter, setFilter] = useState<Filter>('all');
@@ -42,10 +43,8 @@ export function BoardScreen() {
       toast({ text: next ? `"${piece.title}" goes to ${STAGE_NAMES[next]} next. Stages go one at a time.` : `"${piece.title}" is already out.` });
       return;
     }
-    const prev = piece.stage;
-    moveStage.mutate({ id: piece.id, stage });
+    moveStage.move(piece, stage);
     setTimeout(() => document.getElementById(`card-${piece.id}`)?.focus(), 50);
-    toast({ text: `"${piece.title}" moved to ${STAGE_NAMES[stage]}.`, undo: () => moveStage.mutate({ id: piece.id, stage: prev }) });
   };
   const step = (piece: Piece, dir: -1 | 1) => {
     const flow = stageFlow(piece);

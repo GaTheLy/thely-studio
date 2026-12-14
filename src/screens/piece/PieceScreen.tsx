@@ -1,7 +1,7 @@
 import { ArrowRight, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
-import { defaultTab, nextStage, outputsLabel, pieceTabs, STAGE_NAMES, stageFlow, TAB_OPENS, tabOpen, type PieceTab } from '../../domain/board';
+import { defaultTab, nextStage, outputsLabel, pieceTabs, STAGE_NAMES, stageFlow, TAB_NAMES, TAB_OPENS, tabOpen, type PieceTab } from '../../domain/board';
 import { datePart, fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES } from '../../domain/format';
 import type { Db, Piece, Stage } from '../../domain/types';
@@ -17,8 +17,6 @@ import { siblings } from '../../domain/ideas';
 import { EditTab } from './edit/EditTab';
 import { PublishTab } from './publish/PublishTab';
 import { ResultsTab } from './results/ResultsTab';
-
-const TAB_LABELS: Record<PieceTab, string> = { script: 'Script', draft: 'Draft', shots: 'Shot list', photos: 'Photos', edit: 'Edit', publish: 'Publish kit', research: 'Research', results: 'Results' };
 
 /** "Long video · YouTube, plus a vertical cut · out Tue 22 Dec" */
 function subtitle(piece: Piece, db: Db) {
@@ -116,7 +114,7 @@ export function PieceScreen() {
             <Text as="span" variant="caption" tone="muted">Published once its main post is out. Tap "I posted it" in the Publish kit.</Text>
           ) : null}
         </div>
-      <Tabs label="Piece" items={tabs.map((t) => ({ id: t, label: TAB_LABELS[t], to: `/pieces/${id}/${t}`, locked: tabOpen(piece, t) ? undefined : `Opens at ${STAGE_NAMES[TAB_OPENS[t]]}` }))} />
+      <Tabs label="Piece" items={tabs.map((t) => ({ id: t, label: TAB_NAMES[t], to: `/pieces/${id}/${t}`, locked: tabOpen(piece, t) ? undefined : `Opens at ${STAGE_NAMES[TAB_OPENS[t]]}` }))} />
       {(current === 'script' || current === 'draft') && <ScriptTab db={data} piece={piece} />}
       {current === 'shots' && <ShotListTab db={data} piece={piece} />}
       {current === 'photos' && <PhotosTab db={data} piece={piece} />}

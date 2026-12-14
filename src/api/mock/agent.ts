@@ -156,7 +156,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
       store.write((tx) => {
         for (const slip of found) {
           const title = tx.db.pieces[slip.pieceId]?.title ?? 'A piece';
-          const text = `"${slip.title}" is overdue, and it blocks ${fmtDay(slip.blockDate)} for "${title}". I've listed your options on its Edit tab. Nothing changes until you pick one.`;
+          const text = `"${slip.title}" is overdue, and it blocks ${fmtDay(slip.blockDate)} for "${title}". I've listed your options on its page. Nothing changes until you pick one.`;
           for (const thread of [`piece:${slip.pieceId}`, 'board']) {
             const id = newId('msg');
             tx.put('messages', id, { id, thread, role: 'agent', text, changeIds: [], at: mockNow() });

@@ -1,7 +1,7 @@
 import { Download, Printer } from 'lucide-react';
 import { fmtDay } from '../../../domain/dates';
 import { brollCsv, brollRows, exportSlots, type BrollRow } from '../../../domain/edit';
-import { slips } from '../../../domain/slips';
+import { slipFor } from '../../../domain/slips';
 import type { Db, Piece } from '../../../domain/types';
 import { useToday, useUpdatePiece } from '../../../hooks/useDb';
 import { Button, EmptyState, FileDrop, Input, Section, Table, Td, Text, Th, Tr } from '../../../ui';
@@ -31,7 +31,7 @@ const printList = (title: string, rows: BrollRow[]) => {
 export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   const today = useToday();
   const update = useUpdatePiece();
-  const slip = slips(db, today).find((s) => s.pieceId === piece.id);
+  const slip = slipFor(db, today, piece.id);
   const rows = brollRows(db, piece.id);
 
   return (

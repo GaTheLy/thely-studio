@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { seedDb } from '../api/mock/seed';
-import { agentThreads, daySchedule, ideaRows, needsYou, nextShoot, nextShot, recentCaptures, recentThreads, reminders, shootGroups, takeName, threadContext, threadTitle } from './phone';
+import { agentThreads, daySchedule, ideaRows, keptLabel, needsYou, nextShoot, nextShot, recentCaptures, recentThreads, reminders, shootGroups, shotNumber, takeName, threadContext, threadTitle } from './phone';
 import { filterIdeas } from './ideas';
 import type { ChatChoice, ChatMessage, ProposalRow } from './types';
 
@@ -113,4 +113,12 @@ test("the Ideas tab: every idea in the list, newest first, with its lists' names
   expect(all.find((r) => r.idea.id === 'idea-morning-routine')?.made).toBe(1);
   expect(ideaRows(db, 'list-b').map((r) => r.idea.id)).toEqual(['n']);
   expect(filterIdeas(Object.values(db.ideas), 'list-b', 'pillar-habits')).toEqual([]);
+});
+
+test("a shot's number and kept take read as on the Mac", () => {
+  const take = (kept: boolean) => ({ id: 't', clip: 'c', durationSec: 1, kept });
+  expect(shotNumber({ order: 3 })).toBe('03');
+  expect(keptLabel({ takes: [] })).toBe('Not filmed');
+  expect(keptLabel({ takes: [take(false), take(true)] })).toBe('Take 2 of 2');
+  expect(keptLabel({ takes: [take(false), take(false)] })).toBe('2 takes');
 });

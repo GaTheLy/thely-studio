@@ -56,3 +56,6 @@ export function slips(db: Db, today: ISODate): Slip[] {
   }
   return out;
 }
+
+/** The slip on one piece, if it has one. */
+export const slipFor = (db: Db, today: ISODate, pieceId: ID): Slip | undefined => slips(db, today).find((s) => s.pieceId === pieceId);

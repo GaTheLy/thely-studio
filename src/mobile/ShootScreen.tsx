@@ -1,18 +1,10 @@
 import { ArrowRight, Video } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { nextShot, shootGroups } from '../domain/phone';
-import type { Shot } from '../domain/types';
+import { keptLabel, nextShot, shootGroups, shotNumber as num } from '../domain/phone';
 import { useDb, useKeepTake } from '../hooks/useDb';
 import { useRecordTake } from '../hooks/usePhone';
 import { Button, Card, Chip, EmptyState, ListGroup, Section, Skeleton, Text } from '../ui';
-
-const num = (s: Shot) => String(s.order).padStart(2, '0');
-/** "Take 2 of 3", the same words the Mac's shot list and Edit tab use. */
-const keptLabel = (s: Shot) => {
-  const k = s.takes.findIndex((t) => t.kept);
-  return s.takes.length === 0 ? 'Not filmed' : k >= 0 ? `Take ${k + 1} of ${s.takes.length}` : `${s.takes.length} takes`;
-};
 
 /**
  * Filming one piece: the shot you're on, where new clips go, its takes with Keep, then every shot

@@ -18,19 +18,25 @@ const STYLES: { value: Exclude<ScriptStyle, 'none'>; label: string }[] = [
   { value: 'timed', label: 'Timed' },
 ];
 
+/** Mac only: its own component so the phone never touches the style. */
+function StyleSwitch({ pieceId, style }: { pieceId: ID; style: ScriptStyle }) {
+  const setStyle = useSetScriptStyle();
+  return <Segmented label="Script style" value={style} onChange={(s) => setStyle.mutate({ pieceId, style: s })} options={STYLES} />;
+}
+
 /**
  * The script (or an article's draft). Style is per piece and switching never loses text:
  * every line keeps its audio and visual whatever the style shows. Lines can be selected
  * (click a handle, Shift for a range, or Space and Shift with arrows) to comment on or delete.
+ * `phone`: Doc view whatever the style, and no style switch or "Make a shot list" (both Mac only).
  */
-export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
+export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; phone?: boolean }) {
   const today = useToday();
   const article = piece.format === 'article';
   const script = db.scripts[piece.id] ?? { pieceId: piece.id, version: 1, blocks: [] };
   const rows = scriptRows(script.blocks);
   const ops = useScriptOps(piece.id, script.blocks);
   const selection = useRowSelection(rows);
-  const setStyle = useSetScriptStyle();
   const review = useReviewChanges();
   const makeShots = useMakeShotList();
   const send = useSendMessage();
@@ -39,7 +45,7 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
   const [byHand, setByHand] = useState(false);
   const [comparing, setComparing] = useState<number>();
   const [error, setError] = useState<string>();
-  const style: ScriptStyle = article ? 'doc' : piece.scriptStyle === 'none' ? 'doc' : piece.scriptStyle;
+  const style: ScriptStyle = article || phone ? 'doc' : piece.scriptStyle === 'none' ? 'doc' : piece.scriptStyle;
   const wps = db.settings.readingWordsPerSecond;
 
   const live = afterChanges(script.blocks);
@@ -103,7 +109,9 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
-        {!article && <Segmented label="Script style" value={style} onChange={(s) => setStyle.mutate({ pieceId: piece.id, style: s })} options={STYLES} />}
+        {!article && (phone
+          ? <Text as="span" variant="caption" tone="muted">Switch script style on your Mac.</Text>
+          : <StyleSwitch pieceId={piece.id} style={style} />)}
         {style === 'timed' && <Segmented label="Times" value={byHand ? 'hand' : 'estimated'} onChange={(v) => setByHand(v === 'hand')} options={[{ value: 'estimated', label: 'Estimated' }, { value: 'hand', label: 'Set by hand' }]} />}
         <span className="flex items-center">
           <Button size="sm" variant="ghost" icon={Heading} aria-label="Heading: turn the line you were in into a heading, or back" disabled={!activeBlock} onClick={toggleHeading} />
@@ -162,7 +170,7 @@ export function ScriptTab({ db, piece }: { db: Db; piece: Piece }) {
           <Button size="sm" icon={Plus} onClick={() => ops.addAfter(lastId)}>Add line</Button>
           <Button size="sm" icon={Heading} onClick={() => ops.addAfter(lastId, { section: 'New section', audio: '' })}>Add section</Button>
           <span className="flex-1" />
-          {hasNotes && <Button size="sm" icon={Clapperboard} disabled={makeShots.isPending} onClick={() => makeShots.mutate(piece.id, { onError })}>Make a shot list</Button>}
+          {hasNotes && !phone && <Button size="sm" icon={Clapperboard} disabled={makeShots.isPending} onClick={() => makeShots.mutate(piece.id, { onError })}>Make a shot list</Button>}
         </div>
       )}
     </div>

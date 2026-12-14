@@ -4,11 +4,15 @@ import { useNavigate } from 'react-router';
 import { AGENT_TOOLS } from '../../domain/workspace';
 import type { Settings } from '../../domain/types';
 import { useResetDemo, useUpdateSettings } from '../../hooks/useDb';
+import { FootageSection, PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
 import { Button, DecisionCard, DecisionGroup, ListGroup, Section, Text, Toggle } from '../../ui';
 
-/** How the agent runs, sign-in state, and (folded away) the developer details. */
-export function AgentTab({ settings }: { settings: Settings }) {
+/**
+ * Setting CDE up, once: how the agent runs and its sign-in, the paired phone, where footage
+ * lives, and (folded away, rule 14) the developer details.
+ */
+export function SetupTab({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
   const reset = useResetDemo();
   const navigate = useNavigate();
@@ -34,6 +38,9 @@ export function AgentTab({ settings }: { settings: Settings }) {
           </div>
         </ListGroup>
       </Section>
+
+      <PhoneSection settings={settings} />
+      <FootageSection settings={settings} />
 
       <section className="flex flex-col gap-4">
         <div><Button variant="ghost" icon={advanced ? ChevronDown : ChevronRight} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>Advanced</Button></div>

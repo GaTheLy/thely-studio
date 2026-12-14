@@ -27,7 +27,7 @@ Solo creators and small teams who make short and long video, articles (LinkedIn,
 - Thread for the current context (each piece has its own thread; the board and calendar share one).
 - Agent messages can carry receipts: tool name in mono, a one-line summary, and Undo or Open.
 - Composer, with the context shown underneath ("Context: script v3, 1 comment").
-- With Workspace > Advanced > "Show terminal" on, a Terminal tab appears. In phase 1 it shows the mock tool calls as log lines.
+- With Workspace > Setup > Advanced > "Show terminal" on, a Terminal tab appears. In phase 1 it shows the mock tool calls as log lines.
 
 ## Screens and their checklists
 
@@ -53,7 +53,7 @@ Ideas is for thinking; the board is for making. There is one way between them: *
 **Fill my week (the agent, several Make its at once).** In the Ideas conversation ("Fill my week", "Plan next week"), the agent proposes pieces for the week the planner picks: ideas with nothing made yet, newest reason first, each in its suggested format. The proposal is a card in the panel: the week and its notes (days off, work already there), then one row per piece with a tick, its format, its publish date (both changeable by hand) and its hours, a capacity meter for each week the ticked rows put work in (worked out again after every change), "Make N" and "Not now". Nothing is made until Make. Making runs `make_pieces`: the same result as Make it for each ticked row, as one receipt with Undo. A row whose idea was made by hand or removed since is skipped and said so. "Add a desk tour video on Wednesday" adds the idea and proposes it the same way; if it would overload a week its work lands in, or there isn't time for the work before the date, the card offers the choices instead (the next date that fits, a short instead, make it anyway).
 
 **Idea list (`/ideas`)**, with tabs Ideas · Finds
-- [ ] A strategy strip on top: each pillar and the number of guardrails, linking to Workspace > Strategy.
+- [ ] A strategy strip on top: each pillar and the number of guardrails, linking to Workspace > Content.
 - [ ] Lists ("This week's bangers", the agent's or your own) as filter chips, plus All. With a list chosen, "Remove list" (its ideas stay; Undo puts the list back on them, keeping any edits made since). A filter for pillar.
 - [ ] A table of ideas with nothing made yet: working title, pillar, why now (the find's source and date, never invented), and Make it with the suggested format (each row's button is named for its idea). A row opens the idea; Make it opens the sheet. When every idea has been made: "Every idea here has been made. Add a new one, or ask the agent for ideas from your research."
 - [ ] "Made into pieces (N)", folded: ideas something was made from, each with its pieces and their stages.
@@ -151,14 +151,11 @@ Tabs depend on the piece: Research (your notes on the idea first, then its finds
 - [ ] "Make a follow-up": New idea titled "‹title›, part 2", with its pillar and the piece's finds.
 
 ### 6. Workspace (`/workspace/:tab`)
-Tabs: Agent, Strategy, Research topics, Brand voice, Planning, Templates, Phone and footage.
-- [ ] **Strategy:** pillars (name, description), guardrails the agent checks every brief against, and engagement patterns (name, why it works, rule).
-- [ ] **Agent:** "Your Claude plan" / "API key". Signed-in state: "You signed in through Claude Code itself. CDE never sees your login." Sign out. Advanced (collapsed): show terminal tab, show tool count in status bar, the cde-mcp row, reset demo data, start empty.
-- [ ] **Research topics:** a table (topic, where it looks, new this morning, Edit), add a topic in plain words with Suggest sources, suggested sources with Add/Skip, and how often to check sources.
-- [ ] **Brand voice:** who it's for, how you sound (numbered rules), words you never use (removable tags). Drafted by the agent from 3 posts (caret).
-- [ ] **Planning:** weekly hours, days off (tags plus "Add days off"), how long things take (format, time, spread over, based on N pieces or "Starting guess"), reading speed.
-- [ ] **Templates:** template, platforms, script style (select), shot list on/off, times (estimated/off). "Each piece can still switch style."
-- [ ] **Phone and footage:** paired phone, share sheet and voice notes and shoot lists toggles, the default footage folder (chosen with the folder picker).
+Three tabs: what you make (Content), how you work (Planning), and setting CDE up (Setup). Old tab addresses (agent, strategy, topics, voice, templates, phone, advanced) redirect to the tab that now holds them. Every setting here is used by something: the planner, new pieces, the agent, or the status bar.
+- [ ] **Content:** pillars (name, what it covers; ideas are filed and filtered by them); research topics (a table: topic, where it looks, new this morning, Edit; add a topic in plain words with Suggest sources, Add or Skip each); voice (who it's for, how you sound as numbered rules, words you never use as removable tags; "Drafted by the agent from 3 posts" with the caret until you change it); guardrails the agent checks every script and caption against.
+- [ ] **Planning:** hours a week, reading speed (words a second, for script times), days off (tags plus "Add days off"); then one table of formats: the time it takes you ("12 h over 5 days", based on N pieces or "Starting guess"), where a new piece of it goes (only platforms it can go to), its script style and whether it has a shot list. Any piece can still change these.
+- [ ] **Setup:** how the agent runs ("Your Claude plan" / "API key") and the sign-in state ("You signed in through Claude Code itself. CDE never sees your login."); the paired phone (what it's for, last sync, Unpair); the default footage folder (chosen with the folder picker); Advanced (collapsed): show terminal tab, show tool count in status bar, the cde-mcp row, reset demo data, start empty.
+- [ ] Removed because nothing used them: engagement patterns as a setting (the agent keeps them as its own advice), how often research runs (it runs every morning), a template's "times" switch, and the phone's per-feature toggles.
 
 ### 7. Phone (`/m/*`, phone-width layout)
 In phase 1 these are routes rendered at 390 px wide, sharing the same mock db.

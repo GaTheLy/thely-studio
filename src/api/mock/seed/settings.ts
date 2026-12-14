@@ -2,11 +2,11 @@ import type { Settings } from '../../../domain/types';
 import { emptyStrategy, seedStrategy } from './ideas';
 
 const templates: Settings['templates'] = {
-  'long-video': { scriptStyle: 'timed', shotList: true, times: 'estimated', platforms: ['youtube'] },
-  short: { scriptStyle: 'doc', shotList: true, times: 'estimated', platforms: ['tiktok', 'reels', 'shorts'] },
-  article: { scriptStyle: 'doc', shotList: false, times: 'off', platforms: ['linkedin'] },
-  carousel: { scriptStyle: 'doc', shotList: false, times: 'off', platforms: ['instagram', 'linkedin'] },
-  photo: { scriptStyle: 'none', shotList: true, times: 'off', platforms: ['instagram'] },
+  'long-video': { scriptStyle: 'timed', shotList: true, platforms: ['youtube'] },
+  short: { scriptStyle: 'doc', shotList: true, platforms: ['tiktok', 'reels', 'shorts'] },
+  article: { scriptStyle: 'doc', shotList: false, platforms: ['linkedin'] },
+  carousel: { scriptStyle: 'doc', shotList: false, platforms: ['instagram', 'linkedin'] },
+  photo: { scriptStyle: 'none', shotList: true, platforms: ['instagram'] },
 };
 
 export const seedSettings: Settings = {
@@ -23,7 +23,7 @@ export const seedSettings: Settings = {
   },
   templates,
   advanced: { showTerminal: false, showToolCount: false },
-  phone: { paired: true, name: "Mira's iPhone", lastSync: '2026-12-12T08:12', features: { share: true, voiceNotes: true, shootLists: true } },
+  phone: { paired: true, name: "Mira's iPhone", lastSync: '2026-12-12T08:12' },
   footageFolder: '~/Movies/CDE',
   strategy: seedStrategy,
   agent: { mode: 'plan', signedIn: true },
@@ -40,7 +40,6 @@ export const seedSettings: Settings = {
     author: 'agent',
     basedOn: 3,
   },
-  researchEvery: 'morning',
   firstRunDone: true,
 };
 
@@ -59,11 +58,10 @@ export const emptySettings: Settings = {
   },
   templates,
   advanced: { showTerminal: false, showToolCount: false },
-  phone: { paired: false, features: { share: true, voiceNotes: true, shootLists: true } },
+  phone: { paired: false },
   footageFolder: '~/Movies/CDE',
   strategy: emptyStrategy,
   agent: { mode: 'plan', signedIn: true },
   voice: { audience: '', rules: [], avoid: [], author: 'user', basedOn: null },
-  researchEvery: 'morning',
   firstRunDone: false,
 };

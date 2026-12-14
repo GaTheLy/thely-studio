@@ -184,12 +184,11 @@ interface Settings {
   daysOff: ISODate[];
   readingWordsPerSecond: number;     // for estimated script times, default 2.6
   durations: Record<Format, { hours: number; spreadDays: number; basedOn: number | null }>; // null = starting guess
-  templates: Record<Format, { scriptStyle: Piece['scriptStyle']; shotList: boolean; times: 'estimated' | 'off'; platforms: Platform[] }>;
+  templates: Record<Format, { scriptStyle: Piece['scriptStyle']; shotList: boolean; platforms: Platform[] }>;
   advanced: { showTerminal: boolean; showToolCount: boolean };
-  phone: { paired: boolean; name?: string; lastSync?: ISODateTime; features: { share: boolean; voiceNotes: boolean; shootLists: boolean } };
+  phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
   agent: { mode: 'plan' | 'api-key'; signedIn: boolean };   // CDE never sees the login; Claude Code handles it
   voice: { audience: string; rules: string[]; avoid: string[]; author: Author; basedOn: number | null };  // drafted from N posts, or null from first run
-  researchEvery: 'morning' | 'twice' | 'weekly';
   firstRunDone: boolean;              // false on "Start empty"; the app opens first run until it's done or skipped
   footageFolder: string;
 }

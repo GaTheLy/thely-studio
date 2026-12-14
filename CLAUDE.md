@@ -52,7 +52,7 @@ Rules:
 - Screens never import from `api/mock`. They use hooks, and hooks use `CdeApi`.
 - Business rules (capacity, days off, what goes on the calendar, the rule that a teaser can't go out before what it links to) live in `src/domain` as pure functions with tests. The mock backend and the UI both call them. They must not be duplicated inside components.
 - Every write through `CdeApi` that the agent makes produces an `AgentChange` record with an undo patch. User writes don't create receipts.
-- The mock db persists to localStorage and has a "Reset demo data" action (in Workspace > Advanced, and on `?reset=1`).
+- The mock db persists to localStorage and has a "Reset demo data" action (in Workspace > Setup > Advanced, and on `?reset=1`).
 - Mock calls wait 150 to 400 ms, so loading states are real.
 - "Today" in the mock is fixed at Saturday 12 December 2026 (`MOCK_TODAY` in `api/mock/clock.ts`), so seed data always lines up. Domain code takes "today" as an argument and never reads the system clock.
 
@@ -88,7 +88,7 @@ These came out of two rounds of review with a working creator. Each one fixed a 
 11. Anything learned from history (times per format, brand voice, what's working) starts as a labelled guess for new creators: "Starting guess, adjusts after your first 3 pieces".
 12. Script style is per piece and switchable at any time without losing text: Doc, Two columns, or Timed. The shot list is optional.
 13. When a piece slips (a task past its date that endangers a deadline), the agent raises it and offers options. It changes nothing until the user picks.
-14. Developer details (terminal, MCP, tool counts) are hidden behind Workspace > Advanced. Copy is written for creators.
+14. Developer details (terminal, MCP, tool counts) are hidden behind Workspace > Setup > Advanced. Copy is written for creators.
 
 ## Conventions
 
@@ -103,7 +103,7 @@ These came out of two rounds of review with a working creator. Each one fixed a 
 
 - `typecheck`, `lint` and `test` pass.
 - Built only from `src/ui` and tokens.
-- Works with the seed data and with an empty state (Workspace > Advanced > "Start empty").
+- Works with the seed data and with an empty state (Workspace > Setup > Advanced > "Start empty").
 - Every agent change on it shows a receipt and can be undone.
 - Meets its checklist in `docs/PRODUCT.md`.
 - You opened it in the browser and checked it at 1440 × 900 and at 1280 × 800.

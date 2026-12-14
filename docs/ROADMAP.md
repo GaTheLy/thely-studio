@@ -32,7 +32,7 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - Done when: the flow works with the scripted agent, and "Fill my week" → Make 4 creates 4 pieces, 7 posts and the shoot and edit blocks on the calendar, with nothing on 25 or 31 Dec, and Undo removes it all.
 
 ### M4b. Ideas workspace
-- Strategy (pillars, guardrails, patterns) in Workspace > Strategy.
+- Strategy (pillars, guardrails) in Workspace > Content.
 - Idea list with lists, filters and the Finds tab; idea pages with notes, research and their own agent thread (research).
 - Done when: asking for ideas creates a list; one idea gets sources and a reading list through its thread; making ideas creates pieces with prep tasks on the calendar, and Undo removes it all.
 
@@ -48,7 +48,7 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - Done when: the morning routine piece goes from Editing to Published using only the UI, and its posts move from reminder-set to posted.
 
 ### M7. Workspace and first run
-- All six Workspace tabs, Advanced (terminal toggle, tool count, reset, start empty).
+- Workspace in three tabs (Content, Planning, Setup), Advanced in Setup (terminal toggle, tool count, reset, start empty).
 - First run on an empty db, with starting guesses labelled.
 - Done when: "Start empty" puts you on first run, and choices there change the template defaults.
 

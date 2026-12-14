@@ -3,18 +3,15 @@ import type { Settings } from '../../domain/types';
 import { FolderOpen } from 'lucide-react';
 import { useChooseFolder, useUpdateSettings } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
-import { Button, ListGroup, Section, Text, Toggle } from '../../ui';
+import { Button, ListGroup, Section, Text } from '../../ui';
 
-/** The paired phone, what it can do, and where footage lives. */
-export function PhoneTab({ settings }: { settings: Settings }) {
+/** The paired phone: reminders with captions to copy, the share sheet, and shoot lists with takes. */
+export function PhoneSection({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
-  const choose = useChooseFolder();
-  const toast = useToast();
   const { phone } = settings;
-  const feature = (k: keyof Settings['phone']['features']) => update.mutate({ phone: { ...phone, features: { ...phone.features, [k]: !phone.features[k] } } });
   return (
-    <div className="flex max-w-ideas flex-col gap-10">
       <Section title="Phone">
+        <Text variant="small" tone="muted">Post reminders with the caption ready to copy, links saved from the share sheet, and shoot lists with takes.</Text>
         <ListGroup>
           {phone.paired ? (
             <div className="flex items-center justify-between gap-4">
@@ -26,17 +23,22 @@ export function PhoneTab({ settings }: { settings: Settings }) {
             </div>
           ) : (
             <div className="flex items-center justify-between gap-4">
-              <Text variant="small" tone="secondary">No phone paired. Reminders, the share sheet and shoot lists need the phone app, which comes after this demo.</Text>
+              <Text variant="small" tone="secondary">No phone paired. Reminders, the share sheet and shoot lists need the phone app.</Text>
+              {/* In the demo, pairing just comes back; the real app pairs with a code. */}
+              <Button size="sm" onClick={() => update.mutate({ phone: { ...phone, paired: true } })}>Pair again</Button>
             </div>
           )}
         </ListGroup>
-        <div className="flex flex-col gap-3">
-          <Toggle label="Save links from the share sheet" checked={phone.features.share} onChange={() => feature('share')} />
-          <Toggle label="Voice notes become ideas" checked={phone.features.voiceNotes} onChange={() => feature('voiceNotes')} />
-          <Toggle label="Shoot lists on the phone, with takes" checked={phone.features.shootLists} onChange={() => feature('shootLists')} />
-        </div>
       </Section>
+  );
+}
 
+/** Where new pieces look for their footage first. Files are linked, never copied. */
+export function FootageSection({ settings }: { settings: Settings }) {
+  const update = useUpdateSettings();
+  const choose = useChooseFolder();
+  const toast = useToast();
+  return (
       <Section title="Footage">
         <ListGroup>
           <div className="flex items-center justify-between gap-4">
@@ -48,6 +50,5 @@ export function PhoneTab({ settings }: { settings: Settings }) {
           </div>
         </ListGroup>
       </Section>
-    </div>
   );
 }

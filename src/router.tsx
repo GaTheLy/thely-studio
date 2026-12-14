@@ -53,7 +53,7 @@ export const router = createBrowserRouter([
       { path: 'board', handle: agentPanel, element: <BoardScreen /> },
       { path: 'calendar', handle: agentPanel, element: <CalendarScreen /> },
       { path: 'pieces/:id/:tab?', handle: agentPanel, element: <PieceScreen /> },
-      { path: 'workspace', element: <Navigate to="/workspace/agent" replace /> },
+      { path: 'workspace', element: <Navigate to="/workspace/content" replace /> },
       { path: 'workspace/:tab', element: <WorkspaceScreen /> },
       { path: 'kit', element: <KitScreen /> },
       { path: 'debug', element: <DebugScreen /> },

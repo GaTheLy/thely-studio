@@ -5,13 +5,13 @@ import { AgentCaret, Button, EditableText, ListGroup, Section, Text } from '../.
 import { TagEditor } from './TagEditor';
 
 /** Who it's for, how you sound, and words you never use. Once you edit it, it's yours. */
-export function VoiceTab({ settings }: { settings: Settings }) {
+export function VoiceSection({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
   const v = settings.voice;
   const save = (patch: Partial<BrandVoice>) => update.mutate({ voice: { ...v, ...patch, author: 'user' } });
 
   return (
-    <div className="flex max-w-ideas flex-col gap-10">
+    <div className="flex flex-col gap-8">
       {v.author === 'agent' && (
         <div className="flex items-center gap-1.5">
           <AgentCaret />

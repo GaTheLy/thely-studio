@@ -4,7 +4,7 @@ import type { Db, ISODate } from '../../domain/types';
 import { changesToday } from '../../domain/changes';
 import { Text } from '../../ui';
 
-/** Workspace > Advanced > "Show terminal": today's tool calls as log lines. Phase 1's agent is scripted. */
+/** Workspace > Setup > Advanced > "Show terminal": today's tool calls as log lines. Phase 1's agent is scripted. */
 export function TerminalLog({ db, today }: { db: Db; today: ISODate }) {
   const calls = changesToday(db, today);
   return (

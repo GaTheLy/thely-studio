@@ -24,7 +24,7 @@ export function IdeasHeader({ db }: { db: Db }) {
             <Text as="span" variant="caption" tone="muted" mono>{guardrails.length} guardrails</Text>
           </>
         )}
-        <LinkButton size="sm" variant="ghost" to="/workspace/strategy">Edit strategy</LinkButton>
+        <LinkButton size="sm" variant="ghost" to="/workspace/content">Edit strategy</LinkButton>
       </div>
       <Tabs
         label="Ideas"

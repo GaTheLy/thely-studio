@@ -13,7 +13,7 @@ test('the script answer sets the video templates; articles and photos keep their
   const t = applyScriptChoice(seedSettings.templates, 'two-column');
   expect([t['long-video'].scriptStyle, t.short.scriptStyle, t.article.scriptStyle, t.photo.scriptStyle]).toEqual(['two-column', 'two-column', 'doc', 'none']);
   const timed = applyScriptChoice(seedSettings.templates, 'timed');
-  expect([timed.short.shotList, timed.short.times]).toEqual([true, 'estimated']);
+  expect([timed.short.shotList, timed.short.scriptStyle]).toEqual([true, 'timed']);
 });
 
 test('suggested sources come from the topic, with an honest fallback', () => {

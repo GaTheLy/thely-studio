@@ -79,7 +79,7 @@ export function TodayScreen() {
                   );
                 }
                 const label = <>{time}<Text as="span" variant="small">{WORK_NAMES[i.work]}{i.label ? ` · ${i.label}` : ''} · {i.title}</Text></>;
-                return <li key={i.id}>{i.work === 'shoot' ? <Link to={`/m/shoot/${i.pieceId}`} className={ROW}>{label}</Link> : <div className={ROW}>{label}</div>}</li>;
+                return <li key={i.id}>{i.work === 'shoot' ? <Link to={`/m/shoot/${i.pieceId}`} className={ROW}>{label}</Link> : <Link to={`/m/pieces/${i.pieceId}`} className={ROW}>{label}</Link>}</li>;
               })}
               {day.tasks.map((t) => (
                 <li key={t.id} className="flex min-h-11 items-center">
@@ -93,13 +93,13 @@ export function TodayScreen() {
 
       <Section title="Coming up">
         {r.upcoming.length === 0
-          ? <Text variant="small" tone="muted">No reminders in the next seven days. They're set from a piece's Publish kit on your Mac.</Text>
+          ? <EmptyState size="sm">No reminders in the next seven days. They're set from a piece's Publish kit on your Mac.</EmptyState>
           : r.upcoming.map((o) => <Reminder key={o.id} db={data} output={o} />)}
         {r.unset > 0 && <Text variant="caption" tone="muted">{r.unset} more {r.unset === 1 ? 'post this week has' : 'posts this week have'} no reminder yet. Set them from the piece's Publish kit on your Mac.</Text>}
       </Section>
 
       <Section title="Pick up where you left off">
-        {recent.length === 0 ? <Text variant="small" tone="muted">Chats with the agent show up here.</Text> : (
+        {recent.length === 0 ? <EmptyState size="sm">Chats with the agent show up here.</EmptyState> : (
           <ul className="flex flex-col">
             {recent.map((t) => (
               <li key={t.thread}>

@@ -83,7 +83,7 @@ export function RowTools({ children, show }: { children: ReactNode; show?: boole
 export function ScriptLine({ selected, gutter, children, ...rest }: { selected?: boolean; gutter: ReactNode; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, 'className' | 'children'>) {
   return (
     <div className={`group flex items-start gap-2 rounded-control px-1 py-1 ${selected ? 'bg-raised' : ''}`} {...rest}>
-      <div className="flex w-16 shrink-0 justify-end pt-0.5">{gutter}</div>
+      <div className="flex w-16 shrink-0 justify-end pt-0.5 touch:w-6">{gutter}</div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">{children}</div>
     </div>
   );

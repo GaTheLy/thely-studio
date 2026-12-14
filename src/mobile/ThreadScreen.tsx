@@ -13,7 +13,7 @@ export function ThreadScreen() {
   const { hash } = useLocation();
   const db = useDb();
   const messages = useThread(thread);
-  const voice = useSimulatedVoice();
+  const voice = useSimulatedVoice('chat');
   const ready = !!db.data && !!messages.data;
 
   // `#<messageId>` (from Today or Waiting on you) scrolls to that message once it's shown. This runs after

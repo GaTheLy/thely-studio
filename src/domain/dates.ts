@@ -30,6 +30,13 @@ export const fmtDay = (d: ISODate, withMonth = false) => {
   return withMonth ? `${day} ${MONTHS[x.getUTCMonth()]}` : day;
 };
 
+/** A week in few characters, for narrow places: "14 to 20 Dec", or "28 Dec to 3 Jan" across months. */
+export const fmtWeek = (from: ISODate, to: ISODate) => {
+  const a = toDate(from), b = toDate(to);
+  const same = a.getUTCMonth() === b.getUTCMonth();
+  return `${a.getUTCDate()}${same ? '' : ` ${MONTHS[a.getUTCMonth()]}`} to ${b.getUTCDate()} ${MONTHS[b.getUTCMonth()]}`;
+};
+
 /** Mon 21 → Wed 23 as "Mon 21 to Wed 23"; a single day as "Mon 21". */
 export const fmtRange = (from: ISODate, to: ISODate) => (from === to ? fmtDay(from) : `${fmtDay(from)} to ${fmtDay(to)}`);
 

@@ -22,7 +22,7 @@ export function IdeasScreen({ tab }: { tab: Tab }) {
   const rows = ideaRows(data, list);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <Text as="h1" variant="section">Ideas</Text>
       <Segmented<Tab>
         label="Ideas or finds"

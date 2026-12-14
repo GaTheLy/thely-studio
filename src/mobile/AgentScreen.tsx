@@ -16,8 +16,8 @@ function ThreadRow({ to, title, last }: { to: string; title: string; last: ChatM
       <Link to={to} className={ROW}>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-baseline justify-between gap-2">
-            <Text as="span" variant="small">{title}</Text>
-            <Text as="span" variant="caption" tone="muted" mono>{`${fmtDay(datePart(last.at))} · ${timePart(last.at)}`}</Text>
+            <span className="min-w-0 truncate"><Text as="span" variant="small">{title}</Text></span>
+            <span className="shrink-0"><Text as="span" variant="caption" tone="muted" mono>{`${fmtDay(datePart(last.at))} · ${timePart(last.at)}`}</Text></span>
           </span>
           <span className="truncate"><Text as="span" variant="caption" tone="muted">{last.text.split('\n')[0]}</Text></span>
         </span>

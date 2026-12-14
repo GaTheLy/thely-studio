@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { PLATFORM_NAMES } from '../domain/board';
 import { agendaDays, agendaRange, stepAgenda, WORK_NAMES, type AgendaView } from '../domain/calendar';
 import { changedToday } from '../domain/changes';
-import { fmtDay, fmtMonth, isDate } from '../domain/dates';
+import { fmtDay, fmtMonth, fmtWeek, isDate } from '../domain/dates';
 import { caretPath } from '../domain/phone';
 import { useDb, useToday } from '../hooks/useDb';
 import { entryFamily, type Entry } from '../screens/shared/CalendarEntry';
@@ -30,7 +30,7 @@ export function CalendarScreen() {
       p.set('date', next.date);
       return p;
     });
-  const title = view === 'week' ? `${fmtDay(range.from, true)} to ${fmtDay(range.to, true)}` : fmtMonth(anchor.slice(0, 7));
+  const title = view === 'week' ? fmtWeek(range.from, range.to) : fmtMonth(anchor.slice(0, 7));
 
   if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the calendar" />;
   const data = db.data;

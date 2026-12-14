@@ -54,7 +54,7 @@ export function TagInput({ label, values, options, onAdd, onRemove, onCreate, pl
         {values.map((v) => (
           <span key={v.id} className="inline-flex h-6 items-center gap-1 rounded-chip bg-raised px-2 text-small text-ink">
             {v.label}
-            <button type="button" onClick={() => onRemove(v.id)} aria-label={`Remove ${v.label}`} className="-mr-1 inline-flex size-4 items-center justify-center rounded-tag text-ink-3 hover:bg-hover hover:text-ink">
+            <button type="button" onClick={() => onRemove(v.id)} aria-label={`Remove ${v.label}`} className="tap -mr-1 inline-flex size-4 items-center justify-center rounded-tag text-ink-3 hover:bg-hover hover:text-ink">
               <X size={12} strokeWidth={2} aria-hidden />
             </button>
           </span>
@@ -72,7 +72,7 @@ export function TagInput({ label, values, options, onAdd, onRemove, onCreate, pl
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKey}
-          className="h-6 min-w-24 flex-1 bg-transparent text-small text-ink outline-none placeholder:text-ink-4"
+          className="h-6 min-w-24 flex-1 bg-transparent text-small text-ink outline-none placeholder:text-ink-4 touch:min-h-touch"
         />
       </div>
       {open && rows.length > 0 && (
@@ -86,7 +86,7 @@ export function TagInput({ label, values, options, onAdd, onRemove, onCreate, pl
               // Pick on mouse down, before the box loses focus and the list closes.
               onMouseDown={(e) => { e.preventDefault(); choose(i); }}
               onMouseEnter={() => setActive(i)}
-              className={`flex h-8 cursor-pointer items-center gap-2 rounded-control px-2 text-small text-ink ${i === at ? 'bg-hover' : ''}`}
+              className={`flex h-8 cursor-pointer items-center gap-2 rounded-control px-2 text-small text-ink touch:min-h-touch ${i === at ? 'bg-hover' : ''}`}
             >
               {row.kind === 'pick' ? row.option.label : <><Plus size={14} strokeWidth={1.75} aria-hidden />Create "{row.name}"</>}
             </li>

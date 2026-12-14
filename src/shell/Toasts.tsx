@@ -22,7 +22,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={(t) => setToast({ ...t, key: Date.now() })}>
       {children}
       {toast && (
-        <div className="fixed bottom-10 left-1/2 z-10 -translate-x-1/2" onMouseEnter={() => (held.current = true)}
+        // On the phone: inside the 390 px column, just above the tab bar.
+        <div className="fixed bottom-10 left-1/2 z-10 -translate-x-1/2 touch:bottom-14 touch:w-phone touch:px-4" onMouseEnter={() => (held.current = true)}
           onMouseLeave={() => (held.current = false)}
           onFocus={() => (held.current = true)}
           onBlur={() => (held.current = false)}

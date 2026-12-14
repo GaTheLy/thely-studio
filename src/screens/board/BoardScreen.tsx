@@ -53,7 +53,7 @@ export function BoardScreen() {
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Board"
         meta={`${visible.length} ${visible.length === 1 ? 'piece' : 'pieces'} · ${posts} ${posts === 1 ? 'post' : 'posts'}`}

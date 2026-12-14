@@ -15,7 +15,7 @@ export function VoiceSection({ settings }: { settings: Settings }) {
       {v.author === 'agent' && (
         <div className="flex items-center gap-1.5">
           <AgentCaret />
-          <Text variant="small" tone="secondary">Drafted by the agent from {v.basedOn ?? 0} of your posts. Change anything; once you do, it's yours.</Text>
+          <Text variant="small" tone="secondary">{v.basedOn ? `Drafted by the agent from ${v.basedOn} of your posts.` : 'Starting guess, adjusts after your first 3 pieces.'} Change anything; once you do, it's yours.</Text>
         </div>
       )}
       <Section title="Who it's for">

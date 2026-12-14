@@ -250,3 +250,13 @@ describe('ideas', () => {
     expect(defaultPlatforms(odd, 'article')).toEqual(['linkedin']);
   });
 });
+
+test("a long piece's work that spills into the next week never takes that week past its hours", () => {
+  const db = seedDb();
+  const slot = (publishDate: string, work: { kind: 'edit'; date: string; hours: number }[]) => ({ publishDate, format: 'short' as const, title: 'Other', platforms: [], hoursThisWeek: 0, work, findIds: [] });
+  // Two busy days in the plan week push the video's edits into the week of 28 Dec, which already has 16 h of 17.
+  const taken = [slot('2026-12-23', [{ kind: 'edit', date: '2026-12-22', hours: 1 }, { kind: 'edit', date: '2026-12-23', hours: 1 }]), slot('2026-12-30', [{ kind: 'edit', date: '2026-12-29', hours: 16 }])];
+  const p = proposePlan({ weekStart: '2026-12-21', ideas: [{ title: 'Cal', format: 'long-video', platforms: ['youtube'], findIds: [] }], taken }, db, '2026-12-12');
+  const inWeekAfter = (p.slots[0]?.work ?? []).filter((w) => w.date >= '2026-12-28' && w.date <= '2027-01-03').reduce((h, w) => h + w.hours, 0);
+  expect(16 + inWeekAfter).toBeLessThanOrEqual(availableHours('2026-12-28', db));
+});

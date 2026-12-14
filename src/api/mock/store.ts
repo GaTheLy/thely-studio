@@ -149,8 +149,19 @@ export function createStore(storage?: Storage) {
     emit({ type: 'changed' });
   }
 
+  /** Picks up what another window saved. Does nothing if nothing valid is saved. */
+  function reload() {
+    const saved = load();
+    if (!saved) return;
+    db = saved;
+    emit({ type: 'changed' });
+  }
+  // Another window saving fires `storage` here (never in the window that saved).
+  if (storage && typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key === KEY && reload());
+
   return {
     read: () => db,
+    reload,
     snapshot: () => structuredClone(db),
     write,
     undo,

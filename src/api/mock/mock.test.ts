@@ -169,3 +169,20 @@ test('a work block can get a time on the week grid and lose it again on undo', a
   expect(b?.date).toBe('2026-12-14');
   expect(b?.time).toBeUndefined();
 });
+
+test('a second window sees a write after reload, and keeps its own last write', () => {
+  const storage = memory();
+  const mac = createStore(storage);
+  const phone = createStore(storage);
+  const base = Object.values(seedDb().ideas)[0];
+  if (!base) throw new Error('no idea in seed');
+  mac.write((tx) => tx.put('ideas', 'idea-x', { ...base, id: 'idea-x', title: 'From the Mac' }));
+  let events = 0;
+  phone.subscribe(() => events++);
+  phone.reload();
+  expect(phone.read().ideas['idea-x']?.title).toBe('From the Mac');
+  expect(events).toBe(1);
+  phone.write((tx) => tx.put('ideas', 'idea-y', { ...base, id: 'idea-y', title: 'From the phone' }));
+  mac.reload();
+  expect(Object.keys(mac.read().ideas)).toEqual(expect.arrayContaining(['idea-x', 'idea-y']));
+});

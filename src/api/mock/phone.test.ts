@@ -62,3 +62,19 @@ test('while the Mac is asleep, messages wait; waking answers them in order, once
   expect(db.outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-19T19:00');
   expect((await api.getThread('board')).filter((m) => m.text.startsWith('Moved "The morning routine')).length).toBe(1);
 });
+
+test('sleeping and waking again while waiting messages are answered never answers one twice', async () => {
+  const agentReplies = async (race: boolean) => {
+    const api = fast();
+    await api.setMacAsleep(true);
+    await api.sendMessage('board', 'Move the morning routine to Saturday');
+    await api.sendMessage('ideas', 'Research: four-day weeks');
+    if (race) await Promise.all([api.setMacAsleep(false), api.setMacAsleep(true), api.setMacAsleep(false)]);
+    else await api.setMacAsleep(false);
+    await settle();
+    const db = await api.getSnapshot();
+    expect(Object.values(db.messages).some((m) => m.waiting)).toBe(false);
+    return Object.values(db.messages).filter((m) => m.role === 'agent').length;
+  };
+  expect(await agentReplies(true)).toBe(await agentReplies(false));
+});

@@ -1,5 +1,5 @@
 import { availableHours, pieceHoursInWeek } from './capacity';
-import { addDays, datePart, fmtDay, fmtRange, inRange, weekday } from './dates';
+import { addDays, datePart, fmtDay, fmtRange, inRange, weekday, weekStartOf } from './dates';
 import { familyOf } from './format';
 import type { Db, Format, ISODate, PlanIdea, PlanSlot, PlannedWork, Platform } from './types';
 
@@ -85,6 +85,13 @@ export function proposePlan(
 
   const slots: PlanProposal['slots'] = [];
   let planned = taken.reduce((s, x) => s + x.hoursThisWeek, 0);
+  // Work that lands after the plan week counts against that week's hours too, so a long piece
+  // never quietly overloads the week after. Keyed by week start; starts with what's already taken.
+  const spill = new Map<ISODate, number>();
+  const addSpill = (w: PlannedWork) => {
+    if (w.hours > 0 && !inRange(w.date, weekStart, weekEnd)) spill.set(weekStartOf(w.date), (spill.get(weekStartOf(w.date)) ?? 0) + w.hours);
+  };
+  taken.forEach((t) => t.work.forEach(addSpill));
 
   for (const idea of req.ideas) {
     const dur = db.settings.durations[idea.format];
@@ -93,11 +100,16 @@ export function proposePlan(
     let thisWeek = 0;
     let cursor = weekStart;
 
+    const mine = new Map<ISODate, number>();
     for (const item of items) {
       const date = next(cursor, (d) => {
         if (!open(d) || (item.hours > 0 && workDays.has(d))) return false;
-        return ignoreCapacity || !inRange(d, weekStart, weekEnd) || planned + thisWeek + item.hours <= available;
+        if (ignoreCapacity) return true;
+        if (inRange(d, weekStart, weekEnd)) return planned + thisWeek + item.hours <= available;
+        const w = weekStartOf(d);
+        return (spill.get(w) ?? 0) + (mine.get(w) ?? 0) + item.hours <= availableHours(w, db);
       });
+      if (item.hours > 0 && !inRange(date, weekStart, weekEnd)) mine.set(weekStartOf(date), (mine.get(weekStartOf(date)) ?? 0) + item.hours);
       work.push({ kind: item.kind, date, hours: item.hours });
       if (inRange(date, weekStart, weekEnd)) thisWeek += item.hours;
       cursor = addDays(date, 1);
@@ -134,6 +146,7 @@ export function proposePlan(
     }
 
     work.filter((w) => w.hours > 0).forEach((w) => workDays.add(w.date));
+    work.forEach(addSpill);
     postDays.add(publishDate);
     planned += thisWeek;
     slots.push({

@@ -333,7 +333,9 @@ export interface Tables {
 }
 export type TableName = keyof Tables;
 
-export interface Patch { table: TableName; id: ID; before: unknown | null } // null = didn't exist, undo deletes it
+// before: null = didn't exist, undo deletes it. after: the row as the agent left it (null = removed);
+// if it's different now, the user changed it since and Undo would lose their edit.
+export interface Patch { table: TableName; id: ID; before: unknown | null; after?: unknown | null }
 
 export interface AgentChange {
   id: ID;

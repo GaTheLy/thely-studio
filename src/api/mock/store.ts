@@ -104,7 +104,8 @@ export function createStore(storage?: Storage) {
     }
     let record: AgentChange | undefined;
     if (change) {
-      record = { ...change, id: newId('ch'), at: mockNow(), undo: tx.patches, undone: false };
+      const after = (p: Patch) => structuredClone((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+      record = { ...change, id: newId('ch'), at: mockNow(), undo: tx.patches.map((p) => ({ ...p, after: after(p) })), undone: false };
       db.changes[record.id] = record;
     }
     save();
@@ -131,6 +132,11 @@ export function createStore(storage?: Storage) {
     // Pieces point at their idea; taking away an idea something was made from would orphan them.
     const madeIdeas = new Set(change.undo.filter((p) => p.table === 'ideas' && p.before === null).map((p) => p.id));
     if (Object.values(db.pieces).some((p) => madeIdeas.has(p.ideaId))) throw new Error("Something was made from this idea since, so it can't be undone.");
+    // The user's own edits since win: Undo never quietly throws them away. (Older receipts have no `after`.)
+    const now = (p: Patch) => JSON.stringify((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+    if (change.undo.some((p) => p.after !== undefined && now(p) !== JSON.stringify(p.after))) {
+      throw new Error("You've changed this since, so Undo would lose your edits. Change or remove it by hand instead.");
+    }
     applyPatches(db, change.undo);
     db.changes[id] = { ...change, undone: true };
     save();

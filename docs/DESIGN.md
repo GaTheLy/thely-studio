@@ -113,7 +113,7 @@ Icons come from `lucide-react` (import each icon by name), 16 px with stroke 1.7
 
 ## Patterns
 
-- **Agent changed something:** an `AgentCaret` next to the thing, and a `Receipt` in the agent panel. Both link to each other: the caret selects its receipt (`?change=<id>`), the receipt's Open goes to the thing. Undo restores the previous state exactly. Carets show for changes made today that haven't been undone.
+- **Agent changed something:** an `AgentCaret` next to the thing, and a `Receipt` in the agent panel. Both link to each other: the caret selects its receipt (`?change=<id>`), the receipt's Open goes to the thing. Undo restores the previous state exactly. If you've changed the thing since, Undo refuses and says so, so it never throws away your own edits. Carets show for changes made today that haven't been undone.
 - **User moved something:** a `Toast` with Undo. Drag with the mouse, or focus the item and press Alt with an arrow (board cards: ← → between stages; calendar items: ← → a day, ↑ ↓ a week in month view or 30 minutes in week view; tray items: ↓ for tomorrow).
 - **Lists the agent fills (an idea's research, thumbnail concepts, lists of ideas):** every line is edited in place (`EditableText`), removed with a ghost trash button (a `Toast` with Undo), and added to with an `Input` and "Add" below. What the agent added is exactly as editable as what you typed; asking the agent again is never the only way to change it.
 - **Agent wants to change user content:** a `Suggestion` under the block. Nothing else moves.

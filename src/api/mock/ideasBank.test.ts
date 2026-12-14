@@ -343,3 +343,31 @@ test("lists: the user files ideas, makes lists and removes the agent's", async (
   expect(db.ideas['idea-desk-300']).toMatchObject({ title: 'Desk under $300, renamed', notes: 'My angle', listIds: [mine, 'list-bangers'] });
   expect(db.ideas['idea-phone-room']?.listIds).toEqual([mine]);
 });
+
+test("undoing the agent's ideas never throws away what you've written on them since", async () => {
+  const api = fast();
+  await api.sendMessage('ideas', "Give me ideas from this morning's finds");
+  await settle();
+  let db = await api.getSnapshot();
+  const receipt = (await api.getThread('ideas')).at(-1)?.changeIds[0] ?? '';
+  const made = Object.values(db.ideas).filter((i) => i.createdBy === 'agent' && db.changes[receipt]?.undo.some((p) => p.id === i.id));
+  const mine = made[0];
+  if (!mine) throw new Error('no ideas');
+  await api.updateIdea(mine.id, { notes: 'My angle: the commute' });
+  await expect(api.undoChange(receipt)).rejects.toThrow("You've changed this since");
+  db = await api.getSnapshot();
+  expect(db.ideas[mine.id]?.notes).toBe('My angle: the commute');
+  expect(made.every((i) => db.ideas[i.id])).toBe(true);
+});
+
+test("the agent's ideas can be undone while you haven't touched them", async () => {
+  const api = fast();
+  await api.sendMessage('ideas', "Give me ideas from this morning's finds");
+  await settle();
+  const receipt = (await api.getThread('ideas')).at(-1)?.changeIds[0] ?? '';
+  const ids = (await api.getSnapshot()).changes[receipt]?.undo.filter((p) => p.table === 'ideas').map((p) => p.id) ?? [];
+  await api.undoChange(receipt);
+  const db = await api.getSnapshot();
+  expect(ids.length).toBeGreaterThan(0);
+  expect(ids.some((id) => db.ideas[id])).toBe(false);
+});

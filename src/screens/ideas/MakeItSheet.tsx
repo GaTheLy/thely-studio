@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { fmtDay } from '../../domain/dates';
 import { aFormat } from '../../domain/format';
 import { defaultPlatforms, isMade, piecesOf } from '../../domain/ideas';
@@ -24,9 +24,9 @@ export function madeText(title: string, rows: MakeItRow[]) {
 }
 
 /** The only way onto the board: one idea, made into one or more pieces, each with its date. */
-export function MakeItSheet({ db, idea, open, onClose }: { db: Db; idea: Idea; open: boolean; onClose: () => void }) {
+export function MakeItSheet({ db, idea, open, onClose, placement }: { db: Db; idea: Idea; open: boolean; onClose: () => void; placement?: ComponentProps<typeof Sheet>['placement'] }) {
   return (
-    <Sheet open={open} onClose={onClose} title={`Make "${idea.title}"`}>
+    <Sheet open={open} onClose={onClose} title={`Make "${idea.title}"`} placement={placement}>
       {/* Remounts on each open, so the form starts from the idea's suggestion again. */}
       {open && <MakeItBody db={db} idea={idea} onDone={onClose} />}
     </Sheet>

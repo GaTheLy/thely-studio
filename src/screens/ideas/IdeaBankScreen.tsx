@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { fmtDay } from '../../domain/dates';
 import { FORMAT_NAMES } from '../../domain/format';
-import { isMade, piecesOf, planOrder } from '../../domain/ideas';
+import { filterIdeas, isMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
 import type { Db, Idea } from '../../domain/types';
@@ -50,11 +50,7 @@ export function IdeaBankScreen() {
   const everything = planOrder(Object.values(data.ideas));
   const made = everything.filter((i) => isMade(data, i));
   const all = everything.filter((i) => !isMade(data, i));
-  const shown = all.filter(
-    (i) =>
-      (list === 'all' || i.listIds.includes(list)) &&
-      (!pillar || i.pillarId === pillar),
-  );
+  const shown = filterIdeas(all, list, pillar);
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,7 +60,7 @@ export function IdeaBankScreen() {
           label="List"
           value={list}
           onChange={setList}
-          options={[{ value: 'all', label: 'All', count: all.length }, ...Object.values(data.ideaLists).map((l) => ({ value: l.id, label: l.name, count: all.filter((i) => i.listIds.includes(l.id)).length }))]}
+          options={[{ value: 'all', label: 'All', count: all.length }, ...Object.values(data.ideaLists).map((l) => ({ value: l.id, label: l.name, count: filterIdeas(all, l.id).length }))]}
         />
         {list !== 'all' && data.ideaLists[list] && (
           <Button

@@ -1,8 +1,14 @@
 import { expect, test } from 'vitest';
 import { seedDb } from '../api/mock/seed';
-import { nextShoot, nextShot, reminders, shootGroups, takeName } from './phone';
+import { daySchedule, needsYou, nextShoot, nextShot, recentThreads, reminders, shootGroups, takeName, threadTitle } from './phone';
+import type { ChatChoice, ChatMessage, ProposalRow } from './types';
 
 const T = '2026-12-12';
+
+const row = (): ProposalRow => ({
+  id: 'r', ideaId: 'i', ticked: true, madeBefore: 0, dayOff: false,
+  publishDate: '2026-12-18', format: 'short', title: 'T', platforms: ['tiktok'], hoursThisWeek: 1, work: [], findIds: [],
+});
 
 test('the next shoot is the earliest from today on', () => {
   const db = seedDb();
@@ -31,4 +37,33 @@ test('the phone shows only posts with a reminder set, and counts the ones withou
   expect(r.today).toEqual([]);
   expect(r.upcoming.map((o) => [o.pieceId, o.scheduledAt])).toEqual([['piece-subscriptions', '2026-12-15T08:30']]);
   expect(r.unset).toBeGreaterThan(0);
+});
+
+test('needs you: the seed has one slip; an open proposal comes first; a made one drops off', () => {
+  const db = seedDb();
+  expect(needsYou(db, T).map((n) => [n.kind, n.title])).toEqual([['slip', 'The morning routine that finally stuck']]);
+  const choice: ChatChoice = { kind: 'proposal', weekStart: '2026-12-14', notes: [], rows: [row(), row(), row()] };
+  db.messages['m-p'] = { id: 'm-p', thread: 'board', role: 'agent', text: 'Here is a week', changeIds: [], at: '2026-12-12T09:40', choice };
+  expect(needsYou(db, T)[0]).toMatchObject({ kind: 'choice', messageId: 'm-p', title: 'Your week', text: 'Fill my week: 3 pieces to approve' });
+  db.messages['m-p'] = { ...db.messages['m-p'], choice: { ...choice, resolved: 'made' } } as ChatMessage;
+  expect(needsYou(db, T).some((n) => n.kind === 'choice')).toBe(false);
+});
+
+test("the day's schedule: the shoot on Monday, reminder posts only, open tasks", () => {
+  const s = daySchedule(seedDb(), '2026-12-14');
+  expect(s.items.some((i) => i.kind === 'work' && i.work === 'shoot' && i.pieceId === 'piece-shortcut')).toBe(true);
+  expect(s.items.every((i) => i.kind === 'work' || i.status === 'reminder-set')).toBe(true);
+  expect(s.tasks.every((t) => !t.done && t.due?.startsWith('2026-12-14'))).toBe(true);
+});
+
+test('thread titles, including for something removed', () => {
+  const db = seedDb();
+  expect(threadTitle(db, 'board')).toBe('Your week');
+  expect(threadTitle(db, 'piece:piece-morning-routine')).toBe('The morning routine that finally stuck');
+  expect(threadTitle(db, 'idea:gone')).toBe('Removed idea');
+  expect(threadTitle(db, 'piece:gone')).toBe('Removed piece');
+});
+
+test('recent threads, newest first', () => {
+  expect(recentThreads(seedDb()).map((r) => r.thread)).toEqual(['board']);
 });

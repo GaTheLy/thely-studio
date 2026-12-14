@@ -1,7 +1,9 @@
 // What the phone shows: the next shoot, a shoot's shots in the order you film them, and post reminders.
 import { addDays, datePart } from './dates';
+import { calendarItems, type CalendarItem } from './calendar';
 import { familyOf } from './format';
-import type { Db, ID, ISODate, Output, Piece, Platform, Shot, WorkBlock } from './types';
+import { slips } from './slips';
+import type { ChatMessage, Db, ID, ISODate, ISODateTime, Output, Piece, Platform, Shot, Task, WorkBlock } from './types';
 
 /** Today's shoot, or the next one: the earliest shoot day from today on. */
 export function nextShoot(db: Db, today: ISODate): WorkBlock | undefined {
@@ -66,4 +68,50 @@ export function postVideo(piece: Piece, platform: Platform): string | undefined 
   if (familyOf(piece.format) !== 'video') return undefined;
   const slot = platform === 'youtube' ? 'master' : 'vertical';
   return piece.exports?.[slot]?.name ?? (piece.format === 'short' ? piece.exports?.cut?.name : undefined);
+}
+
+export type NeedsYou =
+  | { kind: 'choice'; messageId: ID; thread: string; title: string; text: string; at: ISODateTime }
+  | { kind: 'slip'; slipId: ID; pieceId: ID; title: string; text: string };
+
+/** What a thread is called on the phone. */
+export function threadTitle(db: Db, thread: string): string {
+  if (thread === 'board') return 'Your week';
+  if (thread === 'ideas') return 'Your ideas';
+  if (thread.startsWith('idea:')) return db.ideas[thread.slice(5)]?.title ?? 'Removed idea';
+  if (thread.startsWith('piece:')) return db.pieces[thread.slice(6)]?.title ?? 'Removed piece';
+  return thread;
+}
+
+/** Open agent choices (newest first), then slips. Resolved choices drop off. */
+export function needsYou(db: Db, today: ISODate): NeedsYou[] {
+  const choices = Object.values(db.messages)
+    .filter((m) => m.choice && !m.choice.resolved)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((m): NeedsYou => ({
+      kind: 'choice', messageId: m.id, thread: m.thread, title: threadTitle(db, m.thread), at: m.at,
+      text: m.choice?.kind === 'proposal' ? `Fill my week: ${m.choice.rows.length} pieces to approve` : 'Too much for that week: pick what to do',
+    }));
+  const slipped = slips(db, today).map((s): NeedsYou => ({ kind: 'slip', slipId: s.id, pieceId: s.pieceId, title: db.pieces[s.pieceId]?.title ?? 'Removed piece', text: s.title }));
+  return [...choices, ...slipped];
+}
+
+/** One day on the phone: work, posts with a reminder, open tasks. */
+export function daySchedule(db: Db, day: ISODate): { items: Exclude<CalendarItem, { kind: 'day-off' }>[]; tasks: Task[]; dayOff: boolean } {
+  const items = calendarItems({ from: day, to: day }, db).filter(
+    (i): i is Exclude<CalendarItem, { kind: 'day-off' }> => i.kind === 'work' || (i.kind === 'post' && i.status === 'reminder-set'),
+  );
+  const tasks = Object.values(db.tasks).filter((t) => !t.done && t.due && datePart(t.due) === day);
+  return { items, tasks, dayOff: db.settings.daysOff.includes(day) };
+}
+
+/** Threads by their latest message, newest first. */
+// ponytail: scripts carry no edit time, so this lists threads only; add pieces when scripts get an updatedAt.
+export function recentThreads(db: Db, limit = 3): { thread: string; title: string; last: ChatMessage }[] {
+  const last = new Map<string, ChatMessage>();
+  for (const m of Object.values(db.messages)) {
+    const cur = last.get(m.thread);
+    if (!cur || m.at > cur.at) last.set(m.thread, m);
+  }
+  return [...last.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit).map((m) => ({ thread: m.thread, title: threadTitle(db, m.thread), last: m }));
 }

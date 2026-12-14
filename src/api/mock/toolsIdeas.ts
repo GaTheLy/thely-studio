@@ -51,7 +51,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
           patternId: counted ? 'pattern-number' : news ? 'pattern-news' : 'pattern-side',
           whyNow: { text: f.why, source: f.source, at: f.savedAt, findIds: [f.id] },
           listIds: [listId], findIds: [f.id],
-          brief: { sources: [{ id: newId('src'), title: `${f.source}: ${f.title}`, note: 'The find this came from' }], prep: [] },
+          brief: { sources: [{ id: newId('src'), title: `${f.source}: ${f.title}`, note: 'The find this came from', ...(f.url ? { url: f.url } : {}) }], prep: [] },
           createdBy: 'agent', createdAt: mockNow(),
         });
       });
@@ -70,8 +70,8 @@ export function addIdea(store: Store, title: string, suggestedFormat: Format) {
 }
 
 export interface BriefWrite {
-  sources?: { title: string; note?: string }[];
-  prep?: { text: string; note?: string }[];
+  sources?: { title: string; note?: string; url?: string }[];
+  prep?: { text: string; note?: string; url?: string }[];
 }
 
 /** write_brief: adds to the idea's research (sources, and things to do before making it). Lists are added to, never replaced. */

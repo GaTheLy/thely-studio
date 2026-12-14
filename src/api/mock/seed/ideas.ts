@@ -46,7 +46,7 @@ export const ideas: Idea[] = [
     whyNow: { text: '400 upvotes in a day', source: 'r/WorkFromHome', at: '2026-12-12T07:00', findIds: ['find-four-day'] },
     findIds: ['find-four-day'],
     brief: brief({
-      sources: [{ id: 'src-fd-1', title: 'r/WorkFromHome: People who tried a four-day week, and what changed', note: 'The find this came from' }],
+      sources: [{ id: 'src-fd-1', title: 'r/WorkFromHome: People who tried a four-day week, and what changed', note: 'The find this came from', url: 'https://www.reddit.com/r/WorkFromHome/' }],
     }),
   }),
   idea({
@@ -70,11 +70,11 @@ export const ideas: Idea[] = [
     findIds: ['find-desk-300'],
     brief: brief({
       sources: [
-        { id: 'src-d-1', title: "r/battlestations: A desk under $300 that doesn't look cheap", note: 'The find this came from' },
+        { id: 'src-d-1', title: "r/battlestations: A desk under $300 that doesn't look cheap", note: 'The find this came from', url: 'https://www.reddit.com/r/battlestations/' },
         { id: 'src-d-2', title: 'Your Results: desk posts got 3x the saves this month', note: '5 desk posts, 9 others' },
       ],
       prep: [
-        { id: 'prep-d-1', text: 'Read Wirecutter: the best cheap office chairs', note: 'Check your chair price before slide 6', done: false },
+        { id: 'prep-d-1', text: 'Read Wirecutter: the best cheap office chairs', note: 'Check your chair price before slide 6', url: 'https://www.nytimes.com/wirecutter/', done: false },
         { id: 'prep-d-2', text: 'Shoot six photos from the same angle at the same time of day', done: false },
         { id: 'prep-d-3', text: 'List the price of every item', done: true },
       ],

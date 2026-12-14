@@ -74,9 +74,9 @@ export function PiecePage() {
       <TabPanel id="piece-tab" value={tab}>
       {(tab === 'script' || tab === 'draft') && <ScriptTab db={data} piece={piece} phone />}
       {tab === 'shots' && <Shots db={data} piece={piece} />}
-      {tab === 'photos' && <Text tone="secondary">Open this on your Mac. It works with the photo files there.</Text>}
+      {tab === 'photos' && <EmptyState>Open this on your Mac. It works with the photo files there.</EmptyState>}
       {tab === 'research' && <ResearchTab db={data} piece={piece} />}
-      {tab === 'edit' && <Text tone="secondary">Open this on your Mac. It works with the footage files there.</Text>}
+      {tab === 'edit' && <EmptyState>Open this on your Mac. It works with the footage files there.</EmptyState>}
       {tab === 'publish' && <PublishTab db={data} piece={piece} />}
       {tab === 'results' && <ResultsTab db={data} piece={piece} />}
       </TabPanel>

@@ -28,7 +28,7 @@ export function Reminder({ db, output: o }: { db: Db; output: Output }) {
           <Text variant="card">{piece.title}</Text>
         </div>
         {video !== undefined || piece.format === 'long-video' || piece.format === 'short'
-          ? <Text variant="small" tone="secondary">{video ? <>Video saved: <Text as="span" variant="small" tone="secondary" mono>{video}</Text></> : "The video isn't exported yet."}</Text>
+          ? <Text variant="small" tone="secondary">{video ? <>Video saved: <span className="break-all"><Text as="span" variant="small" tone="secondary" mono>{video}</Text></span></> : "The video isn't exported yet."}</Text>
           : null}
         <div className="flex flex-col gap-1.5">
           <Text variant="caption" tone="muted">Caption</Text>

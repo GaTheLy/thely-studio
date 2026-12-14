@@ -28,3 +28,9 @@ test('dates in the address and month titles', async () => {
   expect([isDate('2026-12-14'), isDate('2026-12'), isDate(null), isDate('14 Dec')]).toEqual([true, false, false, false]);
   expect([monthName('2026-12'), fmtMonth('2027-01')]).toEqual(['December', 'January 2027']);
 });
+
+test('a week in few characters for the phone', async () => {
+  const { fmtWeek } = await import('./dates');
+  expect(fmtWeek('2026-12-14', '2026-12-20')).toBe('14 to 20 Dec');
+  expect(fmtWeek('2026-12-28', '2027-01-03')).toBe('28 Dec to 3 Jan');
+});

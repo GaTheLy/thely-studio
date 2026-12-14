@@ -1,10 +1,10 @@
 import { ArrowRight, Video } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { keptLabel, nextShot, shootGroups, shotNumber as num } from '../domain/phone';
 import { useDb, useKeepTake } from '../hooks/useDb';
 import { useRecordTake } from '../hooks/usePhone';
-import { Button, Card, Chip, EmptyState, LinkButton, ListGroup, LoadError, Section, Skeleton, Text } from '../ui';
+import { BackLink, Button, Card, Chip, EmptyState, LinkButton, ListGroup, LoadError, Section, Skeleton, Text } from '../ui';
 
 /**
  * Filming one piece: the shot you're on, where new clips go, its takes with Keep, then every shot
@@ -30,7 +30,7 @@ export function ShootScreen() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-0.5">
-        <Text variant="small"><Link to="/m" className="rounded-tag text-ink-3 hover:text-ink">Today</Link></Text>
+        <BackLink to="/m">Today</BackLink>
         <Text as="h1" variant="section">{piece.title}</Text>
         <Text variant="caption" tone="muted" mono>{filmed} of {order.length} filmed</Text>
       </div>
@@ -59,7 +59,7 @@ export function ShootScreen() {
               <Button size="lg" variant="primary" icon={Video} disabled={record.isPending} onClick={() => { setCurrent(shot.id); record.mutate(shot.id); }}>{shot.takes.length ? 'Another take' : 'Film a take'}</Button>
               {after && <Button size="lg" icon={ArrowRight} onClick={() => setCurrent(after.id)}>Next shot</Button>}
             </div>
-            <Text variant="caption" tone="muted">In this demo a take is simulated; its clip goes into the piece's footage folder, named so your Mac matches it to this shot.</Text>
+            <Text variant="caption" tone="muted">Each take goes into the piece's footage folder, named so your Mac matches it to this shot.</Text>
           </div>
         </Card>
       ) : <EmptyState>This piece has no shot list yet. Make one on your Mac, from its script.</EmptyState>}

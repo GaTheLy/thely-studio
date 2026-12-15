@@ -34,6 +34,8 @@ export interface MockOptions {
   stopRealAgent?: (thread: string) => void;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
+  /** Optional native media file picker override (Electron main process). */
+  chooseMediaFile?: CdeApi['chooseMediaFile'];
   /** Optional native save-export override (Electron main process). */
   saveExport?: CdeApi['saveExport'];
   /** Optional CapCut ordered folder exporter (Electron main process). */
@@ -133,6 +135,20 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     }),
     // No mock delay first: the browser only opens its picker straight after the click.
     chooseFolder: (kind: 'video' | 'photo') => (opts.chooseFolder ? opts.chooseFolder(kind) : chooseFolder(kind)),
+    chooseMediaFile: () => {
+      if (opts.chooseMediaFile) return opts.chooseMediaFile();
+      return new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'video/*,image/*';
+        input.onchange = () => {
+          const f = input.files?.[0];
+          resolve(f ? { name: f.name } : null);
+        };
+        input.oncancel = () => resolve(null);
+        input.click();
+      });
+    },
     saveExport: async (file) => {
       if (opts.saveExport) return opts.saveExport(file);
       const url = URL.createObjectURL(new Blob([file.content], { type: file.mime }));

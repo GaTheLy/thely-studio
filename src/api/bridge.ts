@@ -39,6 +39,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   unlinkTake: true,
   matchFiles: true,
   chooseFolder: true,
+  chooseMediaFile: true,
   saveExport: true,
   exportCapCutFolder: true,
   printHtml: true,

@@ -253,6 +253,7 @@ export const useLinkClip = () => useMutation({ mutationFn: (v: { shotId: ID; fil
 export const useUnlinkTake = () => useMutation({ mutationFn: (v: { shotId: ID; takeId: ID }) => api.unlinkTake(v.shotId, v.takeId) });
 export const useMatchFiles = () => useMutation({ mutationFn: (pieceId: ID) => api.matchFiles(pieceId) });
 export const useChooseFolder = () => useMutation({ mutationFn: (kind: 'video' | 'photo') => api.chooseFolder(kind) });
+export const useChooseMediaFile = () => useMutation({ mutationFn: () => api.chooseMediaFile() });
 export const useSaveExport = () =>
   useMutation({ mutationFn: (file: { filename: string; mime: string; content: string }) => api.saveExport(file) });
 export const useExportCapCutFolder = () => useMutation({ mutationFn: (pieceId: ID) => api.exportCapCutFolder(pieceId) });

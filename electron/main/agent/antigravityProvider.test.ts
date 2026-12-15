@@ -1,13 +1,13 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildAgyArgs, parseAgyEventLine, translateAgyError } from './antigravityProvider';
+import { buildAgyArgs, parseAgyEventLine, translateAgyError, writeAgyMcpPlugin } from './antigravityProvider';
 
 describe('P3b.3 Google AntigravityProvider', () => {
-  it('builds sandboxed agy args with ephemeral session-only cde-mcp settings', () => {
+  it('builds sandboxed agy args and writes a workspace-scoped cde-mcp plugin', () => {
     const args = buildAgyArgs({
-      thread: 'ideas',
       prompt: 'Propose my week',
-      apiInfoPath: '/tmp/api.json',
-      mcpScriptPath: '/app/out/main/mcp.mjs',
       resumeSessionId: 'conv-42',
     });
 
@@ -16,36 +16,61 @@ describe('P3b.3 Google AntigravityProvider', () => {
     expect(args).toContain('--output-format');
     expect(args).toContain('stream-json');
     expect(args).toContain('--sandbox');
+    expect(args).toContain('--mode');
+    expect(args).toContain('auto');
     expect(args).toContain('--disable-slash-commands');
     expect(args).toContain('--resume');
     expect(args).toContain('conv-42');
+    expect(args).not.toContain('--settings');
 
-    const settingsIdx = args.indexOf('--settings');
-    expect(settingsIdx).toBeGreaterThan(-1);
-    const settings = JSON.parse(args[settingsIdx + 1] ?? '{}') as {
-      mcpServers: { cde: { command: string; args: string[]; env: Record<string, string> } };
-    };
-    expect(settings.mcpServers.cde.command).toBe(process.execPath);
-    expect(settings.mcpServers.cde.args).toEqual(['/app/out/main/mcp.mjs']);
-    expect(settings.mcpServers.cde.env['ELECTRON_RUN_AS_NODE']).toBe('1');
-    expect(settings.mcpServers.cde.env['CDE_THREAD']).toBe('ideas');
+    const dir = mkdtempSync(join(tmpdir(), 'cde-agy-test-'));
+    try {
+      writeAgyMcpPlugin(dir, {
+        thread: 'ideas',
+        apiInfoPath: '/tmp/api.json',
+        mcpScriptPath: '/app/out/main/mcp.mjs',
+      });
+      const manifest = JSON.parse(readFileSync(join(dir, '.agents/plugins/cde/plugin.json'), 'utf8')) as { name: string };
+      expect(manifest.name).toBe('cde');
+      const mcp = JSON.parse(readFileSync(join(dir, '.agents/plugins/cde/mcp_config.json'), 'utf8')) as {
+        mcpServers: { cde: { command: string; args: string[]; env: Record<string, string> } };
+      };
+      expect(mcp.mcpServers.cde.command).toBe(process.execPath);
+      expect(mcp.mcpServers.cde.args).toEqual(['/app/out/main/mcp.mjs']);
+      expect(mcp.mcpServers.cde.env['ELECTRON_RUN_AS_NODE']).toBe('1');
+      expect(mcp.mcpServers.cde.env['CDE_THREAD']).toBe('ideas');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('parses agy stream-json events into conversation IDs, activities, and replies', () => {
-    expect(parseAgyEventLine('{"type":"init","conversation_id":"conv-1"}')).toEqual({ sessionId: 'conv-1' });
-    expect(parseAgyEventLine('{"type":"tool_use","name":"mcp__cde__save_draft"}')).toEqual({
-      activity: { phase: 'tool', label: 'Drafting the post…' },
+    expect(parseAgyEventLine('{"event":"init","conversation_id":"conv-99","init":{"tools":[]}}')).toEqual({
+      sessionId: 'conv-99',
     });
-    expect(parseAgyEventLine('{"type":"result","result":"Suggested a new caption."}')).toEqual({
-      text: 'Suggested a new caption.',
-      activity: { phase: 'writing', label: 'Writing a reply…' },
-    });
-    expect(parseAgyEventLine('{"type":"message","role":"user","content":"Should be ignored"}')).toBeNull();
-    expect(parseAgyEventLine('{"type":"message","role":"assistant","content":"Hello ","delta":true}')).toEqual({
+    expect(
+      parseAgyEventLine(
+        '{"event":"step_update","step_update":{"conversation_id":"conv-99","step_type":"agent_response","text_delta":"Hello "}}',
+      ),
+    ).toEqual({
+      sessionId: 'conv-99',
       text: 'Hello ',
       delta: true,
       activity: { phase: 'writing', label: 'Writing a reply…' },
     });
+    expect(
+      parseAgyEventLine(
+        '{"event":"result","result":{"conversation_id":"conv-99","status":"SUCCESS","response":"Hello world\\n"}}',
+      ),
+    ).toEqual({
+      sessionId: 'conv-99',
+      text: 'Hello world',
+      activity: { phase: 'writing', label: 'Writing a reply…' },
+    });
+    expect(parseAgyEventLine('{"type":"tool_use","name":"mcp__cde__save_draft"}')).toEqual({
+      activity: { phase: 'tool', label: 'Drafting the post…' },
+    });
+    expect(parseAgyEventLine('{"type":"message","role":"user","content":"Should be ignored"}')).toBeNull();
     expect(parseAgyEventLine('{"type":"error","message":"401 unauthorized"}')).toEqual({
       error: '401 unauthorized',
     });

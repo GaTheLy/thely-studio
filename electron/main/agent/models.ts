@@ -1,8 +1,10 @@
+import { query, type ModelInfo } from '@anthropic-ai/claude-agent-sdk';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { AgentProviderId } from '../../../src/domain/types';
 import { modelsForProvider, type ModelOption } from '../../../src/domain/workspace';
 import { buildAgyEnv, findAgyExecutable } from './antigravityProvider';
+import { buildClaudeEnv, findClaudeExecutable } from './claudeProvider';
 import type { ApiKeyStore } from './keyStore';
 import type { AgentMode } from './provider';
 
@@ -127,10 +129,61 @@ async function fetchGeminiApiModels(apiKey: string): Promise<ModelOption[]> {
   ];
 }
 
+export function mapClaudeModelInfos(list: ModelInfo[]): ModelOption[] {
+  const seen = new Set<string>();
+  const out: ModelOption[] = [];
+  for (const m of list) {
+    const id = (m.resolvedModel || m.value || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const label = (m.displayName || id).trim();
+    out.push({
+      id,
+      label,
+      shortLabel: shortLabelFromDisplay(label),
+      note: m.description?.trim() || id,
+    });
+  }
+  return out;
+}
+
+/** Called opportunistically from ClaudeProvider whenever a live session initializes. */
+export function cacheClaudeCliModels(list: ModelInfo[]): void {
+  const mapped = mapClaudeModelInfos(list);
+  if (mapped.length > 0) {
+    cache.set('claude:plan', { at: Date.now(), models: mapped });
+  }
+}
+
+async function fetchClaudeCliModels(): Promise<ModelOption[]> {
+  const claudePath = findClaudeExecutable();
+  if (!claudePath) return [];
+  const abortController = new AbortController();
+  const timer = setTimeout(() => abortController.abort(), FETCH_TIMEOUT_MS);
+  const q = query({
+    prompt: '',
+    options: {
+      pathToClaudeCodeExecutable: claudePath,
+      settingSources: [],
+      permissionMode: 'dontAsk',
+      env: buildClaudeEnv('plan'),
+      abortController,
+    },
+  });
+  try {
+    const list = await q.supportedModels();
+    return mapClaudeModelInfos(list);
+  } finally {
+    clearTimeout(timer);
+    abortController.abort();
+    q.close();
+  }
+}
+
 /**
  * Dynamically discovers the latest available models for the active provider & mode
- * (via `agy models` for Antigravity CLI, official `/models` REST APIs for Direct API keys,
- * and evergreen auto-updating aliases for Claude Code / Codex CLI plans).
+ * (via `agy models` for Antigravity CLI, `supportedModels()` from Claude Agent SDK for Claude CLI,
+ * official `/models` REST APIs for Direct API keys, and OpenAI `/models` when available).
  */
 export async function listLiveProviderModels(
   provider: AgentProviderId,
@@ -153,6 +206,9 @@ export async function listLiveProviderModels(
         else if (provider === 'codex') models = await fetchOpenAiModels(key);
         else models = await fetchGeminiApiModels(key);
       }
+    } else if (provider === 'claude') {
+      const cliModels = await fetchClaudeCliModels();
+      if (cliModels.length > 0) models = cliModels;
     } else if (provider === 'antigravity') {
       const agy = findAgyExecutable();
       if (agy) {
@@ -162,7 +218,7 @@ export async function listLiveProviderModels(
           maxBuffer: 512 * 1024,
         });
         const parsed = parseAgyModelsOutput(stdout);
-        if (parsed.length > 1) models = parsed;
+        if (parsed.length > 0) models = parsed;
       }
     } else if (provider === 'codex') {
       const key = keyStore?.getKey('codex');

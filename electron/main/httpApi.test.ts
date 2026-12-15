@@ -237,8 +237,10 @@ describe('P2.4 Local HTTP API', () => {
     const propMsg = store.read().messages[rPropose.json.data?.messageId as string];
     expect(propMsg?.choice?.kind).toBe('proposal');
 
-    // 6. make_pieces (after approval)
-    const rMake = await callTool('make_pieces', { rows: [{ ideaId, format: 'short', platforms: ['shorts'], publishDate: '2026-12-22' }] });
+    // 6. make_pieces (Rule 4: unapproved call is rejected; approved call succeeds)
+    const rMakeUnapproved = await callTool('make_pieces', { rows: [{ ideaId, format: 'short', platforms: ['shorts'], publishDate: '2026-12-22' }] });
+    expect(rMakeUnapproved.status).toBe(400);
+    const rMake = await callTool('make_pieces', { approved: true, rows: [{ ideaId, format: 'short', platforms: ['shorts'], publishDate: '2026-12-22' }] });
     expect(rMake.status).toBe(200);
     const pieceId = (rMake.json.data?.pieceIds as string[])[0];
     expect(pieceId).toBeDefined();

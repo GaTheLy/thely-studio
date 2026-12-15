@@ -276,6 +276,8 @@ export interface Insight {
   action?: { label: string; to: string };
 }
 
+export type AgentProviderId = 'claude' | 'codex' | 'antigravity';
+
 export interface Settings {
   studioName: string;
   weeklyHours: number;
@@ -286,8 +288,8 @@ export interface Settings {
   templates: Record<Format, { scriptStyle: ScriptStyle; shotList: boolean; platforms: Platform[] }>;
   advanced: { showTerminal: boolean; showToolCount: boolean };
   phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
-  /** How the agent runs. CDE never sees the login; Claude Code handles it. */
-  agent: { mode: 'plan' | 'api-key'; signedIn: boolean };
+  /** How the agent runs. CDE never sees the login; each CLI handles its own sign-in. */
+  agent: { provider?: AgentProviderId; mode: 'plan' | 'api-key'; signedIn: boolean };
   voice: BrandVoice;
   /** False until first run is done (or skipped). */
   firstRunDone: boolean;

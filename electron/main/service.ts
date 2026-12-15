@@ -3,6 +3,7 @@ import { createMockApi } from '../../src/api/mock';
 import type { AgentStatus, CdeApi, LocalApiStatus } from '../../src/api/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import type { AgentProvider } from './agent/provider';
+import { createProviderRegistry, type ProviderRegistry } from './agent/registry';
 import { serviceNow, serviceToday } from './clock';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
 
@@ -15,6 +16,7 @@ export interface CdeServiceOptions {
   chooseFolder?: CdeApi['chooseFolder'];
   saveExport?: CdeApi['saveExport'];
   agentProvider?: AgentProvider;
+  providerRegistry?: ProviderRegistry;
 }
 
 export type IpcCallResult =
@@ -23,15 +25,16 @@ export type IpcCallResult =
 
 /**
  * Main-process backend service.
- * Owns the single SQLite Store, domain rules, named tools, and active AgentProvider
- * (ClaudeProvider in Phase 3, or scripted mock when CDE_AGENT=mock / in tests).
+ * Owns the single SQLite Store, domain rules, named tools, and active ProviderRegistry
+ * (Claude Code, OpenAI Codex, Google Antigravity — or scripted mock when CDE_AGENT=mock / in tests).
  */
 export function createCdeService(opts: CdeServiceOptions = {}) {
   const store: SqliteStore = createSqliteStore(opts.dbPath ?? ':memory:', opts.initial ?? 'empty');
   let statusProvider = opts.getLocalApiStatus;
   let folderPicker = opts.chooseFolder;
   let exportSaver = opts.saveExport;
-  let provider: AgentProvider | undefined = opts.agentProvider;
+  let registry: ProviderRegistry | undefined =
+    opts.providerRegistry ?? (opts.agentProvider ? createProviderRegistry({ claude: opts.agentProvider }) : undefined);
 
   const api: CdeApi = createMockApi({
     store,
@@ -42,23 +45,25 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     now: () => serviceNow(store),
     getLocalApiStatus: () => statusProvider?.() ?? { running: false, toolCount: AGENT_TOOLS.length },
     getAgentStatus: async (): Promise<AgentStatus> => {
-      const mode = store.read().settings.agent.mode;
-      if (provider) return provider.checkStatus(mode);
+      const { provider, mode, signedIn } = store.read().settings.agent;
+      if (registry) return registry.checkStatus(provider, mode);
       return {
         provider: 'mock',
         installed: true,
-        signedIn: store.read().settings.agent.signedIn,
+        signedIn,
         mode,
         detail: 'Running the scripted offline agent (CDE_AGENT=mock).',
       };
     },
     getRealAgentRunner: () => {
-      if (!provider) return undefined;
-      const active = provider;
-      return (thread, text, onActivity) =>
-        active.runTurn({ thread, prompt: text, mode: store.read().settings.agent.mode, onActivity });
+      if (!registry) return undefined;
+      const active = registry;
+      return (thread, text, onActivity) => {
+        const { provider, mode } = store.read().settings.agent;
+        return active.runTurn(provider, { thread, prompt: text, mode, onActivity });
+      };
     },
-    stopRealAgent: (thread) => provider?.stop(thread),
+    stopRealAgent: (thread) => registry?.stop(thread),
     chooseFolder: (kind) => {
       if (!folderPicker) throw new Error('Folder picker is not available.');
       return folderPicker(kind);
@@ -95,7 +100,10 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       exportSaver = handlers.saveExport;
     },
     setAgentProvider(next: AgentProvider | undefined) {
-      provider = next;
+      registry = next ? createProviderRegistry({ claude: next }) : undefined;
+    },
+    setProviderRegistry(next: ProviderRegistry | undefined) {
+      registry = next;
     },
     close: () => store.close(),
   };

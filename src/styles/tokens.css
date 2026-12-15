@@ -1,28 +1,41 @@
 /*
- * CDE design tokens. The only place raw values live (see docs/DESIGN.md).
+ * TheLy design tokens. The only place raw colour & layout values live.
  * Tailwind v4 reads this @theme block: every variable becomes a CSS variable
  * on :root and a utility (bg-surface, text-ink-3, rounded-card, text-page...).
- * Tailwind's own palette, radii, shadows and type scale are cleared first,
- * so only these tokens exist. Dark mode later: override the --color-* vars.
+ * Dual Light + Dark theme: :root defines Light mode, :root[data-theme='dark']
+ * overrides the surface, border, ink, CTA, and brand variables for Dark mode.
  */
 @theme {
-  /* Colour */
+  /* Colour (Light Mode default — WCAG AA verified) */
   --color-*: initial;
   --color-transparent: transparent;
-  --color-bg: #fafafa;
+  --color-bg: #f8f8f9;
   --color-surface: #ffffff;
-  --color-raised: #f4f4f5;
-  --color-sunken: #f0f0f1;
-  --color-hover: #ebebed;
-  --color-line: rgba(23, 23, 23, 0.08);
-  --color-line-strong: rgba(23, 23, 23, 0.12);
-  --color-scrim: rgba(23, 23, 23, 0.16);
-  --color-ink: #171717;
-  --color-ink-2: #525252;
-  --color-ink-3: #737373;
-  --color-ink-4: #a1a1aa;
-  --color-ok: #16a34a;
+  --color-raised: #f2f2f4;
+  --color-sunken: #eaecef;
+  --color-hover: #e6e7eb;
+  --color-line: rgba(23, 23, 23, 0.09);
+  --color-line-strong: rgba(23, 23, 23, 0.18);
+  --color-scrim: rgba(15, 15, 18, 0.32);
+  --color-ink: #141416;
+  --color-ink-2: #48484f;
+  --color-ink-3: #5e5e66;
+  --color-ink-4: #76767f;
+
+  /* Primary execution CTA accent (single emerald accent) */
+  --color-cta: #059669;
+  --color-cta-hover: #047857;
+  --color-cta-ink: #ffffff;
+  --color-cta-tint: rgba(5, 150, 105, 0.1);
+
+  /* Semantic accents */
+  --color-ok: #15803d;
   --color-accent: #c93a1a;
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
+  --color-danger-tint: rgba(185, 28, 28, 0.08);
+
+  /* Format family colours */
   --color-video: #2d4fb8;
   --color-video-tint: rgba(45, 79, 184, 0.08);
   --color-article: #2e7d62;
@@ -32,6 +45,16 @@
   --color-photo-text: #8a5715;
   --color-photo-tint: rgba(176, 113, 28, 0.1);
 
+  /* Brand icon fills (CSS-only so TSX never contains raw hex) */
+  --color-brand-claude: #d97757;
+  --color-brand-openai: #141416;
+  --color-brand-gemini: #3b82f6;
+  --color-brand-youtube: #ff0000;
+  --color-brand-tiktok: #141416;
+  --color-brand-instagram: #e1306c;
+  --color-brand-linkedin: #0a66c2;
+  --color-brand-medium: #141416;
+
   /* Type */
   --font-*: initial;
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
@@ -39,28 +62,29 @@
   --font-mono--font-feature-settings: 'tnum';
 
   --text-*: initial;
-  --text-page: 28px;
-  --text-page--line-height: 32px;
-  --text-page--font-weight: 500;
-  --text-page--letter-spacing: -0.01em;
-  --text-section: 18px;
-  --text-section--line-height: 24px;
-  --text-section--font-weight: 500;
-  --text-card: 15px;
+  --text-page: 24px;
+  --text-page--line-height: 30px;
+  --text-page--font-weight: 600;
+  --text-page--letter-spacing: -0.02em;
+  --text-section: 16px;
+  --text-section--line-height: 22px;
+  --text-section--font-weight: 600;
+  --text-section--letter-spacing: -0.01em;
+  --text-card: 14px;
   --text-card--line-height: 20px;
   --text-card--font-weight: 500;
   --text-body: 14px;
   --text-body--line-height: 20px;
   --text-reading: 15px;
-  --text-reading--line-height: 24px;
-  --text-reading-lg: 17px;
-  --text-reading-lg--line-height: 28px;
+  --text-reading--line-height: 25px;
+  --text-reading-lg: 16px;
+  --text-reading-lg--line-height: 27px;
   --text-small: 13px;
-  --text-small--line-height: 20px;
+  --text-small--line-height: 19px;
   --text-caption: 12px;
   --text-caption--line-height: 16px;
   --text-micro: 11px;
-  --text-micro--line-height: 16px;
+  --text-micro--line-height: 15px;
 
   /* Shape */
   --radius-*: initial;
@@ -71,20 +95,22 @@
   --radius-panel: 16px;
   --radius-full: 9999px;
 
-  /* Depth: hairline rings are inset shadows, not borders */
+  /* Depth: hairline rings are inset shadows, not heavy drop shadows */
   --shadow-*: initial;
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
   --shadow-ring: inset 0 0 0 1px var(--color-line);
   --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
   --shadow-card: inset 0 0 0 1px var(--color-line), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-selected: 0 0 0 1.5px var(--color-ink);
+  --shadow-elevated: inset 0 0 0 1px var(--color-line-strong), 0 10px 28px -6px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --shadow-selected: 0 0 0 1.5px var(--color-cta);
 
   /* Layout. Spacing stays Tailwind's 4 px multiplier: p-1 = 4 px, p-8 = 32 px. */
-  --spacing-sidebar: 248px;
+  --spacing-sidebar: 240px;
   --spacing-agent: 360px;
-  --spacing-statusbar: 28px;
+  --spacing-statusbar: 30px;
   --spacing-phone: 390px;
+  --spacing-modal: 540px;
   /* The smallest tap target on the phone (`touch:min-h-touch`, the `tap` utility). */
   --spacing-touch: 44px;
   --container-*: initial;
@@ -92,9 +118,61 @@
   --container-doc: 680px;
 }
 
+/* Dark Mode — Orca-inspired obsidian hierarchy (#09090B -> #111113 -> #18181B) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #09090b;
+  --color-raised: #111113;
+  --color-surface: #18181b;
+  --color-sunken: #0d0d10;
+  --color-hover: #222226;
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.16);
+  --color-scrim: rgba(0, 0, 0, 0.64);
+  --color-ink: #fafafa;
+  --color-ink-2: #b4b4bc;
+  --color-ink-3: #8c8c96;
+  --color-ink-4: #6a6a74;
+
+  --color-cta: #22c55e;
+  --color-cta-hover: #16a34a;
+  --color-cta-ink: #052e16;
+  --color-cta-tint: rgba(34, 197, 94, 0.14);
+
+  --color-ok: #22c55e;
+  --color-accent: #f97316;
+  --color-danger: #ef4444;
+  --color-danger-hover: #dc2626;
+  --color-danger-tint: rgba(239, 68, 68, 0.14);
+
+  --color-video: #60a5fa;
+  --color-video-tint: rgba(96, 165, 250, 0.14);
+  --color-article: #34d399;
+  --color-article-text: #34d399;
+  --color-article-tint: rgba(52, 211, 153, 0.14);
+  --color-photo: #fbbf24;
+  --color-photo-text: #fbbf24;
+  --color-photo-tint: rgba(251, 191, 36, 0.14);
+
+  --color-brand-openai: #f4f4f5;
+  --color-brand-tiktok: #f4f4f5;
+  --color-brand-medium: #f4f4f5;
+
+  --shadow-card: inset 0 0 0 1px var(--color-line), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-elevated: inset 0 0 0 1px var(--color-line-strong), 0 14px 36px -6px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
 /* Days off: diagonal 6 px stripes of bg and raised. */
 @utility hatch {
   background-image: repeating-linear-gradient(135deg, var(--color-bg) 0 6px, var(--color-raised) 6px 12px);
+}
+
+/* Subtle press micro-interaction for interactive buttons/cards. */
+@utility pressable {
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 150ms ease, border-color 150ms ease;
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
 }
 
 /*

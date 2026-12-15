@@ -5,6 +5,9 @@
 @custom-variant touch (&:where([data-touch] *));
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
   html,
   body,
   #root {
@@ -19,7 +22,30 @@
     color: var(--color-ink-4);
   }
   :focus-visible {
-    outline: 2px solid var(--color-ink);
+    outline: 2px solid var(--color-cta);
     outline-offset: 2px;
   }
+}
+
+/* Sonner toast styling bound to TheLy design tokens */
+[data-sonner-toaster] [data-sonner-toast] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  box-shadow: var(--shadow-elevated);
+  border-radius: var(--radius-card);
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-button] {
+  background: var(--color-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-chip);
+  font-weight: 500;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-button]:hover {
+  background: var(--color-hover);
 }

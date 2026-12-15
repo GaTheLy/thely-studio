@@ -23,7 +23,7 @@ export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
   const [following, setFollowing] = useState(false);
   const idea = db.ideas[piece.ideaId];
   const followUp = `${piece.title}, part 2`;
-  const outputs = Object.values(db.outputs).filter((o) => o.pieceId === piece.id);
+  const outputs = Object.values(db.outputs).filter((o) => o.pieceId === piece.id && o.status === 'posted');
   const list = insights(db, today);
   const onRead = (filePath?: string) => {
     setError(undefined);
@@ -52,7 +52,7 @@ export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
                   <Tr key={o.id}>
                     <Td>
                       <Text variant="small">{o.label}{o.label !== PLATFORM_NAMES[o.platform] ? ` · ${PLATFORM_NAMES[o.platform]}` : ''}</Text>
-                      <Text variant="caption" tone="muted" mono>{o.postedAt ? `Posted ${fmtDay(datePart(o.postedAt))}` : o.scheduledAt ? `Scheduled ${fmtDay(datePart(o.scheduledAt))}` : 'Draft'}</Text>
+                      <Text variant="caption" tone="muted" mono>{o.postedAt ? `Posted ${fmtDay(datePart(o.postedAt))}` : 'Posted'}</Text>
                     </Td>
                     {FIELDS.map((f) => (
                       <Td key={f}>

@@ -6,6 +6,7 @@ export type AgentMode = 'plan' | 'api-key';
 export interface AgentTurnUsage {
   inputTokens: number;
   outputTokens: number;
+  cachedInputTokens?: number;
   provider: AgentProviderId;
   mode: AgentMode;
   model?: string;

@@ -35,15 +35,20 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
     '',
   ];
 
-  const refs = v.references ?? [];
-  const legacySamples = (v.samples ?? []).map((text, idx) => ({ name: `Sample ${idx + 1}`, text }));
-  const allRefs = [...refs.map((r) => ({ name: r.name, text: r.text })), ...legacySamples].slice(0, 3);
-  if (allRefs.length > 0) {
-    lines.push('Creator voice reference documents (match this cadence, vocabulary, and rhythm in creative drafts):');
-    for (const ref of allRefs) {
-      lines.push(`[Reference: ${clip(ref.name, 80)}]\n"""\n${clip(ref.text, 1500)}\n"""`);
+  const isPieceThread = thread.startsWith('piece:');
+  const activePiece = isPieceThread ? db.pieces[thread.slice('piece:'.length)] : undefined;
+
+  if (isPieceThread) {
+    const refs = v.references ?? [];
+    const legacySamples = (v.samples ?? []).map((text, idx) => ({ name: `Sample ${idx + 1}`, text }));
+    const allRefs = [...refs.map((r) => ({ name: r.name, text: r.text })), ...legacySamples].slice(0, 3);
+    if (allRefs.length > 0) {
+      lines.push('Creator voice reference documents (match this cadence, vocabulary, and rhythm in creative drafts):');
+      for (const ref of allRefs) {
+        lines.push(`[Reference: ${clip(ref.name, 80)}]\n"""\n${clip(ref.text, 1500)}\n"""`);
+      }
+      lines.push('');
     }
-    lines.push('');
   }
 
   lines.push(
@@ -60,15 +65,27 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
     '',
   );
 
-  if (thread.startsWith('piece:') || thread.startsWith('idea:')) {
-    lines.push(
+  if (isPieceThread || thread.startsWith('idea:')) {
+    const fmt = activePiece?.format;
+    const craftLines = [
       'Creator craft standards (apply only to the specific artifact you are asked to draft):',
       '- When drafting Publish kit packaging (only when Publish kit is open or explicitly requested): YouTube titles and thumbnail concepts must work as a pair (complementary curiosity, never repeating the exact same words).',
-      '- YouTube long-form: open with an immediate tension/payoff hook in the first 15–30 seconds (no generic "halo guys balik lagi" or "hey everyone welcome back" throat-clearing); place a pattern interrupt or proof beat every 60–90 seconds.',
-      '- Short-form (TikTok / Reels / Shorts): visual + spoken hook in the first 2 seconds; one sharp idea per short; pace lines to the studio speaking pace; end with a clean payoff or loop.',
+    ];
+    if (!fmt || fmt === 'long-video') {
+      craftLines.push(
+        '- YouTube long-form: open with an immediate tension/payoff hook in the first 15–30 seconds (no generic "halo guys balik lagi" or "hey everyone welcome back" throat-clearing); place a pattern interrupt or proof beat every 60–90 seconds.',
+      );
+    }
+    if (!fmt || fmt === 'short') {
+      craftLines.push(
+        '- Short-form (TikTok / Reels / Shorts): visual + spoken hook in the first 2 seconds; one sharp idea per short; pace lines to the studio speaking pace; end with a clean payoff or loop.',
+      );
+    }
+    craftLines.push(
       '- Pre-save self-critique: before calling `save_draft` or `propose_variations`, silently check (a) does line 1 earn attention, (b) does it sound like the creator’s language/register/samples rather than stiff AI translation, and (c) are all avoided words removed? Tighten once before saving.',
       '',
     );
+    lines.push(...craftLines);
   }
 
   if (thread.startsWith('piece:')) {

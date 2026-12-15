@@ -1,7 +1,7 @@
 import type { AgentStatus } from '../../../src/api/types';
 import type { Store } from '../../../src/api/mock/store';
 import type { AgentProviderId } from '../../../src/domain/types';
-import { MCP_TOOLS, type McpToolDef } from '../../mcp/tools';
+import { mcpToolsForThread, type McpToolDef } from '../../mcp/tools';
 import { serviceToday } from '../clock';
 import { runNamedTool } from '../httpTools';
 import { buildSystemPrompt } from './context';
@@ -17,7 +17,9 @@ export const DIRECT_API_MODELS: Record<AgentProviderId, string> = {
   antigravity: process.env.CDE_GEMINI_MODEL || 'gemini-2.5-flash',
 };
 
-const ALLOWED_DIRECT_TOOLS: McpToolDef[] = MCP_TOOLS.filter((t) => t.name !== 'make_pieces');
+function directToolsForThread(thread: string): McpToolDef[] {
+  return mcpToolsForThread(thread).filter((t) => t.name !== 'make_pieces');
+}
 
 const TOOL_LABELS: Record<string, string> = {
   research_topic: 'Saving research brief…',
@@ -100,10 +102,12 @@ async function runAnthropicTurn(
   signal: AbortSignal,
   fetchImpl: FetchLike,
 ): Promise<AgentTurnResult> {
-  const tools = ALLOWED_DIRECT_TOOLS.map((t) => ({
+  const scopedTools = directToolsForThread(req.thread);
+  const tools = scopedTools.map((t, idx) => ({
     name: t.name,
     description: t.description,
     input_schema: t.inputSchema,
+    ...(idx === scopedTools.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}),
   }));
 
   type AnthropicBlock =
@@ -117,6 +121,7 @@ async function runAnthropicTurn(
   const changeIds: string[] = [];
   let inputTokens = 0;
   let outputTokens = 0;
+  let cachedInputTokens = 0;
   let finalText = '';
 
   for (let step = 0; step < MAX_TOOL_STEPS; step++) {
@@ -124,7 +129,7 @@ async function runAnthropicTurn(
     const body: Record<string, unknown> = {
       model,
       max_tokens: req.effort === 'high' ? 8192 : req.effort === 'low' ? 2048 : 4096,
-      system,
+      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       tools,
       messages,
     };
@@ -145,9 +150,11 @@ async function runAnthropicTurn(
 
     const data = (await res.json()) as {
       content?: AnthropicBlock[];
-      usage?: { input_tokens?: number; output_tokens?: number };
+      usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
     };
-    inputTokens += data.usage?.input_tokens ?? 0;
+    const cacheRead = data.usage?.cache_read_input_tokens ?? 0;
+    inputTokens += (data.usage?.input_tokens ?? 0) + cacheRead + (data.usage?.cache_creation_input_tokens ?? 0);
+    cachedInputTokens += cacheRead;
     outputTokens += data.usage?.output_tokens ?? 0;
 
     const blocks = data.content ?? [];
@@ -173,7 +180,7 @@ async function runAnthropicTurn(
   return {
     text: finalText || 'Done.',
     changeIds,
-    usage: { inputTokens, outputTokens, provider: 'claude', mode: 'api-key', model },
+    usage: { inputTokens, outputTokens, ...(cachedInputTokens > 0 ? { cachedInputTokens } : {}), provider: 'claude', mode: 'api-key', model },
   };
 }
 
@@ -188,7 +195,7 @@ async function runOpenAiTurn(
   signal: AbortSignal,
   fetchImpl: FetchLike,
 ): Promise<AgentTurnResult> {
-  const tools = ALLOWED_DIRECT_TOOLS.map((t) => ({
+  const tools = directToolsForThread(req.thread).map((t) => ({
     type: 'function',
     function: {
       name: t.name,
@@ -209,6 +216,7 @@ async function runOpenAiTurn(
   const changeIds: string[] = [];
   let inputTokens = 0;
   let outputTokens = 0;
+  let cachedInputTokens = 0;
   let finalText = '';
 
   for (let step = 0; step < MAX_TOOL_STEPS; step++) {
@@ -230,9 +238,10 @@ async function runOpenAiTurn(
 
     const data = (await res.json()) as {
       choices?: { message?: { content?: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] } }[];
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
+      usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
     };
     inputTokens += data.usage?.prompt_tokens ?? 0;
+    cachedInputTokens += data.usage?.prompt_tokens_details?.cached_tokens ?? 0;
     outputTokens += data.usage?.completion_tokens ?? 0;
 
     const msg = data.choices?.[0]?.message;
@@ -262,7 +271,7 @@ async function runOpenAiTurn(
   return {
     text: finalText || 'Done.',
     changeIds,
-    usage: { inputTokens, outputTokens, provider: 'codex', mode: 'api-key', model },
+    usage: { inputTokens, outputTokens, ...(cachedInputTokens > 0 ? { cachedInputTokens } : {}), provider: 'codex', mode: 'api-key', model },
   };
 }
 
@@ -277,7 +286,7 @@ async function runGeminiTurn(
   signal: AbortSignal,
   fetchImpl: FetchLike,
 ): Promise<AgentTurnResult> {
-  const functionDeclarations = ALLOWED_DIRECT_TOOLS.map((t) => ({
+  const functionDeclarations = directToolsForThread(req.thread).map((t) => ({
     name: t.name,
     description: t.description,
     parameters: t.inputSchema,
@@ -294,6 +303,7 @@ async function runGeminiTurn(
   const changeIds: string[] = [];
   let inputTokens = 0;
   let outputTokens = 0;
+  let cachedInputTokens = 0;
   let finalText = '';
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -319,9 +329,10 @@ async function runGeminiTurn(
 
     const data = (await res.json()) as {
       candidates?: { content?: { parts?: GeminiPart[] } }[];
-      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number };
     };
     inputTokens += data.usageMetadata?.promptTokenCount ?? 0;
+    cachedInputTokens += data.usageMetadata?.cachedContentTokenCount ?? 0;
     outputTokens += data.usageMetadata?.candidatesTokenCount ?? 0;
 
     const parts = data.candidates?.[0]?.content?.parts ?? [];
@@ -352,7 +363,7 @@ async function runGeminiTurn(
   return {
     text: finalText || 'Done.',
     changeIds,
-    usage: { inputTokens, outputTokens, provider: 'antigravity', mode: 'api-key', model },
+    usage: { inputTokens, outputTokens, ...(cachedInputTokens > 0 ? { cachedInputTokens } : {}), provider: 'antigravity', mode: 'api-key', model },
   };
 }
 

@@ -230,7 +230,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
     const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
 
-    const execute = async (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number }> => {
+    const execute = async (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number }> => {
       const options = buildClaudeQueryOptions({
         thread: req.thread,
         mode: req.mode,
@@ -247,6 +247,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       let text = '';
       let inputTokens = 0;
       let outputTokens = 0;
+      let cachedInputTokens = 0;
       const stream = query({ prompt: req.prompt, options });
       if (req.mode === 'plan') {
         void stream.supportedModels().then(cacheClaudeCliModels).catch(() => {});
@@ -268,6 +269,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
             const cacheCreate = typeof u.cache_creation_input_tokens === 'number' ? u.cache_creation_input_tokens : 0;
             const out = typeof u.output_tokens === 'number' ? u.output_tokens : 0;
             inputTokens = Math.max(inputTokens, baseIn + cacheRead + cacheCreate);
+            cachedInputTokens = Math.max(cachedInputTokens, cacheRead);
             outputTokens = Math.max(outputTokens, out);
           }
           if ('is_error' in msg && msg.is_error) {
@@ -309,11 +311,11 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
           }
         }
       }
-      return { text, inputTokens, outputTokens };
+      return { text, inputTokens, outputTokens, cachedInputTokens };
     };
 
     const resumeSessionId = opts.store.getAgentSession(req.thread, 'claude');
-    let runResult: { text: string; inputTokens: number; outputTokens: number };
+    let runResult: { text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number };
     try {
       try {
         runResult = await execute(resumeSessionId);
@@ -345,6 +347,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       usage: {
         inputTokens: runResult.inputTokens,
         outputTokens: runResult.outputTokens,
+        ...(runResult.cachedInputTokens > 0 ? { cachedInputTokens: runResult.cachedInputTokens } : {}),
         provider: 'claude',
         mode: req.mode,
       },

@@ -1,12 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
 import { CalendarDays, Lightbulb, Moon, PanelLeftClose, Search, Settings, SlidersHorizontal, SquareKanban, Sun } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
-import { boardColumns, STAGE_NAMES } from '../domain/board';
-import { familyOf } from '../domain/format';
+import { boardColumns } from '../domain/board';
 import { toMake } from '../domain/ideas';
 import { useDb, useToday } from '../hooks/useDb';
 import { useTheme } from '../hooks/useTheme';
-import { FormatDot, Kbd, TheLyLogo, Tooltip } from '../ui';
+import { Kbd, TheLyLogo, Tooltip } from '../ui';
 
 function NavRow({ to, icon: Icon, label, count, onNavigate }: { to: string; icon: LucideIcon; label: string; count?: number; onNavigate?: () => void }) {
   return (
@@ -36,11 +35,6 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
 
   const ideas = db.data && toMake(db.data).length;
   const onBoard = db.data && Object.values(boardColumns(Object.values(db.data.pieces), Object.values(db.data.outputs), today)).flat().length;
-  const recentPieces = db.data
-    ? Object.values(db.data.pieces)
-        .filter((p) => p.stage !== 'published')
-        .slice(0, 6)
-    : [];
 
   return (
     <nav aria-label="Main" className="flex h-full w-sidebar shrink-0 flex-col gap-3 border-r border-line bg-raised p-3 pb-2">
@@ -81,31 +75,6 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
         <NavRow to="/calendar" icon={CalendarDays} label="Calendar" onNavigate={onNavigate} />
         <NavRow to="/workspace" icon={SlidersHorizontal} label="Workspace" onNavigate={onNavigate} />
       </div>
-
-      {/* Active pieces quick history */}
-      {recentPieces.length > 0 && (
-        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden pt-2">
-          <span className="px-2.5 font-mono text-micro uppercase tracking-wider text-ink-4">Active pieces</span>
-          <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-0.5">
-            {recentPieces.map((piece) => (
-              <NavLink
-                key={piece.id}
-                to={`/pieces/${piece.id}`}
-                onClick={onNavigate}
-                className={({ isActive }) =>
-                  `group flex items-center gap-2 rounded-control px-2.5 py-1.5 text-small transition-colors ${
-                    isActive ? 'bg-surface text-ink shadow-ring' : 'text-ink-2 hover:bg-hover hover:text-ink'
-                  }`
-                }
-              >
-                <FormatDot family={familyOf(piece.format)} />
-                <span className="min-w-0 flex-1 truncate">{piece.title}</span>
-                <span className="shrink-0 font-mono text-micro text-ink-4">{STAGE_NAMES[piece.stage].slice(0, 4)}</span>
-              </NavLink>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Ultra-minimal Orca-inspired bottom icon strip */}
       <div className="mt-auto flex items-center justify-between border-t border-line pt-2">

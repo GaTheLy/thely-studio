@@ -287,6 +287,11 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     sendMessage: delayed((thread: string, text: string) => {
       const asleep = !!store.read().meta.macAsleep;
       store.write((tx) => {
+        for (const m of Object.values(tx.db.messages)) {
+          if (m.thread === thread && m.hookPicker && !m.hookPicker.resolved) {
+            tx.update('messages', m.id, { hookPicker: { ...m.hookPicker, resolved: 'dismissed' } });
+          }
+        }
         const id = newId('msg');
         tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: getNow(), ...(asleep && { waiting: true as const }) });
       });

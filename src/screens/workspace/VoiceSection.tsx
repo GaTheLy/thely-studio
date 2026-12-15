@@ -1,8 +1,15 @@
-import { FileText, Plus, Trash2, Upload } from 'lucide-react';
+import { FileText, Pin, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
+import { FORMAT_NAMES } from '../../domain/format';
 import type { BrandVoice, Settings, VoiceReference } from '../../domain/types';
 import { defaultWpsForLanguage, isIndonesianLanguage } from '../../domain/workspace';
-import { useChooseReferenceFile, useUpdateSettings } from '../../hooks/useDb';
+import {
+  useChooseReferenceFile,
+  useDb,
+  useDeleteVoiceExample,
+  useTogglePinVoiceExample,
+  useUpdateSettings,
+} from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
 import { AgentCaret, Button, EditableText, ListGroup, Section, Text } from '../../ui';
 import { TagEditor } from './TagEditor';
@@ -11,13 +18,21 @@ const MAX_REFERENCES = 3;
 
 /** Who it's for, how you sound, default language & register, up to 3 reference docs, and words you never use. */
 export function VoiceSection({ settings }: { settings: Settings }) {
+  const db = useDb();
   const update = useUpdateSettings();
   const pickFile = useChooseReferenceFile();
+  const togglePin = useTogglePinVoiceExample();
+  const deleteEx = useDeleteVoiceExample();
   const toast = useToast();
   const [pasting, setPasting] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const v = settings.voice;
   const save = (patch: Partial<BrandVoice>) => update.mutate({ voice: { ...v, ...patch, author: 'user' } });
+
+  const learned = Object.values(db.data?.voiceExamples ?? {}).sort(
+    (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt.localeCompare(a.createdAt),
+  );
+  const learnedPieceCount = new Set(learned.map((x) => x.pieceId)).size;
 
   const lang = v.language ?? 'auto';
   const isId = isIndonesianLanguage(lang);
@@ -191,6 +206,68 @@ export function VoiceSection({ settings }: { settings: Settings }) {
 
       <Section title="Words you never use">
         <TagEditor items={v.avoid} label="Add a word you never use" addLabel="Add" placeholder="game-changer" onChange={(avoid) => save({ avoid })} />
+      </Section>
+
+      <Section
+        title={
+          learnedPieceCount > 0
+            ? `Learned from ${learnedPieceCount} ${learnedPieceCount === 1 ? 'piece' : 'pieces'}`
+            : 'Living voice memory'
+        }
+      >
+        <Text variant="caption" tone="muted">
+          TheLy automatically captures your real script edits (Agent wrote → You rewrote), hooks, and CTAs when you schedule or publish a piece — or click &ldquo;Learn my voice&rdquo; on any script. The top matching examples steer future drafts.
+        </Text>
+        {learned.length === 0 ? (
+          <div className="flex items-center gap-2 rounded-card border border-line bg-surface p-3 text-caption text-ink-3">
+            <Sparkles size={14} className="shrink-0 text-cta" aria-hidden />
+            <span>No learned examples yet. Edit a script and click &ldquo;Learn my voice&rdquo; (or schedule/publish a piece) to start building your living voice corpus.</span>
+          </div>
+        ) : (
+          <ListGroup>
+            {learned.map((ex) => (
+              <div key={ex.id} className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-chip bg-raised px-2 py-0.5 text-caption font-medium text-ink shadow-ring">
+                      {ex.kind === 'edit-diff' ? 'Edit preference' : ex.kind === 'hook' ? 'Hook' : 'CTA'}
+                    </span>
+                    <Text as="span" variant="caption" tone="muted" mono>
+                      {FORMAT_NAMES[ex.format]} · {ex.pieceTitle}
+                    </Text>
+                    {ex.pinned && (
+                      <span className="rounded-chip bg-cta-soft px-1.5 py-0.5 text-caption font-medium text-cta">
+                        Pinned
+                      </span>
+                    )}
+                  </div>
+                  {ex.kind === 'edit-diff' && ex.beforeText && (
+                    <Text variant="caption" tone="muted">
+                      <span className="line-through opacity-75">{ex.beforeText}</span>
+                    </Text>
+                  )}
+                  <Text variant="small">{ex.afterText}</Text>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant={ex.pinned ? 'primary' : 'ghost'}
+                    icon={Pin}
+                    aria-label={ex.pinned ? 'Unpin voice example' : 'Pin voice example'}
+                    onClick={() => togglePin.mutate(ex.id)}
+                  />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Trash2}
+                    aria-label="Remove voice example"
+                    onClick={() => deleteEx.mutate(ex.id)}
+                  />
+                </div>
+              </div>
+            ))}
+          </ListGroup>
+        )}
       </Section>
     </div>
   );

@@ -213,6 +213,30 @@ What makes TheLy feel like a studio co-editor rather than a generic chatbot wrap
 - **Speaking pace:** Defaults to `2.1 words/sec` for Bahasa Indonesia (longer average syllable count per word) vs. `2.6 words/sec` for English, giving accurate script duration estimates.
 - **Voice reference files:** Native macOS file picker (`chooseReferenceFile`) reads 1–3 local `.txt`, `.md`, `.srt`, `.vtt`, `.docx`, or `.rtf` files so the agent matches the creator's real phrasing and rhythm.
 
+### Living Voice Corpus — Contrastive Edit-Diff Memory (`src/domain/voiceMemory.ts`, `voice_examples` SQLite Table)
+Why this is TheLy's structural moat over cloud form tools like SYCAI: SYCAI only sees chat prompts and already-published posts. Because TheLy lives **inside the script editor**, it observes the exact words a creator crosses out and rewrites — and builds a compounding local voice memory with **zero vector DB, zero fine-tuning, and zero extra AI calls**:
+
+1. **Deterministic Diff Capture (`extractVoiceExamples` in `src/domain/voiceMemory.ts`):**
+   - When a creator edits an agent-authored `ScriptBlock` in Tiptap (`writes.ts` → `updateScriptBlock`), TheLy preserves the agent's original line on `block.agentOriginal` (and also checks `script.versions[0]` if earlier drafts exist).
+   - When a piece reaches `scheduled` (`setReminders`), `published` (`markPosted`), or when the creator clicks **Learn my voice** on `ScriptTab.tsx`, `captureVoiceForPiece` runs locally:
+     - Matches each `userEdited` spoken block against `agentOriginal` / `versions[0]`.
+     - **Noise filter:** Computes word-level Jaccard distance (`wordDiffRatio`). Drops trivial typo/punctuation edits (`< 0.15` word diff or `< 5` words) so only genuine stylistic rewrites survive.
+     - **Signal scoring:** Weights opening hook rewrites highest (`+3`), concise 1–3 sentence rewrites (`+2`), and larger stylistic shifts (`+ratio`), keeping the top **1–2 `edit-diff`** pairs plus the finalized **Hook** and **CTA**.
+   - Re-running on the same piece replaces prior unpinned entries while preserving user-pinned examples (zero duplicates).
+2. **SQLite Storage (`voice_examples` table in `electron/main/db/schema.ts`, migration `0002`):**
+   - Indexed on `piece_id` and `format`; stores `{ id, pieceId, pieceTitle, format, pillarId, kind: 'edit-diff' | 'hook' | 'cta', beforeText?, afterText, pinned?, createdAt }`.
+3. **Deterministic Weighted Retrieval (`retrieveVoiceExamples`):**
+   - For a solo creator (10–200 examples), deterministic metadata scoring beats a vector DB on speed, predictability, and zero dependencies:
+     - `+4` if `pinned`
+     - `+3` if `format` matches the active piece (`long-video` vs `short`)
+     - `+2` if `pillarId` matches the active piece
+     - `+1` if `kind === 'edit-diff'` (contrastive edits carry stronger signal than standalone quotes)
+     - Tie-broken by newest `createdAt DESC`.
+   - Hard-capped at **top 5 examples / 2,000 chars (~500 tokens)** and injected **only on `piece:*` threads** (never bloating Ideas or Board turns).
+4. **Contrastive Few-Shot Prompt Injection (`formatVoiceMemoryPrompt` in `context.ts`):**
+   - Formats edits as concrete negative → positive pairs (`Agent wrote: "..." -> Creator rewrote: "..."`). LLMs imitate concrete contrastive pairs far more accurately than abstract adjectives like *"be punchy"*.
+   - Fully inspectable, pinnable, and deletable under **Workspace › Content › Voice** (`VoiceSection.tsx`).
+
 ### Media, Footage & NLE Export (`electron/main/media/*`, `src/domain/timelines.ts`)
 - Custom `media://` Electron protocol serves local video/photo files securely to the Edit tab preview player without disabling web security.
 - `ffprobe` integration inspects local footage metadata (duration, resolution, fps).
@@ -248,6 +272,7 @@ What makes TheLy feel like a studio co-editor rather than a generic chatbot wrap
 | **Token Reduction** | Thread-scoped MCP tools + thread-scoped system prompt + Anthropic `cache_control` | Leaving all 20 tools + all voice docs on every thread | Cuts tool-schema tokens 30–50%, prevents voice docs from bloating Ideas/Board turns, and cuts multi-step API costs ~85%. |
 | **Video Remix Platforms** | YouTube & Shorts native link fetch; TikTok/IG deferred to local `.mp4` upload (Sprint 6) | Scraping TikTok/IG directly or forcing users to pay for scraper APIs | YouTube exposes metadata + captions publicly; TikTok/IG block automated link reads — honest UI beats dead-end failures. |
 | **Remix UI Placement** | Inline `RemixVideoDock` inside the right Agent chat sidebar | Button in Ideas header opening a full-height slide-over Sheet | Remix is an agent action; keeping it docked in chat avoids cluttering the Ideas header and avoids drawer-over-sidebar jank. |
+| **Voice Memory Retrieval** | Deterministic metadata scoring (`pinned`, `format`, `pillar`, `edit-diff`) + 2,000-char cap in SQLite | Embedding pipeline + local vector DB | For 10–200 personal examples, metadata scoring is instant, 100% transparent, zero-cost, and never adds embedding API latency or model bloat. |
 | **Phone Companion** | Local LAN `/m` web app + native SwiftUI iOS client (`ios/`) | Cloud sync backend or React Native | Zero cloud hosting cost, instant local Wi-Fi sync, native iOS polish when ready to resume mobile. |
 
 ---

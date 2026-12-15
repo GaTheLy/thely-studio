@@ -29,6 +29,7 @@ export function seedDb(): Db {
     changes: byId(changes),
     ideas: byId([...ideas, ...ideasForPieces(allPieces)]),
     ideaLists: byId(ideaLists),
+    voiceExamples: {},
     meta: { version: 10, demoClock: true },
   });
 }
@@ -38,7 +39,7 @@ export function emptyDb(): Db {
   return structuredClone({
     settings: emptySettings,
     pieces: {}, outputs: {}, blocks: {}, scripts: {}, shots: {}, topics: {}, finds: {},
-    tasks: {}, results: {}, messages: {}, changes: {}, ideas: {}, ideaLists: {},
+    tasks: {}, results: {}, messages: {}, changes: {}, ideas: {}, ideaLists: {}, voiceExamples: {},
     meta: { version: 10 },
   });
 }

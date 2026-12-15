@@ -7,6 +7,7 @@ import { afterPostingTasks } from '../../domain/publish';
 import { cantRemove, newOutput } from '../../domain/outputs';
 import { matchFiles } from '../../domain/footage';
 import { applyScriptChoice, defaultWpsForLanguage, shortNameOf, voiceFromAnswers } from '../../domain/workspace';
+import { extractVoiceExamples } from '../../domain/voiceMemory';
 import type { FirstRunAnswers } from '../types';
 import { mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
@@ -18,6 +19,35 @@ const setBlocks = (tx: Tx, pieceId: ID, fn: (blocks: ScriptBlock[]) => ScriptBlo
   const s = script(tx, pieceId);
   tx.put('scripts', pieceId, { ...s, blocks: fn(s.blocks) });
 };
+
+function captureVoiceForPiece(tx: Tx, pieceId: ID): number {
+  const piece = tx.get('pieces', pieceId);
+  if (!piece) return 0;
+  const s = tx.get('scripts', pieceId);
+  const idea = tx.get('ideas', piece.ideaId);
+  const extracted = extractVoiceExamples(piece, s, idea?.pillarId, mockNow());
+  if (extracted.length === 0) return 0;
+
+  // Replace previous unpinned examples for this piece so re-running stays clean without duplicating.
+  const pinnedAfter = new Set<string>();
+  for (const ex of Object.values(tx.db.voiceExamples ?? {})) {
+    if (ex.pieceId !== pieceId) continue;
+    if (ex.pinned) {
+      pinnedAfter.add(ex.afterText.toLowerCase());
+    } else {
+      tx.remove('voiceExamples', ex.id);
+    }
+  }
+
+  let added = 0;
+  for (const item of extracted) {
+    if (pinnedAfter.has(item.afterText.toLowerCase())) continue;
+    const id = newId('ve');
+    tx.put('voiceExamples', id, { id, ...item });
+    added++;
+  }
+  return added;
+}
 
 export function userWrites(store: Store) {
   const w = (fn: (tx: Tx) => void) => {
@@ -81,7 +111,22 @@ export function userWrites(store: Store) {
     /** Typing in a block marks it user-edited for good: from then on the agent can only suggest. */
     updateScriptBlock: (pieceId: ID, blockId: ID, patch: Partial<ScriptBlock>) =>
       // Typing in a line the agent added accepts it: it's the user's now.
-      w((tx) => setBlocks(tx, pieceId, (bs) => bs.map((b) => (b.id === blockId ? { ...b, ...patch, author: 'user', userEdited: true, change: b.change?.kind === 'insert' ? undefined : b.change } : b)))),
+      w((tx) =>
+        setBlocks(tx, pieceId, (bs) =>
+          bs.map((b) =>
+            b.id === blockId
+              ? {
+                  ...b,
+                  ...patch,
+                  ...(b.agentOriginal ? { agentOriginal: b.agentOriginal } : b.author === 'agent' && b.audio.trim() ? { agentOriginal: b.audio } : {}),
+                  author: 'user',
+                  userEdited: true,
+                  change: b.change?.kind === 'insert' ? undefined : b.change,
+                }
+              : b,
+          ),
+        ),
+      ),
 
     insertScriptBlock(pieceId: ID, afterId: ID | null, block: Partial<ScriptBlock> = {}): ID {
       const id = newId('sb');
@@ -237,14 +282,25 @@ export function userWrites(store: Store) {
         }
         // Reminders don't move a piece backwards; one that's already out stays Published.
         if (tx.must('pieces', pieceId).stage !== 'published') tx.update('pieces', pieceId, { stage: 'scheduled' });
+        captureVoiceForPiece(tx, pieceId);
       }),
     /** "I posted it". A post counts as out only now. The piece is published once its main post is out. */
     markPosted: (outputId: ID) =>
       w((tx) => {
         const o = tx.must('outputs', outputId);
         tx.update('outputs', outputId, { status: 'posted', postedAt: mockNow() });
-        if (o.kind === 'main') tx.update('pieces', o.pieceId, { stage: 'published' });
+        if (o.kind === 'main') {
+          tx.update('pieces', o.pieceId, { stage: 'published' });
+          captureVoiceForPiece(tx, o.pieceId);
+        }
       }),
+    learnVoiceFromPiece: (pieceId: ID): number => store.write((tx) => captureVoiceForPiece(tx, pieceId)).result,
+    togglePinVoiceExample: (id: ID) =>
+      w((tx) => {
+        const ex = tx.must('voiceExamples', id);
+        tx.update('voiceExamples', id, { pinned: !ex.pinned });
+      }),
+    deleteVoiceExample: (id: ID) => w((tx) => tx.remove('voiceExamples', id)),
     enterResult: (r: Result) => w((tx) => tx.put('results', r.outputId, { ...r, enteredAt: mockNow() })),
     toggleTask: (id: ID) => w((tx) => tx.update('tasks', id, { done: !tx.must('tasks', id).done })),
     upsertTopic(topic: Partial<Topic> & { name: string }): ID {

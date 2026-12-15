@@ -89,33 +89,27 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
   - copy: one set of terms ("your Mac", "out", "Publish kit"), counts that pluralise, no developer words in errors, no "yet" about posting.
 - Left for later (small, recorded in the M9 ledger and summary): hand-built rows that could become `ListRow`/`PropertyList`/`AddRow`, half-step spacing classes, a few button labels ("Do this"), some keyboard hints for drags on the board.
 
-## Phase 2: desktop app and real data (approved, not started)
+## Phase 2: desktop app and real data (done, 15 Dec 2026)
 
-Design (approved 15 Dec 2026): `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. Stack: Electron + electron-vite, SQLite through better-sqlite3 + Drizzle, one typed IPC channel, a local HTTP API on 127.0.0.1. Started from the terminal; no `.dmg` in this phase. The main process hosts the data and the agent; the renderer and the phone are both clients of `CdeApi`, which becomes the shared contract.
+Design (approved 15 Dec 2026): `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase2-desktop.md`. Stack: Electron + electron-vite, SQLite through better-sqlite3 + Drizzle, one typed IPC channel, a local HTTP API on 127.0.0.1, real Mac folders and disk exports. Started from the terminal; no `.dmg` in this phase.
 
-### P2.1. The Mac window
-- Electron with electron-vite: a native window loading today's screens, started from the terminal. `npm run dev` still runs the browser demo.
-- Done when the board opens in the app window and every Phase 1 check still passes in the browser.
+### P2.1. The Mac window (done)
+- Electron 45 + electron-vite 6: native Mac window (`1440 × 900`) loading today's screens with `HashRouter`, plus **Window → Open Phone Window** (`/m` at 390 px). `npm run dev` still runs the browser demo.
 
-### P2.2. The backend moves into the app
-- The store, tools and scripted agent run in the main process; windows reach them through the preload bridge (`cde:call`, `cde:event`). Saved as one JSON file at this step.
-- Done when the Phase 1 flows work in the app, and an edit in the phone window shows in the Mac window.
+### P2.2. The backend moves into the app (done)
+- `CdeService` runs the store, tools, and scripted agent in the main process; windows reach them through the sandboxed preload bridge (`cde:call`, `cde:event`, `cde:today`) with live cross-window sync.
 
-### P2.3. Real storage
-- SQLite tables and migrations with Drizzle; each store write is one transaction, receipts and Undo included; Reset demo data and Start empty work on the database.
-- Done when quitting and reopening keeps everything, Undo still refuses to lose your edits, and the store tests pass on SQLite.
+### P2.3. Real storage (done)
+- SQLite (`<userData>/cde.sqlite`, WAL mode) with 14 Drizzle tables and auto-applied migrations; every write, receipt, Undo, and reset runs in one atomic transaction; Undo still refuses to lose user edits.
 
-### P2.4. The local door for the agent
-- A local HTTP API (this Mac only, behind a token) running the same named tools and recording the same receipts; shown in Workspace > Setup > Advanced.
-- Done when a test client moves a post through the API and the receipt with Undo appears in the agent panel.
+### P2.4. The local door for the agent (done)
+- Token-protected local HTTP API on `127.0.0.1` (random port, user-only `api.json` discovery file), running named agent tools (`reschedule`, `add_task`, `save_draft`, `set_shot_list`, `enter_results`) with live receipts and Undo in the agent panel; status shown in Workspace › Setup › Advanced.
 
-### P2.5. Real files
-- The Mac folder picker, footage and photo folders read from disk, exports written to disk, files dropped onto a piece; folders remembered across restarts.
-- Done when choosing a real folder lists its clips, Match by name links them to shots, and an export lands on disk.
+### P2.5. Real files (done)
+- Native macOS folder picker with remembered bookmarks, live `fs.watch` refresh on linked footage/photo folders, real file paths on drag-and-drop (`webUtils.getPathForFile`), and native save-dialog disk exports for B-roll CSVs.
 
-### P2.6. Docs and the Phase 2 check
-- CLAUDE.md's phase rules, DOMAIN, PRODUCT and ROADMAP updated; full check in the app and in the browser demo.
-- Done when typecheck, lint, tests and both builds pass, and the full walk works in the app.
+### P2.6. Docs and the Phase 2 check (done)
+- `CLAUDE.md`, `DOMAIN.md`, `PRODUCT.md`, `ROADMAP.md`, and `HANDOVER.md` updated; typecheck, lint, 171 tests, both builds, and full Mac app + browser walkthrough verified.
 
 ## Phase 3: the agent for real
 

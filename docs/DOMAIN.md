@@ -1,8 +1,10 @@
-# CDE domain model and mock backend
+# CDE domain model and backend
 
 `src/domain/types.ts` is the source of truth for types; this section is the readable summary. Collections are maps keyed by id (scripts by `pieceId`, results by `outputId`), so an undo patch can restore any row.
 
-This is the shape of the data, the rules computed from it, and how the mock backend and mock agent behave. Types go in `src/domain/types.ts`. Rules go in `src/domain/*.ts` as pure functions with tests.
+In the Mac app (Phase 2), Electron's main process owns the single SQLite database (`<userData>/cde.sqlite`, managed via `better-sqlite3` and Drizzle migrations in `electron/main/db/`), exposes a token-protected local HTTP API on `127.0.0.1` (port and token written to `<userData>/api.json` with mode `0600`), and reads/watches real Mac folders and writes exports to disk (`electron/main/files.ts`). In the browser demo (`npm run dev`), the same store and scripted agent run in memory persisted to `localStorage`.
+
+Types go in `src/domain/types.ts`. Rules go in `src/domain/*.ts` as pure functions with tests.
 
 ## Types
 

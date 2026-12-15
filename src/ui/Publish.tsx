@@ -66,7 +66,7 @@ export function FileDrop({ label, value, hint = 'Drop a file, or link one', onFi
         e.preventDefault();
         setOver(false);
         const file = e.dataTransfer.files[0];
-        if (file) onFile(file.name);
+        if (file) onFile(window.cde?.pathForFile(file) || file.name);
       }}
       className={`flex flex-col gap-2 rounded-card border border-dashed border-line-strong p-3 ${over ? 'shadow-selected' : ''}`}
     >

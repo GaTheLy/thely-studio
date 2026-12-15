@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AGENT_TOOLS } from '../../domain/workspace';
 import type { Settings } from '../../domain/types';
-import { useResetDemo, useUpdateSettings } from '../../hooks/useDb';
+import { useLocalApiStatus, useResetDemo, useUpdateSettings } from '../../hooks/useDb';
 import { FootageSection, PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
 import { Button, DecisionCard, DecisionGroup, ListGroup, Section, Text, Toggle } from '../../ui';
@@ -15,6 +15,7 @@ import { Button, DecisionCard, DecisionGroup, ListGroup, Section, Text, Toggle }
 export function SetupTab({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
   const reset = useResetDemo();
+  const localApi = useLocalApiStatus();
   const navigate = useNavigate();
   const toast = useToast();
   const [advanced, setAdvanced] = useState(false);
@@ -53,15 +54,28 @@ export function SetupTab({ settings }: { settings: Settings }) {
             </div>
             <ListGroup>
               <div className="flex flex-col gap-1">
-                <Text variant="small" mono>cde-mcp · {AGENT_TOOLS.length} tools · stdio</Text>
-                <Text variant="caption" tone="muted">The MCP server Claude Code calls to change your data. In this demo the agent is scripted, so it isn't running.</Text>
+                {localApi.data?.running && localApi.data.port ? (
+                  <>
+                    <Text variant="small" mono>127.0.0.1:{localApi.data.port} · {localApi.data.toolCount} tools · token protected</Text>
+                    <Text variant="caption" tone="muted">Local API on your Mac only. Phase 3's cde-mcp connects here so Claude Code can run tools with Undo.</Text>
+                  </>
+                ) : (
+                  <>
+                    <Text variant="small" mono>cde-mcp · {AGENT_TOOLS.length} tools · stdio</Text>
+                    <Text variant="caption" tone="muted">The MCP server Claude Code calls to change your data. In this demo the agent is scripted, so it isn't running.</Text>
+                  </>
+                )}
               </div>
             </ListGroup>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => reset.mutate('seed', { onSuccess: () => toast({ text: "Demo data is back to Mira's studio." }) })}>Reset demo data</Button>
               <Button onClick={() => reset.mutate('empty', { onSuccess: () => navigate('/welcome') })}>Start empty</Button>
             </div>
-            <Text variant="caption" tone="muted">Both replace everything in this browser. "Start empty" opens first run, as a new creator would see it.</Text>
+            <Text variant="caption" tone="muted">
+              {localApi.data?.running
+                ? 'Both replace everything saved in CDE. "Start empty" opens first run, as a new creator would see it.'
+                : 'Both replace everything in this browser. "Start empty" opens first run, as a new creator would see it.'}
+            </Text>
           </div>
         )}
       </section>

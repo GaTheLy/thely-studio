@@ -32,6 +32,13 @@ export interface RemovedList { list: IdeaList; ideaIds: ID[] }
 /** Where the agent can move something to. A date for work blocks, a date and time for posts. */
 export type RescheduleTarget = { kind: 'output'; id: ID; to: ISODateTime } | { kind: 'block'; id: ID; to: string };
 
+/** Status of the local HTTP API (Mac app only; hidden inside Setup > Advanced, rule 14). */
+export interface LocalApiStatus {
+  running: boolean;
+  port?: number;
+  toolCount: number;
+}
+
 /**
  * The only way the UI reads or changes data. Phase 1 is the in-memory mock;
  * the real backend implements the same interface later.
@@ -86,6 +93,8 @@ export interface CdeApi {
    * and dates only, nothing copied. `null` if closed without choosing. The caller saves it.
    */
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
+  /** Saves an export (e.g. B-roll CSV) to disk in the Mac app, or downloads it in the browser demo. */
+  saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
   setReminders(pieceId: ID): Promise<void>;
   markPosted(outputId: ID): Promise<void>;
@@ -158,6 +167,7 @@ export interface CdeApi {
   undoChange(id: ID): Promise<void>;
   subscribe(listener: (event: DbEvent) => void): () => void;
 
-  // dev
+  // dev & local API status
+  getLocalApiStatus(): Promise<LocalApiStatus>;
   resetDemo(mode: 'seed' | 'empty'): Promise<void>;
 }

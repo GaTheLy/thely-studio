@@ -1,6 +1,6 @@
-import type { AgentChange, ISODate, ISODateTime } from '../../domain/types';
+import type { AgentChange, AgentProviderId, ChatMessage, ISODate, ISODateTime } from '../../domain/types';
 import { AGENT_TOOLS } from '../../domain/workspace';
-import type { AgentActivity, AgentStatus, CdeApi, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ResearchCheckResult } from '../types';
+import type { AgentActivity, AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderKeyStatus, ResearchCheckResult } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -29,9 +29,14 @@ export interface MockOptions {
   /** Optional status provider for the real agent (Mac app only). */
   getAgentStatus?: () => Promise<AgentStatus>;
   /** Optional real agent turn runner (Mac app only; returns undefined to fall back to scripted mock). */
-  getRealAgentRunner?: () => ((thread: string, text: string, onActivity: (a: AgentActivity) => void) => Promise<{ text: string; changeIds: string[] }>) | undefined;
+  getRealAgentRunner?: () => ((thread: string, text: string, onActivity: (a: AgentActivity) => void) => Promise<{ text: string; changeIds: string[]; usage?: ChatMessage['usage'] }>) | undefined;
   /** Optional real agent stop handler. */
   stopRealAgent?: (thread: string) => void;
+  /** Optional BYO-AI API key handlers (Electron safeStorage Keychain). */
+  getProviderKeyStatus?: (provider: AgentProviderId) => Promise<ProviderKeyStatus>;
+  saveProviderApiKey?: (provider: AgentProviderId, apiKey: string) => Promise<ProviderKeyStatus>;
+  clearProviderApiKey?: (provider: AgentProviderId) => Promise<void>;
+  testProviderConnection?: (provider: AgentProviderId) => Promise<ConnectionTestResult>;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native media file picker override (Electron main process). */
@@ -239,7 +244,15 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
             if (isCurrent() && (reply.text || reply.changeIds.length)) {
               store.write((tx) => {
                 const id = newId('msg');
-                tx.put('messages', id, { id, thread, role: 'agent', text: reply.text, changeIds: reply.changeIds, at: getNow() });
+                tx.put('messages', id, {
+                  id,
+                  thread,
+                  role: 'agent',
+                  text: reply.text,
+                  changeIds: reply.changeIds,
+                  ...(reply.usage ? { usage: reply.usage } : {}),
+                  at: getNow(),
+                });
               });
             }
           } catch (err) {
@@ -293,7 +306,15 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
             if (isCurrent() && (reply.text || reply.changeIds.length)) {
               store.write((tx) => {
                 const id = newId('msg');
-                tx.put('messages', id, { id, thread, role: 'agent', text: reply.text, changeIds: reply.changeIds, at: getNow() });
+                tx.put('messages', id, {
+                  id,
+                  thread,
+                  role: 'agent',
+                  text: reply.text,
+                  changeIds: reply.changeIds,
+                  ...(reply.usage ? { usage: reply.usage } : {}),
+                  at: getNow(),
+                });
               });
             }
           } catch (err) {
@@ -347,6 +368,21 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
           ? 'You signed in through Claude Code itself. CDE never sees your login.'
           : 'Signed out. Open Claude Code and sign in there; CDE picks it up.',
       };
+    }),
+    getProviderKeyStatus: delayed(async (provider: AgentProviderId): Promise<ProviderKeyStatus> => {
+      if (opts.getProviderKeyStatus) return opts.getProviderKeyStatus(provider);
+      return { hasKey: false, source: 'none' };
+    }),
+    saveProviderApiKey: delayed(async (provider: AgentProviderId, apiKey: string): Promise<ProviderKeyStatus> => {
+      if (opts.saveProviderApiKey) return opts.saveProviderApiKey(provider, apiKey);
+      return { hasKey: Boolean(apiKey.trim()), source: 'keychain', masked: 'demo…key' };
+    }),
+    clearProviderApiKey: delayed(async (provider: AgentProviderId): Promise<void> => {
+      if (opts.clearProviderApiKey) return opts.clearProviderApiKey(provider);
+    }),
+    testProviderConnection: delayed(async (provider: AgentProviderId): Promise<ConnectionTestResult> => {
+      if (opts.testProviderConnection) return opts.testProviderConnection(provider);
+      return { ok: true, detail: `Demo mode connected (${provider}).` };
     }),
     getPhoneSyncStatus: delayed(async (): Promise<PhoneSyncStatus> => {
       if (opts.getPhoneSyncStatus) return opts.getPhoneSyncStatus();

@@ -26,6 +26,10 @@ export const PHONE_BLOCKED_METHODS = new Set<string>([
   'startPhonePairing',
   'unpairPhone',
   'getPhoneSyncStatus',
+  'getProviderKeyStatus',
+  'saveProviderApiKey',
+  'clearProviderApiKey',
+  'testProviderConnection',
 ]);
 
 const MIME_TYPES: Record<string, string> = {

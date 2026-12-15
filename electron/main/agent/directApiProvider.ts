@@ -1,0 +1,473 @@
+import type { AgentStatus } from '../../../src/api/types';
+import type { Store } from '../../../src/api/mock/store';
+import type { AgentProviderId } from '../../../src/domain/types';
+import { MCP_TOOLS, type McpToolDef } from '../../mcp/tools';
+import { serviceToday } from '../clock';
+import { runNamedTool } from '../httpTools';
+import { buildSystemPrompt } from './context';
+import type { ApiKeyStore } from './keyStore';
+import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult, AgentTurnUsage } from './provider';
+
+const MAX_TOOL_STEPS = 8;
+const TIMEOUT_MS = 90_000;
+
+export const DIRECT_API_MODELS: Record<AgentProviderId, string> = {
+  claude: process.env.CDE_ANTHROPIC_MODEL || 'claude-sonnet-4-5',
+  codex: process.env.CDE_OPENAI_MODEL || 'gpt-4.1',
+  antigravity: process.env.CDE_GEMINI_MODEL || 'gemini-2.5-flash',
+};
+
+const ALLOWED_DIRECT_TOOLS: McpToolDef[] = MCP_TOOLS.filter((t) => t.name !== 'make_pieces');
+
+const TOOL_LABELS: Record<string, string> = {
+  research_topic: 'Saving research brief…',
+  save_find: 'Saving find…',
+  propose_plan: 'Building schedule proposal…',
+  suggest_ideas: 'Preparing ideas…',
+  write_brief: 'Updating idea brief…',
+  update_idea: 'Updating idea…',
+  create_content: 'Creating content…',
+  add_output: 'Adding post…',
+  reschedule: 'Updating schedule…',
+  save_draft: 'Saving draft…',
+  suggest_edit: 'Attaching suggestion…',
+  propose_variations: 'Generating options…',
+  set_shot_list: 'Writing shot list…',
+  set_cut_list: 'Setting cut list…',
+  add_task: 'Adding task…',
+  enter_results: 'Saving 48-hour results…',
+  get_analytics: 'Checking analytics…',
+  search_workspace: 'Searching workspace…',
+  update_strategy: 'Updating strategy…',
+};
+
+type FetchLike = typeof fetch;
+
+function providerDisplayName(id: AgentProviderId): string {
+  if (id === 'claude') return 'Claude';
+  if (id === 'codex') return 'OpenAI';
+  return 'Gemini';
+}
+
+function executeTool(
+  store: Store,
+  thread: string,
+  name: string,
+  args: Record<string, unknown>,
+  changeIds: string[],
+  onActivity?: AgentTurnRequest['onActivity'],
+): { ok: boolean; result: unknown } {
+  if (name === 'make_pieces') {
+    return { ok: false, result: 'make_pieces requires creator approval via propose_plan.' };
+  }
+  onActivity?.({ phase: 'tool', label: TOOL_LABELS[name] ?? `Running ${name}…` });
+  try {
+    const res = runNamedTool(store, name, { ...args, thread, silent: true });
+    if (res.change?.id) changeIds.push(res.change.id);
+    return {
+      ok: true,
+      result: {
+        ...(res.data !== undefined ? { data: res.data } : {}),
+        ...(res.change ? { receipt: res.change.summary, detail: res.change.detail } : {}),
+      },
+    };
+  } catch (err) {
+    return { ok: false, result: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+async function readErrorMessage(res: Response): Promise<string> {
+  try {
+    const raw = await res.text();
+    const parsed = JSON.parse(raw) as { error?: { message?: string } | string; message?: string };
+    if (typeof parsed.error === 'string') return parsed.error;
+    if (parsed.error && typeof parsed.error.message === 'string') return parsed.error.message;
+    if (typeof parsed.message === 'string') return parsed.message;
+    return raw.slice(0, 200) || `HTTP ${res.status}`;
+  } catch {
+    return `HTTP ${res.status}`;
+  }
+}
+
+// ---- Anthropic Messages API ----
+
+async function runAnthropicTurn(
+  apiKey: string,
+  model: string,
+  system: string,
+  req: AgentTurnRequest,
+  store: Store,
+  signal: AbortSignal,
+  fetchImpl: FetchLike,
+): Promise<AgentTurnResult> {
+  const tools = ALLOWED_DIRECT_TOOLS.map((t) => ({
+    name: t.name,
+    description: t.description,
+    input_schema: t.inputSchema,
+  }));
+
+  type AnthropicBlock =
+    | { type: 'text'; text: string }
+    | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+    | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
+
+  const messages: { role: 'user' | 'assistant'; content: string | AnthropicBlock[] }[] = [
+    { role: 'user', content: req.prompt },
+  ];
+  const changeIds: string[] = [];
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let finalText = '';
+
+  for (let step = 0; step < MAX_TOOL_STEPS; step++) {
+    req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
+    const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal,
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        system,
+        tools,
+        messages,
+      }),
+    });
+    if (!res.ok) throw new Error(`Anthropic API error: ${await readErrorMessage(res)}`);
+
+    const data = (await res.json()) as {
+      content?: AnthropicBlock[];
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    inputTokens += data.usage?.input_tokens ?? 0;
+    outputTokens += data.usage?.output_tokens ?? 0;
+
+    const blocks = data.content ?? [];
+    const textParts = blocks.filter((b): b is { type: 'text'; text: string } => b.type === 'text').map((b) => b.text);
+    if (textParts.length > 0) finalText = textParts.join('\n').trim();
+
+    const toolUses = blocks.filter((b): b is { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> } => b.type === 'tool_use');
+    if (toolUses.length === 0) break;
+
+    messages.push({ role: 'assistant', content: blocks });
+    const results: AnthropicBlock[] = toolUses.map((tu) => {
+      const exec = executeTool(store, req.thread, tu.name, tu.input ?? {}, changeIds, req.onActivity);
+      return {
+        type: 'tool_result',
+        tool_use_id: tu.id,
+        content: JSON.stringify(exec.result),
+        ...(exec.ok ? {} : { is_error: true }),
+      };
+    });
+    messages.push({ role: 'user', content: results });
+  }
+
+  return {
+    text: finalText || 'Done.',
+    changeIds,
+    usage: { inputTokens, outputTokens, provider: 'claude', mode: 'api-key', model },
+  };
+}
+
+// ---- OpenAI Chat Completions API ----
+
+async function runOpenAiTurn(
+  apiKey: string,
+  model: string,
+  system: string,
+  req: AgentTurnRequest,
+  store: Store,
+  signal: AbortSignal,
+  fetchImpl: FetchLike,
+): Promise<AgentTurnResult> {
+  const tools = ALLOWED_DIRECT_TOOLS.map((t) => ({
+    type: 'function',
+    function: {
+      name: t.name,
+      description: t.description,
+      parameters: t.inputSchema,
+    },
+  }));
+
+  type OpenAiMessage =
+    | { role: 'system' | 'user'; content: string }
+    | { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
+    | { role: 'tool'; tool_call_id: string; content: string };
+
+  const messages: OpenAiMessage[] = [
+    { role: 'system', content: system },
+    { role: 'user', content: req.prompt },
+  ];
+  const changeIds: string[] = [];
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let finalText = '';
+
+  for (let step = 0; step < MAX_TOOL_STEPS; step++) {
+    req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
+    const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      signal,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        tools,
+      }),
+    });
+    if (!res.ok) throw new Error(`OpenAI API error: ${await readErrorMessage(res)}`);
+
+    const data = (await res.json()) as {
+      choices?: { message?: { content?: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] } }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    inputTokens += data.usage?.prompt_tokens ?? 0;
+    outputTokens += data.usage?.completion_tokens ?? 0;
+
+    const msg = data.choices?.[0]?.message;
+    if (!msg) break;
+    if (msg.content?.trim()) finalText = msg.content.trim();
+
+    const calls = msg.tool_calls ?? [];
+    if (calls.length === 0) break;
+
+    messages.push({ role: 'assistant', content: msg.content ?? null, tool_calls: calls });
+    for (const tc of calls) {
+      let args: Record<string, unknown>;
+      try {
+        args = JSON.parse(tc.function.arguments || '{}') as Record<string, unknown>;
+      } catch {
+        args = {};
+      }
+      const exec = executeTool(store, req.thread, tc.function.name, args, changeIds, req.onActivity);
+      messages.push({
+        role: 'tool',
+        tool_call_id: tc.id,
+        content: JSON.stringify(exec.result),
+      });
+    }
+  }
+
+  return {
+    text: finalText || 'Done.',
+    changeIds,
+    usage: { inputTokens, outputTokens, provider: 'codex', mode: 'api-key', model },
+  };
+}
+
+// ---- Google Gemini generateContent API ----
+
+async function runGeminiTurn(
+  apiKey: string,
+  model: string,
+  system: string,
+  req: AgentTurnRequest,
+  store: Store,
+  signal: AbortSignal,
+  fetchImpl: FetchLike,
+): Promise<AgentTurnResult> {
+  const functionDeclarations = ALLOWED_DIRECT_TOOLS.map((t) => ({
+    name: t.name,
+    description: t.description,
+    parameters: t.inputSchema,
+  }));
+
+  type GeminiPart =
+    | { text: string }
+    | { functionCall: { name: string; args?: Record<string, unknown> } }
+    | { functionResponse: { name: string; response: { result: unknown } } };
+
+  const contents: { role: 'user' | 'model'; parts: GeminiPart[] }[] = [
+    { role: 'user', parts: [{ text: req.prompt }] },
+  ];
+  const changeIds: string[] = [];
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let finalText = '';
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  for (let step = 0; step < MAX_TOOL_STEPS; step++) {
+    req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
+    const res = await fetchImpl(endpoint, {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        tools: [{ functionDeclarations }],
+      }),
+    });
+    if (!res.ok) throw new Error(`Gemini API error: ${await readErrorMessage(res)}`);
+
+    const data = (await res.json()) as {
+      candidates?: { content?: { parts?: GeminiPart[] } }[];
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+    };
+    inputTokens += data.usageMetadata?.promptTokenCount ?? 0;
+    outputTokens += data.usageMetadata?.candidatesTokenCount ?? 0;
+
+    const parts = data.candidates?.[0]?.content?.parts ?? [];
+    const textParts = parts
+      .filter((p): p is { text: string } => 'text' in p && typeof p.text === 'string')
+      .map((p) => p.text);
+    if (textParts.length > 0) finalText = textParts.join('\n').trim();
+
+    const calls = parts.filter(
+      (p): p is { functionCall: { name: string; args?: Record<string, unknown> } } =>
+        'functionCall' in p && Boolean(p.functionCall?.name),
+    );
+    if (calls.length === 0) break;
+
+    contents.push({ role: 'model', parts });
+    const responseParts: GeminiPart[] = calls.map((c) => {
+      const exec = executeTool(store, req.thread, c.functionCall.name, c.functionCall.args ?? {}, changeIds, req.onActivity);
+      return {
+        functionResponse: {
+          name: c.functionCall.name,
+          response: { result: exec.result },
+        },
+      };
+    });
+    contents.push({ role: 'user', parts: responseParts });
+  }
+
+  return {
+    text: finalText || 'Done.',
+    changeIds,
+    usage: { inputTokens, outputTokens, provider: 'antigravity', mode: 'api-key', model },
+  };
+}
+
+/**
+ * Lightweight live connection test for an API key (Anthropic, OpenAI, or Gemini).
+ */
+export async function testDirectApiConnection(
+  provider: AgentProviderId,
+  apiKey: string,
+  opts: { fetchImpl?: FetchLike } = {},
+): Promise<{ ok: boolean; detail: string; model?: string }> {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const model = DIRECT_API_MODELS[provider];
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 15_000);
+  try {
+    if (provider === 'claude') {
+      const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model, max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }),
+      });
+      if (!res.ok) return { ok: false, detail: `Anthropic rejected the key: ${await readErrorMessage(res)}` };
+      return { ok: true, detail: `Connected to Anthropic (${model}).`, model };
+    }
+    if (provider === 'codex') {
+      const res = await fetchImpl('https://api.openai.com/v1/models', {
+        method: 'GET',
+        signal: ac.signal,
+        headers: { authorization: `Bearer ${apiKey}` },
+      });
+      if (!res.ok) return { ok: false, detail: `OpenAI rejected the key: ${await readErrorMessage(res)}` };
+      return { ok: true, detail: `Connected to OpenAI (${model}).`, model };
+    }
+    const res = await fetchImpl(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+          generationConfig: { maxOutputTokens: 1 },
+        }),
+      },
+    );
+    if (!res.ok) return { ok: false, detail: `Gemini rejected the key: ${await readErrorMessage(res)}` };
+    return { ok: true, detail: `Connected to Gemini (${model}).`, model };
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : 'Connection failed.' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Zero-terminal BYO-AI provider: runs Anthropic, OpenAI, or Gemini directly over HTTPS
+ * using the creator's Keychain-stored (or env) API key, with full access to all 19 CDE tools.
+ */
+export function createDirectApiProvider(opts: {
+  provider: AgentProviderId;
+  store: Store;
+  keyStore: ApiKeyStore;
+  fetchImpl?: FetchLike;
+}): AgentProvider {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const controllers = new Map<string, AbortController>();
+
+  function stop(thread: string) {
+    const ac = controllers.get(thread);
+    if (ac) {
+      ac.abort();
+      controllers.delete(thread);
+    }
+  }
+
+  async function checkStatus(mode: AgentMode): Promise<AgentStatus> {
+    const source = opts.keyStore.getSource(opts.provider);
+    const hasKey = source !== 'none';
+    const label = providerDisplayName(opts.provider);
+    const model = DIRECT_API_MODELS[opts.provider];
+    return {
+      provider: opts.provider,
+      installed: true,
+      signedIn: hasKey,
+      mode,
+      detail: hasKey
+        ? `${label} API key ready (${source === 'keychain' ? 'saved in macOS Keychain' : 'from environment'} · ${model}).`
+        : `Paste your ${label} API key below to run without any terminal setup.`,
+    };
+  }
+
+  async function runTurn(req: AgentTurnRequest): Promise<AgentTurnResult> {
+    const apiKey = opts.keyStore.getKey(opts.provider);
+    if (!apiKey) {
+      throw new Error(`No ${providerDisplayName(opts.provider)} API key saved yet. Paste your key in Workspace › Setup.`);
+    }
+
+    stop(req.thread);
+    const ac = new AbortController();
+    controllers.set(req.thread, ac);
+    const timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
+
+    try {
+      const system = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
+      const model = DIRECT_API_MODELS[opts.provider];
+      if (opts.provider === 'claude') {
+        return await runAnthropicTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl);
+      }
+      if (opts.provider === 'codex') {
+        return await runOpenAiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl);
+      }
+      return await runGeminiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl);
+    } catch (err) {
+      if (ac.signal.aborted) throw new Error('Stopped.', { cause: err });
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (controllers.get(req.thread) === ac) controllers.delete(req.thread);
+    }
+  }
+
+  return { id: opts.provider, checkStatus, runTurn, stop };
+}
+
+export type { AgentTurnUsage };

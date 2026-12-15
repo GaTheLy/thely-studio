@@ -3,7 +3,7 @@ import type { AgentProviderId } from '../../../src/domain/types';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
 export interface ProviderRegistry {
-  get(id: AgentProviderId | undefined): AgentProvider;
+  get(id: AgentProviderId | undefined, mode?: AgentMode): AgentProvider;
   checkStatus(id: AgentProviderId | undefined, mode: AgentMode): Promise<AgentStatus>;
   runTurn(id: AgentProviderId | undefined, req: AgentTurnRequest): Promise<AgentTurnResult>;
   stop(thread: string): void;
@@ -12,14 +12,19 @@ export interface ProviderRegistry {
 
 /**
  * Routes agent turns, stops, and status checks to the creator's chosen AI provider
- * (Claude Code, OpenAI Codex, or Google Antigravity).
+ * (Claude, OpenAI, or Gemini). When `mode === 'api-key'` and a direct HTTPS provider is
+ * registered, runs directly without requiring any terminal CLI binary.
  */
 export function createProviderRegistry(
   providers: Partial<Record<AgentProviderId, AgentProvider>>,
   fallbackId: AgentProviderId = 'claude',
+  directProviders: Partial<Record<AgentProviderId, AgentProvider>> = {},
 ): ProviderRegistry {
-  function get(id: AgentProviderId | undefined): AgentProvider {
+  function get(id: AgentProviderId | undefined, mode: AgentMode = 'plan'): AgentProvider {
     const key = id ?? fallbackId;
+    if (mode === 'api-key' && directProviders[key]) {
+      return directProviders[key];
+    }
     const p = providers[key] ?? providers[fallbackId];
     if (!p) throw new Error(`Agent provider "${key}" is not configured.`);
     return p;
@@ -27,16 +32,16 @@ export function createProviderRegistry(
 
   return {
     get,
-    checkStatus: (id, mode) => get(id).checkStatus(mode),
+    checkStatus: (id, mode) => get(id, mode).checkStatus(mode),
     runTurn(id, req) {
       // Stop any in-flight turn across all providers on this thread so two providers never race.
-      for (const p of Object.values(providers)) {
+      for (const p of [...Object.values(providers), ...Object.values(directProviders)]) {
         p?.stop(req.thread);
       }
-      return get(id).runTurn(req);
+      return get(id, req.mode).runTurn(req);
     },
     stop(thread: string) {
-      for (const p of Object.values(providers)) {
+      for (const p of [...Object.values(providers), ...Object.values(directProviders)]) {
         p?.stop(thread);
       }
     },

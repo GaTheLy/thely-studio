@@ -1,7 +1,10 @@
 import { isCdeCallMethod } from '../../src/api/bridge';
 import { createMockApi } from '../../src/api/mock';
-import type { AgentStatus, CdeApi, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus } from '../../src/api/types';
+import type { AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderKeyStatus } from '../../src/api/types';
+import type { AgentProviderId } from '../../src/domain/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { testDirectApiConnection } from './agent/directApiProvider';
+import type { ApiKeyStore } from './agent/keyStore';
 import type { AgentProvider } from './agent/provider';
 import { createProviderRegistry, type ProviderRegistry } from './agent/registry';
 import { serviceNow, serviceToday } from './clock';
@@ -44,6 +47,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   let capCutExporter = opts.exportCapCutFolder;
   let htmlPrinter = opts.printHtml;
   let screenshotPreparer = opts.prepareScreenshot;
+  let keyStore: ApiKeyStore | undefined;
   let phoneCompanion: {
     getStatus: () => PhoneSyncStatus;
     startPairing: () => Promise<PhonePairingInfo>;
@@ -80,6 +84,36 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       };
     },
     stopRealAgent: (thread) => registry?.stop(thread),
+    getProviderKeyStatus: async (provider: AgentProviderId): Promise<ProviderKeyStatus> => {
+      if (!keyStore) return { hasKey: false, source: 'none' };
+      const source = keyStore.getSource(provider);
+      return { hasKey: source !== 'none', source, masked: keyStore.maskedKey(provider) };
+    },
+    saveProviderApiKey: async (provider: AgentProviderId, apiKey: string): Promise<ProviderKeyStatus> => {
+      if (!keyStore) throw new Error('Keychain storage is only available in the Mac app.');
+      keyStore.setKey(provider, apiKey);
+      store.write((tx) => {
+        tx.db.settings = {
+          ...tx.db.settings,
+          agent: { ...tx.db.settings.agent, provider, mode: 'api-key', signedIn: true },
+        };
+      });
+      return { hasKey: true, source: 'keychain', masked: keyStore.maskedKey(provider) };
+    },
+    clearProviderApiKey: async (provider: AgentProviderId): Promise<void> => {
+      keyStore?.deleteKey(provider);
+    },
+    testProviderConnection: async (provider: AgentProviderId): Promise<ConnectionTestResult> => {
+      const { mode } = store.read().settings.agent;
+      if (mode === 'api-key') {
+        const key = keyStore?.getKey(provider);
+        if (!key) return { ok: false, detail: 'Paste and save an API key first.' };
+        return testDirectApiConnection(provider, key);
+      }
+      if (!registry) return { ok: true, detail: 'Mock agent ready.' };
+      const st = await registry.checkStatus(provider, mode);
+      return { ok: st.installed && st.signedIn, detail: st.detail };
+    },
     chooseFolder: (kind) => {
       if (!folderPicker) throw new Error('Folder picker is not available.');
       return folderPicker(kind);
@@ -162,6 +196,9 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     },
     setProviderRegistry(next: ProviderRegistry | undefined) {
       registry = next;
+    },
+    setKeyStore(next: ApiKeyStore | undefined) {
+      keyStore = next;
     },
     setPhoneCompanion(next: typeof phoneCompanion) {
       phoneCompanion = next;

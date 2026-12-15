@@ -68,8 +68,13 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                 <Message
                   role={m.role}
                   after={
-                    (changes.length > 0 || briefs.length > 0 || m.choice || (m.pitches && m.pitches.length > 0) || retryPrompt) && (
+                    (changes.length > 0 || briefs.length > 0 || m.choice || (m.pitches && m.pitches.length > 0) || retryPrompt || m.usage) && (
                       <>
+                        {m.usage && (
+                          <Text variant="caption" tone="faint" mono>
+                            {m.usage.inputTokens.toLocaleString()} in · {m.usage.outputTokens.toLocaleString()} out tokens{m.usage.model ? ` · ${m.usage.model}` : ''}
+                          </Text>
+                        )}
                         {retryPrompt && (
                           <div>
                             <Button size="sm" icon={RotateCw} disabled={working} onClick={() => send.mutate({ thread, text: retryPrompt })}>

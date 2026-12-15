@@ -15,7 +15,7 @@ import {
 } from '../../hooks/useDb';
 import { FootageSection, PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
-import { Button, DecisionCard, DecisionGroup, Input, ListGroup, Section, Text, Toggle } from '../../ui';
+import { Button, DecisionCard, DecisionGroup, Input, ListGroup, ProviderIcon, Section, Text, Toggle } from '../../ui';
 
 const KEY_HELP: Record<AgentProviderId, { placeholder: string; consoleUrl: string; consoleLabel: string }> = {
   claude: { placeholder: 'sk-ant-…', consoleUrl: 'https://console.anthropic.com/settings/keys', consoleLabel: 'console.anthropic.com' },
@@ -99,12 +99,13 @@ export function SetupTab({ settings }: { settings: Settings }) {
               value={p.id}
               checked={activeProvider === p.id}
               onChange={() => switchProvider(p.id)}
+              leading={<ProviderIcon provider={p.id} size={16} />}
               title={p.label}
               consequence={p.summary}
             />
           ))}
         </DecisionGroup>
-        <DecisionGroup legend="How do you want to connect? CDE never adds markup or sells credits—you use your own AI directly.">
+        <DecisionGroup legend="How do you want to connect? TheLy never adds markup or sells credits—you use your own AI directly.">
           <DecisionCard
             name="agent-mode"
             value="api-key"
@@ -136,13 +137,13 @@ export function SetupTab({ settings }: { settings: Settings }) {
                   </Text>
                 </span>
                 <div className="flex items-center gap-2">
-                  <Button size="sm" icon={CheckCircle2} disabled={testConn.isPending || !keyStatus.data?.hasKey} onClick={onTest}>
+                  <Button size="sm" icon={CheckCircle2} loading={testConn.isPending} disabled={testConn.isPending || !keyStatus.data?.hasKey} onClick={onTest}>
                     {testConn.isPending ? 'Testing…' : 'Test connection'}
                   </Button>
                   {keyStatus.data?.source === 'keychain' && (
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="destructive-ghost"
                       icon={Trash2}
                       disabled={clearKey.isPending}
                       onClick={() => clearKey.mutate(activeProvider, { onSuccess: () => { setTestResult(null); toast({ text: 'Removed saved API key.' }); } })}
@@ -163,7 +164,7 @@ export function SetupTab({ settings }: { settings: Settings }) {
                     onKeyDown={(e) => { if (e.key === 'Enter' && draftKey.trim()) onSaveKey(); }}
                   />
                 </div>
-                <Button size="sm" variant="primary" disabled={!draftKey.trim() || saveKey.isPending} onClick={onSaveKey}>
+                <Button size="sm" variant="primary" loading={saveKey.isPending} disabled={!draftKey.trim() || saveKey.isPending} onClick={onSaveKey}>
                   {saveKey.isPending ? 'Saving…' : 'Save key'}
                 </Button>
               </div>
@@ -188,8 +189,8 @@ export function SetupTab({ settings }: { settings: Settings }) {
                 {realAgent && agentStatus.data
                   ? agentStatus.data.detail
                   : agent.signedIn
-                    ? 'You signed in through the CLI itself. CDE never sees your login.'
-                    : 'Signed out. Sign in through your CLI once; CDE picks it up automatically.'}
+                    ? 'You signed in through the CLI itself. TheLy never sees your login.'
+                    : 'Signed out. Sign in through your CLI once; TheLy picks it up automatically.'}
               </Text>
               {realAgent ? (
                 <Button size="sm" disabled={agentStatus.isFetching} onClick={recheck}>
@@ -233,12 +234,12 @@ export function SetupTab({ settings }: { settings: Settings }) {
               </div>
             </ListGroup>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => reset.mutate('seed', { onSuccess: () => toast({ text: "Demo data is back to Mira's studio." }) })}>Reset demo data</Button>
-              <Button onClick={() => reset.mutate('empty', { onSuccess: () => navigate('/welcome') })}>Start empty</Button>
+              <Button variant="destructive-ghost" onClick={() => reset.mutate('seed', { onSuccess: () => toast({ text: "Demo data is back to Mira's studio." }) })}>Reset demo data</Button>
+              <Button variant="destructive-ghost" onClick={() => reset.mutate('empty', { onSuccess: () => navigate('/welcome') })}>Start empty</Button>
             </div>
             <Text variant="caption" tone="muted">
               {localApi.data?.running
-                ? 'Both replace everything saved in CDE. "Start empty" opens first run, as a new creator would see it.'
+                ? 'Both replace everything saved in TheLy. "Start empty" opens first run, as a new creator would see it.'
                 : 'Both replace everything in this browser. "Start empty" opens first run, as a new creator would see it.'}
             </Text>
           </div>

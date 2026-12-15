@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useMatches } from 'react-router';
 import { useDb } from '../hooks/useDb';
 import { useStoredFlag } from '../hooks/useStoredFlag';
-import { Button, TheLyLogo, Tooltip, TooltipProvider } from '../ui';
+import { Button, TheLyLogo, TooltipProvider } from '../ui';
 import { AgentPanel } from './AgentPanel';
 import { QuickSwitcher } from './QuickSwitcher';
 import { Sidebar } from './Sidebar';
@@ -25,6 +25,7 @@ export function AppShell() {
   const [agentOpen, setAgentOpen] = useStoredFlag('cde.layout.agent', !isNarrowViewport(1280));
   const [searchOpen, setSearchOpen] = useState(false);
   const showAgent = agentRoute && agentOpen;
+  const needsDesktopReopenBar = !sidebarOpen || (agentRoute && !agentOpen);
 
   // A new page starts at its top, not where the last one was scrolled to. A piece's tabs
   // (/pieces/:id/:tab) are the same page, so only the first two parts of the path count.
@@ -47,7 +48,7 @@ export function AppShell() {
     <TooltipProvider>
       <ToastHost>
         <div className="flex h-full flex-col bg-bg text-ink">
-          {/* Compact top utility bar on mobile / narrow viewports when sidebar is collapsed */}
+          {/* Compact top utility bar on mobile / narrow viewports */}
           <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-line bg-raised px-3 lg:hidden">
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" icon={PanelLeftOpen} aria-label="Show sidebar" onClick={() => setSidebarOpen(true)} />
@@ -78,24 +79,31 @@ export function AppShell() {
             )}
 
             {/* Main Studio Canvas (@container enables container-aware inner layouts) */}
-            <main ref={main} className="@container relative min-w-0 flex-1 overflow-auto bg-bg p-4 sm:p-6 lg:p-8">
-              {/* Desktop reopen triggers when rails are hidden */}
-              {!sidebarOpen && (
-                <div className="absolute top-3 left-3 z-10 hidden lg:block">
-                  <Tooltip content="Show sidebar" side="right">
-                    <Button variant="default" size="sm" icon={PanelLeftOpen} aria-label="Show sidebar" onClick={() => setSidebarOpen(true)} />
-                  </Tooltip>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg">
+              {/* Non-overlapping desktop reopen bar when either side rail is collapsed */}
+              {needsDesktopReopenBar && (
+                <div className="hidden shrink-0 items-center justify-between border-b border-line px-4 py-1.5 sm:px-6 lg:flex lg:px-8">
+                  <div>
+                    {!sidebarOpen && (
+                      <Button variant="ghost" size="sm" icon={PanelLeftOpen} onClick={() => setSidebarOpen(true)}>
+                        Show sidebar
+                      </Button>
+                    )}
+                  </div>
+                  <div>
+                    {agentRoute && !agentOpen && (
+                      <Button variant="ghost" size="sm" icon={PanelRightOpen} onClick={() => setAgentOpen(true)}>
+                        Agent
+                      </Button>
+                    )}
+                  </div>
                 </div>
               )}
-              {agentRoute && !agentOpen && (
-                <div className="absolute top-3 right-3 z-10 hidden xl:block">
-                  <Tooltip content="Show agent panel" side="left">
-                    <Button variant="default" size="sm" icon={PanelRightOpen} aria-label="Show agent panel" onClick={() => setAgentOpen(true)} />
-                  </Tooltip>
-                </div>
-              )}
-              <Outlet />
-            </main>
+
+              <main ref={main} className="@container relative min-w-0 flex-1 overflow-auto bg-bg p-4 sm:p-6 lg:p-8">
+                <Outlet />
+              </main>
+            </div>
 
             {/* Right Agent Panel: docked on >= xl, off-canvas drawer on < xl */}
             {showAgent && (

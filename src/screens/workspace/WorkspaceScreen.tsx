@@ -21,7 +21,7 @@ export function WorkspaceScreen() {
   if (moved) return <Navigate to={`/workspace/${moved}`} replace />;
   if (!TABS.some((t) => t.id === tab)) return <Navigate to="/workspace/content" replace />;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <PageHeader title="Workspace" />
       <Tabs label="Workspace" items={TABS.map((t) => ({ ...t, to: `/workspace/${t.id}` }))} />
       {!db.data ? <Skeleton rows={6} label="Loading workspace" /> : (

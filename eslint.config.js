@@ -14,7 +14,7 @@ const designRules = [
 ];
 
 export default tseslint.config(
-  { ignores: ['dist', 'out', 'node_modules'] },
+  { ignores: ['dist', 'out', 'release', 'node_modules'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   reactHooks.configs.flat.recommended,

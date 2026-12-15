@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { changesToday } from '../domain/changes';
 import { timePart } from '../domain/dates';
 import { AGENT_TOOLS } from '../domain/workspace';
-import { useDb, useToday, useUndoChange } from '../hooks/useDb';
+import { useAgentStatus, useDb, useToday, useUndoChange } from '../hooks/useDb';
 import { AgentCaret, Banner, EmptyState, Receipt, ReceiptList, Sheet } from '../ui';
 import { useChangeLink } from './useChangeLink';
 
 export function StatusBar() {
   const db = useDb();
+  const agentStatus = useAgentStatus();
   const today = useToday();
   const undo = useUndoChange();
   const link = useChangeLink();
@@ -18,12 +19,15 @@ export function StatusBar() {
   const lastResearch = db.data && Object.values(db.data.finds).filter((f) => f.kind === 'find').map((f) => f.savedAt).filter((t) => t.startsWith(today)).sort().pop();
   const sync = db.data?.settings.phone.lastSync;
 
+  const signedIn = agentStatus.data?.provider === 'claude' ? agentStatus.data.signedIn : db.data?.settings.agent.signedIn !== false;
+  const mode = db.data?.settings.agent.mode === 'api-key' ? 'API key' : 'your plan';
+
   return (
     <footer className="flex h-statusbar shrink-0 items-center gap-4 border-t border-line bg-raised px-3 font-mono text-caption text-ink-3">
       {!db.data ? <span aria-label="Loading">…</span> : (<>
       <span className="flex items-center gap-1.5 text-ink">
-        <span className={`size-1.5 rounded-full ${db.data?.settings.agent.signedIn === false ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
-        {db.data?.settings.agent.signedIn === false ? 'Claude Code · signed out' : `Claude Code · ${db.data?.settings.agent.mode === 'api-key' ? 'API key' : 'your plan'}`}
+        <span className={`size-1.5 rounded-full ${!signedIn ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
+        {!signedIn ? 'Claude Code · signed out' : `Claude Code · ${mode}`}
       </span>
       {lastResearch && <span>Research checked {timePart(lastResearch)}</span>}
       {db.data?.settings.advanced.showToolCount && <span>{AGENT_TOOLS.length} tools</span>}

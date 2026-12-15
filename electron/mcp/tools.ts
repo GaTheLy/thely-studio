@@ -1,0 +1,261 @@
+import { AGENT_TOOLS } from '../../src/domain/workspace';
+
+export type AgentToolName = (typeof AGENT_TOOLS)[number];
+
+export interface McpToolDef {
+  name: AgentToolName;
+  description: string;
+  inputSchema: {
+    type: 'object';
+    properties: Record<string, unknown>;
+    required?: string[];
+  };
+}
+
+const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
+  research_topic: {
+    description: 'Save a research brief (findings and sources) to Finds.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'The research question or topic.' },
+        findings: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Key findings grounded in real sources.',
+        },
+        sources: { type: 'array', items: { type: 'string' }, description: 'Source names or URLs.' },
+      },
+      required: ['question'],
+    },
+  },
+  save_find: {
+    description: 'Save an interesting link, trend, or observation to Finds.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        source: { type: 'string' },
+        why: { type: 'string', description: 'Why this fits the creator (grounded in data CDE has).' },
+        url: { type: 'string' },
+        topicId: { type: 'string' },
+      },
+      required: ['title'],
+    },
+  },
+  propose_plan: {
+    description: 'Propose a schedule of pieces for the week as an editable Proposal card. Never creates pieces directly (the creator approves first).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ideaIds: { type: 'array', items: { type: 'string' }, description: 'Optional idea IDs to include; omit to use unmade ideas in the bank.' },
+        weekStart: { type: 'string', description: 'Optional Monday ISO date (YYYY-MM-DD).' },
+      },
+    },
+  },
+  make_pieces: {
+    description: 'Create pieces in Queued only after the creator has explicitly approved a proposal.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rows: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              ideaId: { type: 'string' },
+              title: { type: 'string' },
+              format: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
+              platforms: { type: 'array', items: { type: 'string' } },
+              publishDate: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
+            },
+            required: ['ideaId', 'publishDate'],
+          },
+        },
+      },
+      required: ['rows'],
+    },
+  },
+  suggest_ideas: {
+    description: 'Add a new idea to the Ideas bank (or turn today’s finds into a suggested idea list).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Title of the idea to add. Omit to generate ideas from today’s finds.' },
+        suggestedFormat: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
+      },
+    },
+  },
+  write_brief: {
+    description: 'Append research sources and prep tasks to an existing idea.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ideaId: { type: 'string' },
+        sources: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, note: { type: 'string' }, url: { type: 'string' } }, required: ['title'] } },
+        prep: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, note: { type: 'string' }, url: { type: 'string' } }, required: ['text'] } },
+      },
+      required: ['ideaId'],
+    },
+  },
+  create_content: {
+    description: 'Draft a script for a piece whose script has no user edits yet. Never overwrites user-edited lines.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pieceId: { type: 'string' },
+        blocks: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              section: { type: 'string', description: 'Section heading text (leave audio empty for headings).' },
+              audio: { type: 'string' },
+              visual: { type: 'string' },
+            },
+          },
+        },
+      },
+      required: ['pieceId', 'blocks'],
+    },
+  },
+  add_output: {
+    description: 'Add another platform post (vertical cut, teaser, cross-post) to an existing piece.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pieceId: { type: 'string' },
+        platform: { type: 'string', enum: ['youtube', 'tiktok', 'reels', 'shorts', 'instagram', 'linkedin', 'medium'] },
+        kind: { type: 'string', enum: ['main', 'vertical-cut', 'teaser', 'text-post', 'crosspost'] },
+        label: { type: 'string' },
+        scheduledAt: { type: 'string', description: 'Local ISO date-time YYYY-MM-DDTHH:MM.' },
+      },
+      required: ['pieceId', 'platform'],
+    },
+  },
+  reschedule: {
+    description: 'Move a scheduled post (output) or work block to a new date/time. Respects days off unless allowDayOff is true.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['output', 'block'] },
+        id: { type: 'string' },
+        to: { type: 'string', description: 'YYYY-MM-DDTHH:MM for output, YYYY-MM-DD for block.' },
+        allowDayOff: { type: 'boolean' },
+      },
+      required: ['kind', 'id', 'to'],
+    },
+  },
+  save_draft: {
+    description: 'Draft or update a post’s caption/title (or fix teaser link order). Attaches a suggestion instead of overwriting user-edited fields.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        outputId: { type: 'string' },
+        caption: { type: 'string' },
+        title: { type: 'string' },
+        fixLinkOrder: { type: 'boolean' },
+      },
+      required: ['outputId'],
+    },
+  },
+  suggest_edit: {
+    description: 'Attach non-destructive rewrite suggestions to specific script blocks without changing user text.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pieceId: { type: 'string' },
+        edits: {
+          type: 'array',
+          items: { type: 'object', properties: { blockId: { type: 'string' }, text: { type: 'string' } }, required: ['blockId', 'text'] },
+        },
+      },
+      required: ['pieceId', 'edits'],
+    },
+  },
+  propose_variations: {
+    description: 'Propose hook options for a script or thumbnail concepts for a YouTube post.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pieceId: { type: 'string' },
+        kind: { type: 'string', enum: ['hooks', 'thumbnails'] },
+        options: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['pieceId'],
+    },
+  },
+  set_shot_list: {
+    description: 'Generate shots from script filming notes or add explicit shots to a piece.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pieceId: { type: 'string' },
+        shots: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              description: { type: 'string' },
+              framing: { type: 'string', enum: ['close-up', 'medium', 'wide', 'insert', 'screen'] },
+              line: { type: 'string' },
+              location: { type: 'string' },
+            },
+            required: ['description'],
+          },
+        },
+      },
+      required: ['pieceId'],
+    },
+  },
+  set_cut_list: {
+    description: 'Set the edit/cut order of shots for a piece.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pieceId: { type: 'string' },
+        shotIds: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['pieceId', 'shotIds'],
+    },
+  },
+  add_task: {
+    description: 'Add a task (e.g. after-posting link task or prep task) to a piece.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pieceId: { type: 'string' },
+        title: { type: 'string' },
+        due: { type: 'string', description: 'Optional ISO date-time YYYY-MM-DDTHH:MM.' },
+      },
+      required: ['pieceId', 'title'],
+    },
+  },
+  enter_results: {
+    description: 'Record 48-hour post results (views, likes, saves, comments, follows).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        outputId: { type: 'string' },
+        pieceId: { type: 'string' },
+        views: { type: 'number' },
+        likes: { type: 'number' },
+        saves: { type: 'number' },
+        comments: { type: 'number' },
+        follows: { type: 'number' },
+      },
+    },
+  },
+  get_analytics: {
+    description: 'Read computed insights and recorded post results from CDE (read-only; only real data CDE has).',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+};
+
+export const MCP_TOOLS: McpToolDef[] = AGENT_TOOLS.map((name) => ({
+  name,
+  ...TOOL_SPECS[name],
+}));

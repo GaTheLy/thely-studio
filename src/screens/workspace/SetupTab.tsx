@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AGENT_TOOLS } from '../../domain/workspace';
 import type { Settings } from '../../domain/types';
-import { useLocalApiStatus, useResetDemo, useUpdateSettings } from '../../hooks/useDb';
+import { useAgentStatus, useLocalApiStatus, useResetDemo, useUpdateSettings } from '../../hooks/useDb';
 import { FootageSection, PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
 import { Button, DecisionCard, DecisionGroup, ListGroup, Section, Text, Toggle } from '../../ui';
@@ -16,26 +16,48 @@ export function SetupTab({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
   const reset = useResetDemo();
   const localApi = useLocalApiStatus();
+  const agentStatus = useAgentStatus();
   const navigate = useNavigate();
   const toast = useToast();
   const [advanced, setAdvanced] = useState(false);
   const { agent, advanced: adv } = settings;
+  const realAgent = agentStatus.data?.provider === 'claude';
+
+  const switchMode = (mode: 'plan' | 'api-key') =>
+    update.mutate({ agent: { ...agent, mode } }, { onSuccess: () => void agentStatus.refetch() });
+
+  const recheck = () =>
+    void agentStatus.refetch().then((res) => {
+      if (res.data && res.data.signedIn !== agent.signedIn) {
+        update.mutate({ agent: { ...agent, signedIn: res.data.signedIn } });
+      }
+    });
 
   return (
     <div className="flex max-w-ideas flex-col gap-10">
       <Section title="How the agent runs">
         <DecisionGroup legend="CDE runs your own Claude Code. Which way do you pay for it?">
-          <DecisionCard name="agent-mode" value="plan" checked={agent.mode === 'plan'} onChange={() => update.mutate({ agent: { ...agent, mode: 'plan' } })} title="Your Claude plan" consequence="Uses the Claude subscription you already have. Nothing extra to set up." />
-          <DecisionCard name="agent-mode" value="api-key" checked={agent.mode === 'api-key'} onChange={() => update.mutate({ agent: { ...agent, mode: 'api-key' } })} title="API key" consequence="Pay per use. You set the key in Claude Code itself; CDE never stores it." />
+          <DecisionCard name="agent-mode" value="plan" checked={agent.mode === 'plan'} onChange={() => switchMode('plan')} title="Your Claude plan" consequence="Uses the Claude subscription you already have. Nothing extra to set up." />
+          <DecisionCard name="agent-mode" value="api-key" checked={agent.mode === 'api-key'} onChange={() => switchMode('api-key')} title="API key" consequence="Pay per use. You set ANTHROPIC_API_KEY in your shell or Claude Code; CDE never stores it." />
         </DecisionGroup>
         <ListGroup>
           <div className="flex items-center justify-between gap-4">
             <Text variant="small" tone="secondary">
-              {agent.signedIn ? 'You signed in through Claude Code itself. CDE never sees your login.' : 'Signed out. Open Claude Code and sign in there; CDE picks it up.'}
+              {realAgent && agentStatus.data
+                ? agentStatus.data.detail
+                : agent.signedIn
+                  ? 'You signed in through Claude Code itself. CDE never sees your login.'
+                  : 'Signed out. Open Claude Code and sign in there; CDE picks it up.'}
             </Text>
-            {agent.signedIn
-              ? <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: false } })}>Sign out</Button>
-              : <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: true } })}>I've signed in</Button>}
+            {realAgent ? (
+              <Button size="sm" disabled={agentStatus.isFetching} onClick={recheck}>
+                {agentStatus.isFetching ? 'Checking…' : 'Check again'}
+              </Button>
+            ) : agent.signedIn ? (
+              <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: false } })}>Sign out</Button>
+            ) : (
+              <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: true } })}>I've signed in</Button>
+            )}
           </div>
         </ListGroup>
       </Section>
@@ -57,7 +79,7 @@ export function SetupTab({ settings }: { settings: Settings }) {
                 {localApi.data?.running && localApi.data.port ? (
                   <>
                     <Text variant="small" mono>127.0.0.1:{localApi.data.port} · {localApi.data.toolCount} tools · token protected</Text>
-                    <Text variant="caption" tone="muted">Local API on your Mac only. Phase 3's cde-mcp connects here so Claude Code can run tools with Undo.</Text>
+                    <Text variant="caption" tone="muted">Local API on your Mac only. cde-mcp connects here so Claude Code can run tools with Undo.</Text>
                   </>
                 ) : (
                   <>

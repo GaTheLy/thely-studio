@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDay, timePart } from '../../domain/dates';
-import { useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
+import { useAgentActivity, useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
 import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
-import { Banner, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
+import { Banner, Button, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
 import { OverloadChoice } from './OverloadChoice';
@@ -23,6 +23,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   const today = useToday();
   const messages = useThread(thread);
   const state = useAgentState(thread);
+  const activity = useAgentActivity(thread);
   const progress = useResearchProgress(thread);
   const send = useSendMessage();
   const undo = useUndoChange();
@@ -97,7 +98,15 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
           })
         )}
         {progress.data && <ResearchCard progress={progress.data} stopping={stop.isPending} onStop={() => stop.mutate(thread)} />}
-        {working && !progress.data && <Text variant="small" tone="muted">The agent is working…</Text>}
+        {working && !progress.data && (
+          <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-card border border-line bg-raised px-3 py-2">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="size-2 shrink-0 animate-pulse rounded-full bg-ink-3" aria-hidden />
+              <Text variant="small" tone="secondary">{activity.data?.label ?? 'Thinking…'}</Text>
+            </span>
+            <Button size="sm" variant="ghost" disabled={stop.isPending} onClick={() => stop.mutate(thread)}>Stop</Button>
+          </div>
+        )}
         {error && <Banner>{error}</Banner>}
         </>)}
         <div ref={end} />

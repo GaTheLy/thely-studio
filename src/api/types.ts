@@ -17,9 +17,16 @@ export interface FirstRunAnswers {
 /** Live research, shown while it runs and never stored. */
 export interface ResearchProgress { question: string; pagesRead: number; sources: { name: string; done: boolean }[] }
 
+/** Live turn activity shown to the creator while the agent is working (never stored). */
+export interface AgentActivity {
+  phase: 'thinking' | 'tool' | 'writing';
+  label: string;
+}
+
 export type DbEvent =
   | { type: 'changed' }
   | { type: 'agent'; thread: string; state: 'idle' | 'working' }
+  | { type: 'activity'; thread: string; activity: AgentActivity | null }
   | { type: 'progress'; thread: string; progress: ResearchProgress | null };
 
 /** What the user can change on a row of the agent's proposal before approving it. */
@@ -37,6 +44,16 @@ export interface LocalApiStatus {
   running: boolean;
   port?: number;
   toolCount: number;
+}
+
+/** Live status of the active AI agent provider (Claude Code in Phase 3; mock in browser demo). */
+export interface AgentStatus {
+  provider: 'claude' | 'mock';
+  installed: boolean;
+  signedIn: boolean;
+  mode: 'plan' | 'api-key';
+  detail: string;
+  executablePath?: string;
 }
 
 /**
@@ -169,5 +186,6 @@ export interface CdeApi {
 
   // dev & local API status
   getLocalApiStatus(): Promise<LocalApiStatus>;
+  getAgentStatus(): Promise<AgentStatus>;
   resetDemo(mode: 'seed' | 'empty'): Promise<void>;
 }

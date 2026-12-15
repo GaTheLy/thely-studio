@@ -1,0 +1,27 @@
+appId: dev.cde.desktop
+productName: CDE
+directories:
+  output: release
+files:
+  - out/**/*
+  - electron/main/db/migrations/**/*
+  - package.json
+asarUnpack:
+  - out/main/mcp.mjs
+  - out/main/chunks/**/*
+  - electron/main/db/migrations/**/*
+  - node_modules/better-sqlite3/**/*
+  - node_modules/@anthropic-ai/claude-agent-sdk/**/*
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch:
+        - arm64
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+dmg:
+  artifactName: CDE-${version}-${arch}.dmg
+# Signing & notarisation activate automatically when CSC_LINK + APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID are set.

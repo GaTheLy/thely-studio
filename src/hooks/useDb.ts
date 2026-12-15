@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
-import type { RemovedRows } from '../api/types';
+import type { AgentActivity, RemovedRows } from '../api/types';
 import { applyItemOp, type ItemOp } from '../domain/items';
 import type { Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
@@ -28,9 +28,18 @@ export function useLocalApiStatus() {
   return useQuery({ queryKey: ['local-api'] as const, queryFn: () => api.getLocalApiStatus(), staleTime: Infinity });
 }
 
+export function useAgentStatus() {
+  return useQuery({ queryKey: ['agent-status'] as const, queryFn: () => api.getAgentStatus(), staleTime: 10_000 });
+}
+
 /** "idle" or "working" for a thread, pushed by the agent. */
 export function useAgentState(thread: string) {
   return useQuery({ queryKey: keys.agentState(thread), queryFn: () => 'idle' as 'idle' | 'working', initialData: 'idle', staleTime: Infinity });
+}
+
+/** Plain-English live step while a turn is running ("Thinking…", "Moving a post…", "Writing a reply…"). */
+export function useAgentActivity(thread: string) {
+  return useQuery({ queryKey: keys.activity(thread), queryFn: () => null as AgentActivity | null, initialData: null, staleTime: Infinity });
 }
 
 // Writes. The subscription in queryClient.ts invalidates after each one, so these only call the api.

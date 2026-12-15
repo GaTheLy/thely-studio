@@ -6,14 +6,14 @@ import { Button, Field, Input, ListGroup, Text } from '../../ui';
 export interface Draft { name: string; sources: string[] }
 
 /** A topic in plain words, then "Suggest sources" with Add or Skip for each. */
-export function TopicDraft({ value, onChange, label = 'What do you want to keep up with?' }: { value: Draft; onChange: (d: Draft) => void; label?: string }) {
+export function TopicDraft({ value, onChange, label = 'What do you want to keep up with?', language }: { value: Draft; onChange: (d: Draft) => void; label?: string; language?: string }) {
   const [suggested, setSuggested] = useState<string[]>([]);
   const visibleSuggested = value.name.trim() ? suggested : [];
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-end gap-2">
         <div className="flex-1"><Field label={label}><Input value={value.name} placeholder="Sourdough for beginners" onChange={(e) => { if (!e.target.value.trim()) setSuggested([]); onChange({ ...value, name: e.target.value }); }} /></Field></div>
-        <Button icon={Sparkles} disabled={!value.name.trim()} onClick={() => setSuggested(suggestSources(value.name))}>Suggest sources</Button>
+        <Button icon={Sparkles} disabled={!value.name.trim()} onClick={() => setSuggested(suggestSources(value.name, language))}>Suggest sources</Button>
       </div>
       {visibleSuggested.length > 0 && (
         <ListGroup>

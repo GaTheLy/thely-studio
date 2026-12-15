@@ -4,6 +4,7 @@ import { newId, type Store } from '../../../src/api/mock/store';
 import { serviceNow, serviceToday } from '../clock';
 import {
   discoverFeedUrl,
+  extractYouTubeChannelId,
   parseHnJson,
   parseRedditJson,
   parseRssOrAtom,
@@ -79,9 +80,12 @@ async function fetchTextSafe(
 async function fetchSourceItems(
   source: string,
   topicName: string,
-  opts: { timeoutMs: number; allowPrivateHosts?: boolean },
+  opts: { timeoutMs: number; allowPrivateHosts?: boolean; language?: string },
 ): Promise<FeedItem[]> {
-  const target = resolveSourceTarget(source, topicName, { allowPrivateHosts: opts.allowPrivateHosts });
+  const target = resolveSourceTarget(source, topicName, {
+    allowPrivateHosts: opts.allowPrivateHosts,
+    language: opts.language,
+  });
   if (!target) return [];
 
   const { text, finalUrl } = await fetchTextSafe(target.url, opts);
@@ -91,6 +95,13 @@ async function fetchSourceItems(
   }
   if (target.kind === 'hn') {
     return parseHnJson(JSON.parse(text) as unknown);
+  }
+  if (target.kind === 'youtube-channel') {
+    const channelId = extractYouTubeChannelId(text);
+    if (!channelId) return [];
+    const feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
+    const feedRes = await fetchTextSafe(feedUrl, opts);
+    return parseRssOrAtom(feedRes.text, target.label, feedRes.finalUrl);
   }
 
   const looksLikeFeed = /<(rss|feed|rdf:RDF)\b/i.test(text);
@@ -132,8 +143,12 @@ async function runCheck(
   store: Store,
   opts: { timeoutMs?: number; allowPrivateHosts?: boolean },
 ): Promise<ResearchCheckResult> {
-  const fetchOpts = { timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, allowPrivateHosts: opts.allowPrivateHosts };
   const db = store.read();
+  const fetchOpts = {
+    timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    allowPrivateHosts: opts.allowPrivateHosts,
+    language: db.settings.voice.language,
+  };
   const topics = Object.values(db.topics);
   if (topics.length === 0) {
     return { added: 0, checkedTopics: 0, errors: [] };

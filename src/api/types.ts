@@ -134,6 +134,8 @@ export interface CdeApi {
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
   /** Opens a native file picker for a finished video/photo export. `null` if cancelled. */
   chooseMediaFile(): Promise<{ name: string; path?: string } | null>;
+  /** Opens a native file picker for a voice reference document (.txt, .md, .srt, .vtt, .docx, .rtf). `null` if cancelled. */
+  chooseReferenceFile(): Promise<{ name: string; text: string } | null>;
   /** Saves an export (e.g. B-roll CSV or timeline XML) to disk in the Mac app, or downloads it in the browser demo. */
   saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
   /** Exports a CapCut-ready folder of numbered clip links + shot-map.txt in script order. */

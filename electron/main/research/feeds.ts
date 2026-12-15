@@ -9,7 +9,14 @@ export interface FeedItem {
 export type SourceTarget =
   | { kind: 'reddit'; url: string; label: string }
   | { kind: 'hn'; url: string; label: string }
+  | { kind: 'youtube-channel'; url: string; label: string }
   | { kind: 'feed'; url: string; label: string; discoverable?: boolean };
+
+function googleNewsLocaleParams(language?: string): string {
+  return language?.toLowerCase().startsWith('id')
+    ? 'hl=id&gl=ID&ceid=ID:id'
+    : 'hl=en-US&gl=US&ceid=US:en';
+}
 
 const MAX_TITLE = 180;
 const MAX_WHY = 280;
@@ -84,10 +91,32 @@ export function safeHttpUrl(raw: string | undefined, base?: string, opts: { allo
 export function resolveSourceTarget(
   rawSource: string,
   topicName = '',
-  opts: { allowPrivateHosts?: boolean } = {},
+  opts: { allowPrivateHosts?: boolean; language?: string } = {},
 ): SourceTarget | null {
   const s = rawSource.trim();
   if (!s) return null;
+
+  // YouTube channel ID URL -> native public Atom feed (zero API key)
+  const ytChannelId = /^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/channel\/(UC[A-Za-z0-9_-]{10,})/i.exec(s);
+  if (ytChannelId?.[1]) {
+    const cid = ytChannelId[1];
+    return {
+      kind: 'feed',
+      url: `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(cid)}`,
+      label: `YouTube (${cid.slice(0, 10)})`,
+    };
+  }
+
+  // YouTube @handle URL or bare @handle -> resolve channel_id from channel page, then fetch Atom feed
+  const ytHandle = /^(?:(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/)?@([A-Za-z0-9._-]{2,})\/?$/i.exec(s);
+  if (ytHandle?.[1]) {
+    const handle = ytHandle[1];
+    return {
+      kind: 'youtube-channel',
+      url: `https://www.youtube.com/@${encodeURIComponent(handle)}`,
+      label: `@${handle}`,
+    };
+  }
 
   // Reddit shorthand: r/Subreddit or reddit.com/r/Subreddit
   const sub = /^(?:https?:\/\/(?:www\.|old\.)?reddit\.com\/)?r\/([A-Za-z0-9_]+)/i.exec(s);
@@ -115,7 +144,7 @@ export function resolveSourceTarget(
     const q = gnews[1].trim();
     return {
       kind: 'feed',
-      url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`,
+      url: `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${googleNewsLocaleParams(opts.language)}`,
       label: `Google News: ${q}`,
     };
   }
@@ -139,9 +168,24 @@ export function resolveSourceTarget(
     : cleaned;
   return {
     kind: 'feed',
-    url: `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`,
+    url: `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&${googleNewsLocaleParams(opts.language)}`,
     label: s,
   };
+}
+
+/** Extracts a YouTube UC... channel_id from a channel HTML page so we can read its public Atom RSS feed. */
+export function extractYouTubeChannelId(html: string): string | undefined {
+  const patterns = [
+    /feeds\/videos\.xml\?channel_id=(UC[A-Za-z0-9_-]{10,})/i,
+    /<link\b[^>]*rel=["']canonical["'][^>]*href=["']https?:\/\/(?:www\.)?youtube\.com\/channel\/(UC[A-Za-z0-9_-]{10,})["']/i,
+    /"externalId"\s*:\s*"(UC[A-Za-z0-9_-]{10,})"/,
+    /"channelId"\s*:\s*"(UC[A-Za-z0-9_-]{10,})"/,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(html);
+    if (m?.[1]) return m[1];
+  }
+  return undefined;
 }
 
 /** Finds an RSS/Atom <link rel="alternate" ...> URL inside an HTML page. */
@@ -179,14 +223,15 @@ export function parseRssOrAtom(xml: string, sourceLabel: string, baseUrl?: strin
     let rawLink: string;
     if (isAtom) {
       const linkTag = /<link\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>/i.exec(block);
-      rawLink = linkTag?.[1] ?? '';
+      const ytVideoId = decodeEntities(tagText(block, 'yt:videoId')).trim();
+      rawLink = linkTag?.[1] ?? (ytVideoId ? `https://www.youtube.com/watch?v=${encodeURIComponent(ytVideoId)}` : '');
     } else {
       rawLink = decodeEntities(tagText(block, 'link')).trim();
     }
     const url = safeHttpUrl(rawLink, baseUrl);
 
     const desc = clipText(
-      tagText(block, isAtom ? 'summary' : 'description') || tagText(block, 'content'),
+      tagText(block, isAtom ? 'summary' : 'description') || tagText(block, 'media:description') || tagText(block, 'content'),
       MAX_WHY,
     );
     const pub = decodeEntities(tagText(block, isAtom ? 'updated' : 'pubDate') || tagText(block, 'published')).trim();

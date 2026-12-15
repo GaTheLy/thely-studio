@@ -32,6 +32,7 @@ export const PHONE_BLOCKED_METHODS = new Set<string>([
   'clearProviderApiKey',
   'testProviderConnection',
   'loginProviderCli',
+  'cancelProviderCliLogin',
 ]);
 
 const MIME_TYPES: Record<string, string> = {

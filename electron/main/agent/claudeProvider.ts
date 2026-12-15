@@ -80,6 +80,7 @@ export interface BuildQueryParams {
   mcpScriptPath: string;
   resumeSessionId?: string;
   claudePath?: string;
+  model?: string;
   abortController: AbortController;
 }
 
@@ -92,6 +93,7 @@ export function buildClaudeQueryOptions(params: BuildQueryParams): Options {
     abortController: params.abortController,
     ...(params.claudePath ? { pathToClaudeCodeExecutable: params.claudePath } : {}),
     ...(params.resumeSessionId ? { resume: params.resumeSessionId } : {}),
+    ...(params.model && params.model !== 'default' ? { model: params.model } : {}),
     systemPrompt: params.systemPrompt,
     allowedTools: CLAUDE_ALLOWED_TOOLS,
     disallowedTools: CLAUDE_DISALLOWED_TOOLS,
@@ -213,6 +215,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
         mcpScriptPath: opts.mcpScriptPath,
         resumeSessionId,
         claudePath,
+        model: req.model,
         abortController,
       });
 

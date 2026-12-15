@@ -79,8 +79,16 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       if (!registry) return undefined;
       const active = registry;
       return (thread, text, onActivity) => {
-        const { provider, mode } = store.read().settings.agent;
-        return active.runTurn(provider, { thread, prompt: text, mode, onActivity });
+        const { provider, mode, models, effort } = store.read().settings.agent;
+        const activeId = provider ?? 'claude';
+        return active.runTurn(activeId, {
+          thread,
+          prompt: text,
+          mode,
+          model: models?.[activeId],
+          effort,
+          onActivity,
+        });
       };
     },
     stopRealAgent: (thread) => registry?.stop(thread),

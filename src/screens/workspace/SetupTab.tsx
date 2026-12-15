@@ -1,8 +1,8 @@
 import { CheckCircle2, ChevronDown, ChevronRight, KeyRound, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { AGENT_PROVIDERS, AGENT_TOOLS } from '../../domain/workspace';
-import type { AgentProviderId, Settings } from '../../domain/types';
+import { AGENT_EFFORTS, AGENT_PROVIDERS, AGENT_TOOLS, modelsForProvider } from '../../domain/workspace';
+import type { AgentEffort, AgentProviderId, Settings } from '../../domain/types';
 import {
   useAgentStatus,
   useClearProviderApiKey,
@@ -39,6 +39,10 @@ export function SetupTab({ settings }: { settings: Settings }) {
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
   const { agent, advanced: adv } = settings;
   const activeProvider: AgentProviderId = agent.provider ?? 'claude';
+  const activeModel = agent.models?.[activeProvider] ?? 'default';
+  const activeEffort: AgentEffort = agent.effort ?? 'medium';
+  const modelOptions = modelsForProvider(activeProvider, agent.mode);
+  const [customModel, setCustomModel] = useState('');
   const keyStatus = useProviderKeyStatus(activeProvider);
   const saveKey = useSaveProviderApiKey();
   const clearKey = useClearProviderApiKey();
@@ -204,6 +208,83 @@ export function SetupTab({ settings }: { settings: Settings }) {
             </div>
           </ListGroup>
         )}
+
+        <ListGroup>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Text variant="small">Model</Text>
+              <div className="flex flex-wrap gap-1.5">
+                {modelOptions.map((opt) => (
+                  <Button
+                    key={opt.id}
+                    size="sm"
+                    variant={activeModel === opt.id ? 'primary' : 'default'}
+                    onClick={() =>
+                      update.mutate({
+                        agent: { ...agent, models: { ...(agent.models ?? {}), [activeProvider]: opt.id } },
+                      })
+                    }
+                  >
+                    {opt.label}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    aria-label="Custom model ID"
+                    placeholder={`Or enter custom model ID (current: ${activeModel})`}
+                    value={customModel}
+                    onChange={(e) => setCustomModel(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && customModel.trim()) {
+                        update.mutate({
+                          agent: { ...agent, models: { ...(agent.models ?? {}), [activeProvider]: customModel.trim() } },
+                        });
+                        setCustomModel('');
+                        toast({ text: `Model set to ${customModel.trim()}.` });
+                      }
+                    }}
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  disabled={!customModel.trim()}
+                  onClick={() => {
+                    const next = customModel.trim();
+                    if (!next) return;
+                    update.mutate({
+                      agent: { ...agent, models: { ...(agent.models ?? {}), [activeProvider]: next } },
+                    });
+                    setCustomModel('');
+                    toast({ text: `Model set to ${next}.` });
+                  }}
+                >
+                  Use ID
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Text variant="small">Reasoning effort</Text>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {AGENT_EFFORTS.map((e) => (
+                  <Button
+                    key={e.id}
+                    size="sm"
+                    variant={activeEffort === e.id ? 'primary' : 'default'}
+                    onClick={() => update.mutate({ agent: { ...agent, effort: e.id } })}
+                  >
+                    {e.label}
+                  </Button>
+                ))}
+                <Text variant="caption" tone="muted">
+                  {AGENT_EFFORTS.find((e) => e.id === activeEffort)?.note}
+                </Text>
+              </div>
+            </div>
+          </div>
+        </ListGroup>
       </Section>
 
       <PhoneSection settings={settings} />

@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { listeningLabel, MicButton, type Voice } from './MicButton';
 
@@ -16,6 +16,7 @@ export function Composer({
   disabled,
   initialText = '',
   voice,
+  footerRight,
 }: {
   onSend: (text: string) => void;
   onStop?: () => void;
@@ -26,6 +27,7 @@ export function Composer({
   disabled?: boolean;
   initialText?: string;
   voice?: Voice;
+  footerRight?: ReactNode;
 }) {
   const [text, setText] = useState(initialText);
   const send = () => {
@@ -53,6 +55,7 @@ export function Composer({
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-mono text-caption text-ink-3">{voice && voice.listening !== null ? `${listeningLabel(voice.listening)} Let go when you're done.` : context}</span>
         <div className="flex shrink-0 items-center gap-1">
+          {footerRight}
           {voice && <MicButton compact voice={voice} onHeard={(heard) => setText((t) => (t.trim() ? `${t.trimEnd()} ${heard}` : heard))} />}
           {working && onStop ? (
             <Button variant="destructive-ghost" size="sm" icon={Square} loading={stopping} aria-label="Stop agent" onClick={onStop} />

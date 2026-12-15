@@ -28,7 +28,13 @@ export function createProviderRegistry(
   return {
     get,
     checkStatus: (id, mode) => get(id).checkStatus(mode),
-    runTurn: (id, req) => get(id).runTurn(req),
+    runTurn(id, req) {
+      // Stop any in-flight turn across all providers on this thread so two providers never race.
+      for (const p of Object.values(providers)) {
+        p?.stop(req.thread);
+      }
+      return get(id).runTurn(req);
+    },
     stop(thread: string) {
       for (const p of Object.values(providers)) {
         p?.stop(thread);

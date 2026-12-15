@@ -26,7 +26,8 @@ describe('P3b.2 OpenAI CodexProvider', () => {
       mcpScriptPath: '/app/out/main/mcp.mjs',
       resumeSessionId: 'thread-abc',
     });
-    expect(resumed.slice(0, 3)).toEqual(['exec', 'resume', 'thread-abc']);
+    expect(resumed.slice(0, 2)).toEqual(['exec', 'resume']);
+    expect(resumed.slice(-2)).toEqual(['thread-abc', 'Thanks']);
   });
 
   it('parses Codex JSONL stream events into session IDs, live activities, and replies', () => {

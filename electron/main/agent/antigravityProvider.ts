@@ -74,10 +74,18 @@ export function buildAgyArgs(params: BuildAgyArgsParams): string[] {
   return args;
 }
 
+export function buildAgyEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const home = homedir();
+  const extra = [join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', join(home, '.npm-global', 'bin')];
+  const current = (baseEnv['PATH'] ?? '').split(':').filter(Boolean);
+  return { ...baseEnv, PATH: [...new Set([...current, ...extra])].join(':') };
+}
+
 export interface ParsedAgyEvent {
   sessionId?: string;
   activity?: AgentActivity;
   text?: string;
+  delta?: boolean;
   error?: string;
 }
 
@@ -118,12 +126,18 @@ export function parseAgyEventLine(line: string): ParsedAgyEvent | null {
     out.text = obj.result.trim();
     out.activity = { phase: 'writing', label: 'Writing a reply…' };
   } else if (obj.type === 'assistant' || obj.type === 'message') {
+    // Ignore echoed user/system messages so we never repeat the prompt back into the chat thread.
+    if (obj.role === 'user' || obj.role === 'system') return Object.keys(out).length > 0 ? out : null;
+    const isDelta = obj.delta === true;
     const msg = (obj.message && typeof obj.message === 'object' ? obj.message : obj) as Record<string, unknown>;
-    if (typeof msg.text === 'string' && msg.text.trim()) {
-      out.text = msg.text.trim();
+    if (msg.role === 'user' || msg.role === 'system') return Object.keys(out).length > 0 ? out : null;
+    if (typeof msg.text === 'string' && msg.text.length > 0) {
+      out.text = isDelta ? msg.text : msg.text.trim();
+      if (isDelta) out.delta = true;
       out.activity = { phase: 'writing', label: 'Writing a reply…' };
-    } else if (typeof msg.content === 'string' && msg.content.trim()) {
-      out.text = msg.content.trim();
+    } else if (typeof msg.content === 'string' && msg.content.length > 0) {
+      out.text = isDelta ? msg.content : msg.content.trim();
+      if (isDelta) out.delta = true;
       out.activity = { phase: 'writing', label: 'Writing a reply…' };
     } else if (Array.isArray(msg.content)) {
       const texts: string[] = [];
@@ -232,7 +246,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
         const child = spawn(agyPath, args, {
           cwd: opts.workspaceDir,
           stdio: ['ignore', 'pipe', 'pipe'],
-          env: process.env,
+          env: buildAgyEnv(),
         });
 
         const onAbort = () => child.kill('SIGTERM');
@@ -253,7 +267,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             if (!ev) continue;
             if (ev.sessionId) opts.store.setAgentSession(req.thread, 'antigravity', ev.sessionId);
             if (ev.activity) req.onActivity?.(ev.activity);
-            if (ev.text) finalText = ev.text;
+            if (ev.text) finalText = ev.delta ? finalText + ev.text : ev.text;
             if (ev.error) streamError = ev.error;
           }
         });
@@ -318,8 +332,11 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
     }
 
     const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+    if (abortController.signal.aborted) {
+      return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
+    }
     return {
-      text: finalText || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
+      text: finalText.trim() || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
       changeIds: afterChangeIds,
     };
   }

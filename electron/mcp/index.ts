@@ -49,7 +49,15 @@ export function createCdeMcpServer(opts: CreateCdeMcpOptions = {}): Server {
 
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const { name, arguments: rawArgs } = req.params;
+    // Product rule 4: nothing reaches the board without user approval on a Proposal card.
+    if (name === 'make_pieces') {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: 'Nothing reaches the board without approval. Use propose_plan first so the creator can approve it.' }],
+      };
+    }
     const args = rawArgs && typeof rawArgs === 'object' ? { ...(rawArgs as Record<string, unknown>) } : {};
+    delete args.approved;
     const thread = opts.thread ?? process.env['CDE_THREAD'];
     if (thread && !('thread' in args)) args.thread = thread;
     const silent = opts.silentReceipts ?? process.env['CDE_SILENT_RECEIPTS'] === '1';

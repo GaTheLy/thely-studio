@@ -40,6 +40,12 @@ describe('P3b.3 Google AntigravityProvider', () => {
       text: 'Suggested a new caption.',
       activity: { phase: 'writing', label: 'Writing a reply…' },
     });
+    expect(parseAgyEventLine('{"type":"message","role":"user","content":"Should be ignored"}')).toBeNull();
+    expect(parseAgyEventLine('{"type":"message","role":"assistant","content":"Hello ","delta":true}')).toEqual({
+      text: 'Hello ',
+      delta: true,
+      activity: { phase: 'writing', label: 'Writing a reply…' },
+    });
     expect(parseAgyEventLine('{"type":"error","message":"401 unauthorized"}')).toEqual({
       error: '401 unauthorized',
     });

@@ -24,7 +24,7 @@ describe('P4c.1 Phone Companion Server', () => {
     const pairing = await phone.startPairing();
     const port = phone.getPort();
     expect(port).toBeGreaterThan(0);
-    expect(pairing.qrSvg).toContain('<svg');
+    expect(pairing.qrDataUrl).toMatch(/^data:image\/png;base64,/);
     const code = new URL(pairing.url).searchParams.get('code');
     expect(code).toBeTruthy();
 
@@ -50,13 +50,28 @@ describe('P4c.1 Phone Companion Server', () => {
     const replay = await fetch(`${base}/pair?code=${encodeURIComponent(code ?? '')}`, { method: 'POST' });
     expect(replay.status).toBe(401);
 
-    // Phone-blocked method (resetDemo) returns 403
+    // Phone-blocked methods (resetDemo, readScreenshot) return 403
     const blocked = await fetch(`${base}/api/call`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie: cookieHeader },
       body: JSON.stringify({ method: 'resetDemo', args: ['empty'] }),
     });
     expect(blocked.status).toBe(403);
+
+    const blockedShot = await fetch(`${base}/api/call`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieHeader },
+      body: JSON.stringify({ method: 'readScreenshot', args: ['piece-1'] }),
+    });
+    expect(blockedShot.status).toBe(403);
+
+    // Non-JSON Content-Type rejected (cross-port CSRF guard)
+    const badCt = await fetch(`${base}/api/call`, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain', cookie: cookieHeader },
+      body: JSON.stringify({ method: 'getSnapshot', args: [] }),
+    });
+    expect(badCt.status).toBe(415);
 
     // Allowed method (createIdea) writes directly into Mac SQLite
     const created = await fetch(`${base}/api/call`, {

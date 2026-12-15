@@ -20,6 +20,7 @@ export const PHONE_BLOCKED_METHODS = new Set<string>([
   'saveExport',
   'exportCapCutFolder',
   'printHtml',
+  'readScreenshot',
   'resetDemo',
   'startPhonePairing',
   'unpairPhone',
@@ -42,6 +43,7 @@ const MIME_TYPES: Record<string, string> = {
 
 interface PersistedPhoneState {
   sessionToken: string;
+  port?: number;
   deviceName?: string;
   pairedAt: string;
 }
@@ -59,7 +61,13 @@ function parseCookie(header: string | undefined, name: string): string | undefin
     const idx = part.indexOf('=');
     if (idx < 0) continue;
     const k = part.slice(0, idx).trim();
-    if (k === name) return decodeURIComponent(part.slice(idx + 1).trim());
+    if (k === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return undefined;
+      }
+    }
   }
   return undefined;
 }
@@ -157,6 +165,7 @@ function loadState(statePath?: string): PersistedPhoneState | null {
     if (typeof parsed.sessionToken === 'string' && parsed.sessionToken.length >= 32) {
       return {
         sessionToken: parsed.sessionToken,
+        port: typeof parsed.port === 'number' && parsed.port > 0 && parsed.port < 65536 ? parsed.port : undefined,
         deviceName: typeof parsed.deviceName === 'string' ? parsed.deviceName : undefined,
         pairedAt: typeof parsed.pairedAt === 'string' ? parsed.pairedAt : new Date().toISOString(),
       };
@@ -195,10 +204,19 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
   const host = opts.host ?? '0.0.0.0';
   let server: Server | null = null;
   let port: number | undefined;
+  let preferredPort: number | undefined;
+  let listeningPromise: Promise<number> | null = null;
   let sessionToken: string | null = null;
   let pendingCode: { code: string; expiresAt: number } | null = null;
   let lastSyncTouchMs = 0;
-  const sseClients = new Set<ServerResponse>();
+  const sseCleanups = new Set<() => void>();
+
+  function disconnectAllSse() {
+    for (const cleanup of [...sseCleanups]) {
+      cleanup();
+    }
+    sseCleanups.clear();
+  }
 
   function isAuthenticated(req: IncomingMessage): boolean {
     if (!sessionToken) return false;
@@ -225,52 +243,62 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
       res.end('CDE phone UI is not built yet. Run npm run build:app.');
       return;
     }
-
-    const rootReal = realpathSync(opts.rendererDir);
-    const cleanPath = reqPath === '/' ? '/index.html' : reqPath;
-    const candidate = resolve(rootReal, `.${cleanPath}`);
-    if (!candidate.startsWith(rootReal + '/') && candidate !== rootReal) {
-      res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end('Forbidden');
+    if (reqPath.includes('\0')) {
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('Bad request');
       return;
     }
 
-    let filePath = candidate;
-    if (!existsSync(filePath) || !statSync(filePath).isFile()) {
-      // SPA fallback to index.html
-      filePath = join(rootReal, 'index.html');
-      if (!existsSync(filePath)) {
-        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-        res.end('Not found');
+    try {
+      const rootReal = realpathSync(opts.rendererDir);
+      const cleanPath = reqPath === '/' ? '/index.html' : reqPath;
+      const candidate = resolve(rootReal, `.${cleanPath}`);
+      if (!candidate.startsWith(rootReal + '/') && candidate !== rootReal) {
+        res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('Forbidden');
         return;
       }
-    }
 
-    const realFile = realpathSync(filePath);
-    if (!realFile.startsWith(rootReal + '/') && realFile !== rootReal) {
-      res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end('Forbidden');
-      return;
-    }
+      let filePath = candidate;
+      if (!existsSync(filePath) || !statSync(filePath).isFile()) {
+        // SPA fallback to index.html
+        filePath = join(rootReal, 'index.html');
+        if (!existsSync(filePath)) {
+          res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+          res.end('Not found');
+          return;
+        }
+      }
 
-    const ext = extname(realFile).toLowerCase();
-    const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
-    if (ext === '.html') {
-      const html = readFileSync(realFile, 'utf8').replace(
-        '</head>',
-        `<link rel="manifest" href="/manifest.webmanifest" /><script>window.__CDE_REMOTE__=true;</script></head>`,
-      );
-      res.writeHead(200, { 'content-type': mime, 'cache-control': 'no-store' });
-      res.end(html);
-      return;
-    }
+      const realFile = realpathSync(filePath);
+      if (!realFile.startsWith(rootReal + '/') && realFile !== rootReal) {
+        res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('Forbidden');
+        return;
+      }
 
-    const buf = readFileSync(realFile);
-    res.writeHead(200, {
-      'content-type': mime,
-      'cache-control': cleanPath.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-    });
-    res.end(buf);
+      const ext = extname(realFile).toLowerCase();
+      const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
+      if (ext === '.html') {
+        const html = readFileSync(realFile, 'utf8').replace(
+          '</head>',
+          `<link rel="manifest" href="/manifest.webmanifest" /><script>window.__CDE_REMOTE__=true;</script></head>`,
+        );
+        res.writeHead(200, { 'content-type': mime, 'cache-control': 'no-store' });
+        res.end(html);
+        return;
+      }
+
+      const buf = readFileSync(realFile);
+      res.writeHead(200, {
+        'content-type': mime,
+        'cache-control': cleanPath.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      });
+      res.end(buf);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('Not found');
+    }
   }
 
   async function handleRequest(req: IncomingMessage, res: ServerResponse) {
@@ -308,10 +336,11 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
       }
 
       pendingCode = null;
+      disconnectAllSse();
       sessionToken = randomBytes(32).toString('hex');
       const deviceName = guessDeviceName(req.headers['user-agent']);
       const now = serviceNow(service.store);
-      saveState(opts.statePath, { sessionToken, deviceName, pairedAt: now });
+      saveState(opts.statePath, { sessionToken, ...(port ? { port } : {}), deviceName, pairedAt: now });
       service.store.write((tx) => {
         tx.db.settings = {
           ...tx.db.settings,
@@ -347,28 +376,63 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
         connection: 'keep-alive',
       });
       res.write(': connected\n\n');
-      sseClients.add(res);
 
+      let closed = false;
       const unsub = service.store.subscribe((ev) => {
-        if (!res.writableEnded) {
+        if (closed || res.writableEnded) return;
+        try {
           res.write(`data: ${JSON.stringify(ev)}\n\n`);
+        } catch {
+          cleanup();
         }
       });
       const heartbeat = setInterval(() => {
-        if (!res.writableEnded) res.write(': ping\n\n');
+        if (closed || res.writableEnded) return;
+        try {
+          res.write(': ping\n\n');
+        } catch {
+          cleanup();
+        }
       }, 25_000);
 
-      req.on('close', () => {
+      function cleanup() {
+        if (closed) return;
+        closed = true;
         clearInterval(heartbeat);
         unsub();
-        sseClients.delete(res);
-      });
+        sseCleanups.delete(cleanup);
+        if (!res.writableEnded) {
+          try {
+            res.end();
+          } catch {
+            // Ignore
+          }
+        }
+      }
+
+      sseCleanups.add(cleanup);
+      req.on('close', cleanup);
+      res.on('close', cleanup);
       return;
     }
 
     // Authenticated API: typed CdeApi call
     if (req.method === 'POST' && url.pathname === '/api/call') {
       if (!isAuthenticated(req)) return sendJson(res, 401, { ok: false, error: 'Phone not paired.' });
+      const contentType = req.headers['content-type']?.toLowerCase() ?? '';
+      if (!contentType.startsWith('application/json')) {
+        return sendJson(res, 415, { ok: false, error: 'Content-Type must be application/json.' });
+      }
+      const origin = req.headers.origin;
+      if (origin && req.headers.host) {
+        try {
+          if (new URL(origin).host !== req.headers.host) {
+            return sendJson(res, 403, { ok: false, error: 'Cross-origin request rejected.' });
+          }
+        } catch {
+          return sendJson(res, 403, { ok: false, error: 'Invalid origin.' });
+        }
+      }
       let body: Record<string, unknown>;
       try {
         body = await readJsonBody(req);
@@ -398,45 +462,70 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
     sendJson(res, 404, { ok: false, error: 'Not found' });
   }
 
+  function bindServer(targetPort: number): Promise<Server> {
+    return new Promise((resolveListen, rejectListen) => {
+      const srv = createServer((req, res) => {
+        void handleRequest(req, res).catch(() => {
+          if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'Internal server error' });
+        });
+      });
+      srv.once('error', rejectListen);
+      srv.listen(targetPort, host, () => resolveListen(srv));
+    });
+  }
+
   async function ensureListening(): Promise<number> {
     if (server && port) return port;
-    const srv = createServer((req, res) => {
-      void handleRequest(req, res);
+    if (listeningPromise) return listeningPromise;
+
+    listeningPromise = (async () => {
+      let srv: Server;
+      if (preferredPort) {
+        try {
+          srv = await bindServer(preferredPort);
+        } catch {
+          srv = await bindServer(0);
+        }
+      } else {
+        srv = await bindServer(0);
+      }
+      const addr = srv.address();
+      if (!addr || typeof addr === 'string') {
+        srv.close();
+        throw new Error('Failed to bind phone companion server');
+      }
+      server = srv;
+      port = addr.port;
+      preferredPort = addr.port;
+      if (sessionToken) {
+        const current = loadState(opts.statePath);
+        if (current && current.port !== port) {
+          saveState(opts.statePath, { ...current, port });
+        }
+      }
+      return port;
+    })().finally(() => {
+      listeningPromise = null;
     });
-    await new Promise<void>((resolveListen, rejectListen) => {
-      srv.once('error', rejectListen);
-      srv.listen(0, host, () => resolveListen());
-    });
-    const addr = srv.address();
-    if (!addr || typeof addr === 'string') {
-      srv.close();
-      throw new Error('Failed to bind phone companion server');
-    }
-    server = srv;
-    port = addr.port;
-    return port;
+
+    return listeningPromise;
   }
 
   async function stopServer(): Promise<void> {
-    for (const client of sseClients) {
-      try {
-        client.end();
-      } catch {
-        // Ignore
-      }
-    }
-    sseClients.clear();
+    disconnectAllSse();
     if (!server) return;
     const s = server;
     server = null;
     port = undefined;
+    if (typeof s.closeAllConnections === 'function') s.closeAllConnections();
     await new Promise<void>((resolveClose) => s.close(() => resolveClose()));
   }
 
-  // Restore previously paired session automatically on startup.
+  // Restore previously paired session automatically on startup (reusing its saved port for Home Screen PWAs).
   const restored = loadState(opts.statePath);
   if (restored) {
     sessionToken = restored.sessionToken;
+    preferredPort = restored.port;
     void ensureListening().catch(() => undefined);
   }
 
@@ -459,11 +548,11 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
     const { lanIp, tailscaleIp } = detectLanAddresses();
     const url = `http://${lanIp}:${listeningPort}/pair?code=${code}`;
     const tailscaleUrl = tailscaleIp ? `http://${tailscaleIp}:${listeningPort}/pair?code=${code}` : undefined;
-    const qrSvg = await QRCode.toString(url, { type: 'svg', margin: 1, width: 180 });
+    const qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 180 });
     return {
       url,
       ...(tailscaleUrl ? { tailscaleUrl } : {}),
-      qrSvg,
+      qrDataUrl,
       expiresAt: new Date(expiresAt).toISOString(),
     };
   }

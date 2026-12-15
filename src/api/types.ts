@@ -74,7 +74,7 @@ export interface PhoneSyncStatus {
 export interface PhonePairingInfo {
   url: string;
   tailscaleUrl?: string;
-  qrSvg: string;
+  qrDataUrl: string;
   expiresAt: string;
 }
 

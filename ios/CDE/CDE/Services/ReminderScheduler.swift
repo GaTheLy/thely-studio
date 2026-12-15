@@ -2,8 +2,16 @@ import Foundation
 import UserNotifications
 
 enum ReminderScheduler {
-    static func requestPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    static func requestPermissionAndSync(db: CdeDb, today: String) async -> Bool {
+        let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        if granted {
+            sync(db: db, today: today)
+        }
+        return granted
+    }
+
+    static func clearAll() {
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
 
     /// Schedules local iOS notifications for upcoming posts with reminders set and shoot blocks.
@@ -17,6 +25,7 @@ enum ReminderScheduler {
 
             let fmt = DateFormatter()
             fmt.calendar = Calendar(identifier: .gregorian)
+            fmt.locale = Locale(identifier: "en_US_POSIX")
             fmt.dateFormat = "yyyy-MM-dd'T'HH:mm"
             let now = Date()
 

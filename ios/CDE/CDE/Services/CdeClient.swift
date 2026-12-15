@@ -14,6 +14,7 @@ final class CdeClient {
     var agentActivity: [String: String] = [:]
 
     private var sseTask: Task<Void, Never>?
+    private var syncTask: Task<Void, Never>?
 
     init() {
         credentials = KeychainStore.load()
@@ -27,6 +28,7 @@ final class CdeClient {
     static func localToday() -> String {
         let fmt = DateFormatter()
         fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.locale = Locale(identifier: "en_US_POSIX")
         fmt.dateFormat = "yyyy-MM-dd"
         return fmt.string(from: Date())
     }
@@ -43,11 +45,17 @@ final class CdeClient {
             throw CdeClientError.message("That doesn't look like a CDE pairing link.")
         }
 
-        let portPart = url.port.map { ":\($0)" } ?? ""
-        let baseURL = "\(scheme)://\(host)\(portPart)"
-        guard let pairURL = URL(string: "\(baseURL)/pair?code=\(code.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? code)") else {
+        var pairComps = URLComponents()
+        pairComps.scheme = scheme
+        pairComps.host = host
+        pairComps.port = url.port
+        pairComps.path = "/pair"
+        pairComps.queryItems = [URLQueryItem(name: "code", value: code)]
+        guard let pairURL = pairComps.url else {
             throw CdeClientError.message("Invalid pairing URL.")
         }
+        let portPart = url.port.map { ":\($0)" } ?? ""
+        let baseURL = "\(scheme)://\(host)\(portPart)"
 
         var req = URLRequest(url: pairURL)
         req.httpMethod = "POST"
@@ -79,18 +87,26 @@ final class CdeClient {
     }
 
     func unpairLocally() {
+        syncTask?.cancel()
+        syncTask = nil
         sseTask?.cancel()
         sseTask = nil
         KeychainStore.delete()
+        ReminderScheduler.clearAll()
         credentials = nil
         connected = false
+        agentWorking = [:]
+        agentActivity = [:]
         db = CdeDb()
     }
 
     func startSync() {
-        Task {
+        syncTask?.cancel()
+        syncTask = Task {
             await refresh()
-            startEventStream()
+            if !Task.isCancelled, credentials != nil {
+                startEventStream()
+            }
         }
     }
 
@@ -101,12 +117,14 @@ final class CdeClient {
         do {
             async let todayVal = fetchToday()
             let snap: CdeDb = try await call("getSnapshot", args: [])
+            guard credentials != nil else { return }
             db = snap
             if let t = await todayVal { today = t }
             connected = true
             errorMessage = nil
             ReminderScheduler.sync(db: snap, today: today)
         } catch let err as CdeClientError {
+            guard credentials != nil else { return }
             if case .unpaired = err {
                 unpairLocally()
                 errorMessage = "This iPhone was unpaired on your Mac. Scan a new QR code to reconnect."
@@ -114,7 +132,12 @@ final class CdeClient {
                 connected = false
                 errorMessage = err.localizedDescription
             }
+        } catch is DecodingError {
+            guard credentials != nil else { return }
+            connected = true
+            errorMessage = "Received an unexpected update format from your Mac. Try updating CDE."
         } catch {
+            guard credentials != nil else { return }
             connected = false
             errorMessage = "Couldn't reach your Mac. Make sure both devices are on the same Wi-Fi."
         }
@@ -190,13 +213,28 @@ final class CdeClient {
                 req.timeoutInterval = 60 * 60
 
                 do {
+                    let wasDisconnected = !self.connected
                     let (bytes, resp) = try await URLSession.shared.bytes(for: req)
-                    if let http = resp as? HTTPURLResponse, http.statusCode == 401 {
+                    guard let http = resp as? HTTPURLResponse else {
+                        self.connected = false
+                        try? await Task.sleep(for: .seconds(3))
+                        continue
+                    }
+                    if http.statusCode == 401 {
                         self.unpairLocally()
                         self.errorMessage = "This iPhone was unpaired on your Mac."
                         return
                     }
+                    guard http.statusCode == 200 else {
+                        self.connected = false
+                        try? await Task.sleep(for: .seconds(3))
+                        continue
+                    }
                     self.connected = true
+                    self.errorMessage = nil
+                    if wasDisconnected {
+                        await self.refresh()
+                    }
                     for try await line in bytes.lines {
                         if Task.isCancelled { return }
                         guard line.hasPrefix("data:") else { continue }
@@ -206,6 +244,7 @@ final class CdeClient {
                         else { continue }
                         await self.handleEvent(ev)
                     }
+                    self.connected = false
                 } catch {
                     self.connected = false
                 }

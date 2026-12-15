@@ -156,9 +156,13 @@ struct PieceDetailView: View {
                             if out.status != "posted" {
                                 Button {
                                     Task {
-                                        try? await client.callVoid("markPosted", args: [out.id])
-                                        UINotificationFeedbackGenerator().notificationOccurred(.success)
-                                        await client.refresh()
+                                        do {
+                                            try await client.callVoid("markPosted", args: [out.id])
+                                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                            await client.refresh()
+                                        } catch {
+                                            client.errorMessage = error.localizedDescription
+                                        }
                                     }
                                 } label: {
                                     Label("I posted it", systemImage: "checkmark.circle")

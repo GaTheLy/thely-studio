@@ -13,6 +13,24 @@ struct CdeDb: Codable {
     var ideas: [String: Idea] = [:]
     var changes: [String: AgentChange] = [:]
     var settings: Settings = Settings()
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        pieces = try c.decodeIfPresent([String: Piece].self, forKey: .pieces) ?? [:]
+        outputs = try c.decodeIfPresent([String: Output].self, forKey: .outputs) ?? [:]
+        blocks = try c.decodeIfPresent([String: WorkBlock].self, forKey: .blocks) ?? [:]
+        scripts = try c.decodeIfPresent([String: Script].self, forKey: .scripts) ?? [:]
+        shots = try c.decodeIfPresent([String: Shot].self, forKey: .shots) ?? [:]
+        topics = try c.decodeIfPresent([String: Topic].self, forKey: .topics) ?? [:]
+        finds = try c.decodeIfPresent([String: Find].self, forKey: .finds) ?? [:]
+        tasks = try c.decodeIfPresent([String: CdeTask].self, forKey: .tasks) ?? [:]
+        messages = try c.decodeIfPresent([String: ChatMessage].self, forKey: .messages) ?? [:]
+        ideas = try c.decodeIfPresent([String: Idea].self, forKey: .ideas) ?? [:]
+        changes = try c.decodeIfPresent([String: AgentChange].self, forKey: .changes) ?? [:]
+        settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
+    }
 }
 
 struct Piece: Codable, Identifiable, Hashable {
@@ -178,6 +196,15 @@ struct Settings: Codable {
     var studioName: String = "CDE"
     var phone: PhoneSettings = PhoneSettings()
     var agent: AgentSettings = AgentSettings()
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        studioName = try c.decodeIfPresent(String.self, forKey: .studioName) ?? "CDE"
+        phone = try c.decodeIfPresent(PhoneSettings.self, forKey: .phone) ?? PhoneSettings()
+        agent = try c.decodeIfPresent(AgentSettings.self, forKey: .agent) ?? AgentSettings()
+    }
 }
 
 struct PhoneSettings: Codable {

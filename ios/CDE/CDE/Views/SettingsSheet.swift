@@ -17,8 +17,9 @@ struct SettingsSheet: View {
 
                 Section("Reminders") {
                     Button("Enable post & shoot notifications") {
-                        ReminderScheduler.requestPermission()
-                        ReminderScheduler.sync(db: client.db, today: client.today)
+                        Task {
+                            _ = await ReminderScheduler.requestPermissionAndSync(db: client.db, today: client.today)
+                        }
                     }
                 }
 

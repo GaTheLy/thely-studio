@@ -65,12 +65,13 @@ export function canMoveStage(piece: Piece, to: Stage): boolean {
   return rank(to) < rank(piece.stage) || to === nextStage(piece);
 }
 
-export const tabOpen = (piece: Piece, tab: PieceTab) => rank(TAB_OPENS[tab]) <= rank(piece.stage);
-export const openTabs = (piece: Piece) => pieceTabs(piece).filter((t) => tabOpen(piece, t));
+/** Every applicable tab on a piece is open immediately (packaging-first: title, thumbnails & script before filming). */
+export const tabOpen = (piece: Piece, tab: PieceTab) => pieceTabs(piece).includes(tab);
+export const openTabs = (piece: Piece) => pieceTabs(piece);
 
-/** The tab a board card opens on: the newest one its stage opened. */
+/** The tab a board card opens on: the stage's primary tab so creators land where their work is. */
 export function defaultTab(piece: Piece): PieceTab {
-  return openTabs(piece).at(-1) ?? 'research';
+  return pieceTabs(piece).filter((t) => rank(TAB_OPENS[t]) <= rank(piece.stage)).at(-1) ?? 'research';
 }
 
 export const PLATFORM_NAMES: Record<Platform, string> = {

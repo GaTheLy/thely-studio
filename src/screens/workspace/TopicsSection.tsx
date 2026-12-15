@@ -52,7 +52,7 @@ export function TopicsSection({ db }: { db: Db }) {
                 <Td><EditableText label="Topic name" size="small" value={t.name} onCommit={(n) => n.trim() && upsert.mutate({ id: t.id, name: n.trim() })} /></Td>
                 <Td>
                   {editing === t.id ? (
-                    <TagEditor items={t.sources} label={`Add a source to ${t.name}`} addLabel="Add" placeholder="r/Breadit, a blog, a newsletter" onChange={(sources) => upsert.mutate({ id: t.id, name: t.name, sources })} />
+                    <TagEditor items={t.sources} label={`Add a source to ${t.name}`} addLabel="Add" placeholder="@channel, YouTube URL, blog, or Google News: topic" onChange={(sources) => upsert.mutate({ id: t.id, name: t.name, sources })} />
                   ) : (
                     <div className="flex flex-wrap gap-1.5">{t.sources.length ? t.sources.map((s) => <Chip key={s}>{s}</Chip>) : <Text as="span" variant="caption" tone="faint">Checks topic name</Text>}</div>
                   )}
@@ -71,7 +71,7 @@ export function TopicsSection({ db }: { db: Db }) {
           </Table>
         )}
         <div className="flex flex-col gap-3 pt-2">
-          <TopicDraft value={draft} onChange={setDraft} label="Add a topic" />
+          <TopicDraft value={draft} onChange={setDraft} label="Add a topic" language={db.settings.voice.language} />
           <div><Button disabled={!draft.name.trim()} onClick={add}>Add topic</Button></div>
         </div>
       </Section>

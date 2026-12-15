@@ -34,10 +34,31 @@ const SOURCES: [RegExp, string[]][] = [
   [/desk|home office|setup|workspace/i, ['r/battlestations', 'r/HomeOffice', 'Wirecutter']],
 ];
 
-/** Scripted "Suggest sources": public places that discuss the topic. The creator adds or skips each one. */
-export function suggestSources(topic: string): string[] {
+const ID_SOURCES: [RegExp, string[]][] = [
+  [/tech|gadget|phone|hp|laptop|app|software|ai|ml|coding|dev/i, ['Google News: teknologi', 'Hacker News', 'The Verge', 'https://www.youtube.com/@JagatReview']],
+  [/money|finance|uang|saham|invest|bisnis|cuan/i, ['Google News: keuangan', 'Google News: investasi Indonesia', 'CNBC Indonesia']],
+  [/cook|masak|resep|food|kuliner|kopi/i, ['Google News: kuliner', 'Serious Eats', 'Google News: resep']],
+  [/fit|gym|workout|lari|olahraga|sehat/i, ['Google News: kesehatan', 'Stronger by Science', 'Google News: olahraga']],
+];
+
+/** Default spoken words-per-second for script timing: Bahasa Indonesia words are longer (~2.1 wps vs 2.6 in English). */
+export function defaultWpsForLanguage(language?: string): number {
+  return language?.toLowerCase().startsWith('id') ? 2.1 : 2.6;
+}
+
+export function isIndonesianLanguage(language?: string): boolean {
+  return Boolean(language?.toLowerCase().startsWith('id'));
+}
+
+/** Scripted "Suggest sources": public places that discuss the topic. Avoids ISP-blocked Reddit defaults for Indonesian workspaces. */
+export function suggestSources(topic: string, language?: string): string[] {
   const t = topic.trim();
   if (!t) return [];
+  if (isIndonesianLanguage(language)) {
+    const knownId = ID_SOURCES.find(([re]) => re.test(t))?.[1];
+    if (knownId) return knownId;
+    return [`Google News: ${t}`, `"${t}" on YouTube`, 'Hacker News'];
+  }
   const known = SOURCES.find(([re]) => re.test(t))?.[1];
   if (known) return known;
   const slug = t.toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -49,18 +70,34 @@ export const shortNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? name
 
 /**
  * A brand voice from the first-run questions. The three words become the first rule;
- * a pasted sample sets how long sentences run. The creator answered, so it's theirs.
+ * a pasted sample sets sentence length AND is preserved verbatim in `samples` for agent style mimicry.
  */
-export function voiceFromAnswers(audience: string, words: string[], sample = ''): BrandVoice {
+export function voiceFromAnswers(
+  audience: string,
+  words: string[],
+  sample = '',
+  opts: { language?: string; register?: string } = {},
+): BrandVoice {
   const w = words.map((x) => x.trim().toLowerCase()).filter(Boolean);
   const rules: string[] = [];
   if (w.length) rules.push(`Sound ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1) ?? ''}` : w[0] ?? ''}.`);
-  const sentences = sample.split(/[.!?]+/).map((s) => s.trim()).filter(Boolean);
+  const trimmedSample = sample.trim();
+  const sentences = trimmedSample.split(/[.!?]+/).map((s) => s.trim()).filter(Boolean);
   if (sentences.length >= 2) {
     const avg = Math.round(sentences.reduce((n, s) => n + s.split(/\s+/).length, 0) / sentences.length);
     rules.push(`Keep sentences around ${avg} words, like your sample.`);
   }
-  return { audience: audience.trim(), rules, avoid: [], author: 'user', basedOn: null };
+  const samples = trimmedSample ? [trimmedSample.slice(0, 2000)] : [];
+  return {
+    audience: audience.trim(),
+    rules,
+    avoid: [],
+    author: 'user',
+    basedOn: null,
+    ...(opts.language ? { language: opts.language } : {}),
+    ...(opts.register?.trim() ? { register: opts.register.trim() } : {}),
+    ...(samples.length ? { samples } : {}),
+  };
 }
 
 export const AGENT_PROVIDERS: { id: AgentProviderId; label: string; shortLabel: string; summary: string }[] = [

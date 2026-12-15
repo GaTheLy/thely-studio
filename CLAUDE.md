@@ -4,6 +4,10 @@ CDE is a desktop app for content creators. It runs the creator's own Claude Code
 
 It is niche-agnostic. A baker, a fitness coach and a tech reviewer should all feel at home.
 
+## Status (15 Dec 2026)
+
+Phase 1 is done (M0–M9 and M8b, the phone app). Phase 2, the Mac app, is approved and not started: read `docs/HANDOVER.md` first, then `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. The phase 1 rules below stay in force until Phase 2's milestones replace them; update this file in P2.1.
+
 ## Current phase: frontend with a mock backend
 
 We are building the frontend first, running in the browser, against a fake backend that lives in memory. The goal is to get every flow right before any real backend, AI or desktop packaging exists.
@@ -115,5 +119,7 @@ These came out of two rounds of review with a working creator. Each one fixed a 
 - `docs/DOMAIN.md`: data model, derived rules, agent tools, seed data, mock agent behaviour
 - `docs/DESIGN.md`: tokens, type, components, patterns, copy
 - `docs/ROADMAP.md`: milestones for phase 1, and what comes after
+- `docs/HANDOVER.md`: where things stand, how the product owner likes to work, conventions that bit us, small items left
+- `docs/superpowers/specs/`: approved designs and their reasons; `docs/superpowers/plans/`: the plans that built them
 
 If the mockups and these docs disagree, the docs win.

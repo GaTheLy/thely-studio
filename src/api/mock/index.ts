@@ -25,6 +25,10 @@ export interface MockOptions {
   initial?: 'seed' | 'empty';
   /** Optional status provider for the local HTTP API (Mac app only). */
   getLocalApiStatus?: () => LocalApiStatus;
+  /** Optional native folder picker override (Electron main process). */
+  chooseFolder?: CdeApi['chooseFolder'];
+  /** Optional native save-export override (Electron main process). */
+  saveExport?: CdeApi['saveExport'];
 }
 
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
@@ -109,7 +113,15 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       return announce(pieceId, `I made shots from your filming notes: ${change.detail}. They're on the Shot list tab.`, change);
     }),
     // No mock delay first: the browser only opens its picker straight after the click.
-    chooseFolder: (kind: 'video' | 'photo') => chooseFolder(kind),
+    chooseFolder: (kind: 'video' | 'photo') => (opts.chooseFolder ? opts.chooseFolder(kind) : chooseFolder(kind)),
+    saveExport: async (file) => {
+      if (opts.saveExport) return opts.saveExport(file);
+      const url = URL.createObjectURL(new Blob([file.content], { type: file.mime }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: file.filename });
+      a.click();
+      URL.revokeObjectURL(url);
+      return { saved: true };
+    },
     fixLinkOrder: delayed((outputId: string) => {
       const change = fixLinkOrder(store, outputId);
       return announce(store.read().outputs[outputId]?.pieceId, `The ${change.summary} now ${change.detail.replace(', link task', ', and there is a task to add the link on')}.`, change);

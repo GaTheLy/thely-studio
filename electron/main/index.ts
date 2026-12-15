@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptio
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { createFileManager } from './files';
 import { startLocalHttpApi, type LocalHttpApi } from './httpApi';
 import { registerIpc } from './ipc';
 import { createCdeService } from './service';
@@ -126,6 +127,8 @@ void app.whenReady().then(async () => {
   const userData = app.getPath('userData');
   const dbPath = join(userData, 'cde.sqlite');
   const service = createCdeService({ dbPath, initial: 'empty' });
+  const files = createFileManager(service.store, { bookmarksPath: join(userData, 'folders.json') });
+  service.setFileHandlers({ chooseFolder: files.chooseFolder, saveExport: files.saveExport });
   const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
 
   let httpApi: LocalHttpApi | null = null;
@@ -139,6 +142,7 @@ void app.whenReady().then(async () => {
 
   app.on('will-quit', () => {
     disposeIpc();
+    files.close();
     void httpApi?.close();
     service.close();
   });

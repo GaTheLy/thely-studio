@@ -93,6 +93,8 @@ export interface CdeApi {
    * and dates only, nothing copied. `null` if closed without choosing. The caller saves it.
    */
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
+  /** Saves an export (e.g. B-roll CSV) to disk in the Mac app, or downloads it in the browser demo. */
+  saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
   setReminders(pieceId: ID): Promise<void>;
   markPosted(outputId: ID): Promise<void>;

@@ -39,6 +39,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   unlinkTake: true,
   matchFiles: true,
   chooseFolder: true,
+  saveExport: true,
   keepTake: true,
   setReminders: true,
   markPosted: true,
@@ -89,6 +90,8 @@ export interface CdeBridge {
   today(): ISODate;
   call<M extends CdeCallMethod>(method: M, args: Parameters<CdeApi[M]>): Promise<Awaited<ReturnType<CdeApi[M]>>>;
   on(listener: (event: DbEvent) => void): () => void;
+  /** Resolves a dropped File object to its real Mac path via Electron webUtils. */
+  pathForFile(file: File): string;
 }
 
 declare global {

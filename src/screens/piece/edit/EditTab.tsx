@@ -3,17 +3,11 @@ import { fmtDay } from '../../../domain/dates';
 import { brollCsv, brollRows, exportSlots, type BrollRow } from '../../../domain/edit';
 import { slipFor } from '../../../domain/slips';
 import type { Db, Piece } from '../../../domain/types';
-import { useToday, useUpdatePiece } from '../../../hooks/useDb';
+import { useSaveExport, useToday, useUpdatePiece } from '../../../hooks/useDb';
+import { useToast } from '../../../shell/Toasts';
 import { Button, EmptyState, FileDrop, Input, LinkButton, Section, Table, Td, Text, Th, Tr } from '../../../ui';
 import { SlipPanel } from './SlipPanel';
 import { FolderBar } from '../FolderBar';
-
-const download = (f: { filename: string; mime: string; content: string }) => {
-  const url = URL.createObjectURL(new Blob([f.content], { type: f.mime }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: f.filename });
-  a.click();
-  URL.revokeObjectURL(url);
-};
 
 /** Prints just the B-roll list, in a plain page of its own. */
 const printList = (title: string, rows: BrollRow[]) => {
@@ -31,6 +25,8 @@ const printList = (title: string, rows: BrollRow[]) => {
 export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   const today = useToday();
   const update = useUpdatePiece();
+  const saveExport = useSaveExport();
+  const toast = useToast();
   const slip = slipFor(db, today, piece.id);
   const rows = brollRows(db, piece.id);
 
@@ -56,7 +52,22 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
       <Section title="Hand-off">
         <Text variant="small" tone="muted">The B-roll list for whoever edits: each shot, where it goes and which take to use.</Text>
         <div className="flex flex-wrap items-center gap-2">
-          <Button icon={Download} disabled={rows.length === 0} onClick={() => download(brollCsv(piece, rows))}>Download the B-roll list</Button>
+          <Button
+            icon={Download}
+            disabled={rows.length === 0 || saveExport.isPending}
+            onClick={() =>
+              saveExport.mutate(brollCsv(piece, rows), {
+                onSuccess: (res) => {
+                  if (res.saved && res.path) {
+                    const name = res.path.split('/').pop() ?? res.path;
+                    toast({ text: `Saved ${name}.` });
+                  }
+                },
+              })
+            }
+          >
+            Download the B-roll list
+          </Button>
           <Button icon={Printer} disabled={rows.length === 0} onClick={() => printList(piece.title, rows)}>Print</Button>
         </div>
         <Text variant="caption" tone="muted">Timelines for CapCut, Premiere, Final Cut and Resolve come once CDE can read your footage.</Text>

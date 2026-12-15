@@ -44,8 +44,10 @@ export function AgentScreen() {
           <LinkButton to="?add=chat" variant="primary" size="lg">New chat</LinkButton>
         </div>
         <Text variant="small" tone="secondary">{asleep ? 'Mac asleep' : 'Mac awake'}</Text>
-        {/* Demo state in the mock db, so both windows agree. */}
-        <div><Button size="lg" onClick={() => sleep.mutate(!asleep)}>{asleep ? 'Demo: wake your Mac' : 'Demo: put your Mac to sleep'}</Button></div>
+        {/* Demo state in the mock db, shown only in dev mode. */}
+        {import.meta.env.DEV && (
+          <div><Button size="lg" onClick={() => sleep.mutate(!asleep)}>{asleep ? 'Demo: wake your Mac' : 'Demo: put your Mac to sleep'}</Button></div>
+        )}
       </div>
 
       {waiting.length === 0 && recent.length === 0 ? (

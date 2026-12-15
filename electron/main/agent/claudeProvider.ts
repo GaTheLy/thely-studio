@@ -1,13 +1,16 @@
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import type { AgentStatus } from '../../../src/api/types';
 import { AGENT_TOOLS } from '../../../src/domain/workspace';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
 import { activityForTool } from './activity';
 import { buildSystemPrompt } from './context';
+import { cacheClaudeCliModels } from './models';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
 export const CLAUDE_ALLOWED_TOOLS: string[] = [
@@ -49,11 +52,33 @@ export function findClaudeExecutable(env: NodeJS.ProcessEnv = process.env): stri
   return undefined;
 }
 
+const execFileAsync = promisify(execFile);
+
 export function hasClaudePlanCredentials(home: string = homedir()): boolean {
   return (
     existsSync(join(home, '.claude', '.credentials.json')) ||
     existsSync(join(home, '.claude.json'))
   );
+}
+
+/** Runs official `claude auth status` to verify live CLI login state (avoids stale ~/.claude.json false positives). */
+async function checkClaudeCliLoggedIn(claudePath: string): Promise<boolean> {
+  try {
+    const { stdout } = await execFileAsync(claudePath, ['auth', 'status'], {
+      env: buildClaudeEnv('plan') as NodeJS.ProcessEnv,
+      timeout: 4_000,
+    });
+    const match = /"loggedIn"\s*:\s*(true|false)/i.exec(stdout);
+    if (match?.[1]) return match[1].toLowerCase() === 'true';
+    return false;
+  } catch (err) {
+    const stdout = (err as { stdout?: unknown })?.stdout;
+    if (typeof stdout === 'string') {
+      const match = /"loggedIn"\s*:\s*(true|false)/i.exec(stdout);
+      if (match?.[1]) return match[1].toLowerCase() === 'true';
+    }
+    return false;
+  }
 }
 
 export function buildClaudeEnv(mode: AgentMode, baseEnv: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
@@ -80,6 +105,7 @@ export interface BuildQueryParams {
   mcpScriptPath: string;
   resumeSessionId?: string;
   claudePath?: string;
+  model?: string;
   abortController: AbortController;
 }
 
@@ -92,6 +118,7 @@ export function buildClaudeQueryOptions(params: BuildQueryParams): Options {
     abortController: params.abortController,
     ...(params.claudePath ? { pathToClaudeCodeExecutable: params.claudePath } : {}),
     ...(params.resumeSessionId ? { resume: params.resumeSessionId } : {}),
+    ...(params.model && params.model !== 'default' ? { model: params.model } : {}),
     systemPrompt: params.systemPrompt,
     allowedTools: CLAUDE_ALLOWED_TOOLS,
     disallowedTools: CLAUDE_DISALLOWED_TOOLS,
@@ -168,7 +195,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
           : 'No ANTHROPIC_API_KEY found in your environment. Set it in your shell or switch to your Claude plan.',
       };
     }
-    const signedIn = hasClaudePlanCredentials();
+    const signedIn = await checkClaudeCliLoggedIn(claudePath);
     return {
       provider: 'claude',
       installed: true,
@@ -176,8 +203,8 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       mode,
       executablePath: claudePath,
       detail: signedIn
-        ? 'You signed in through Claude Code itself. CDE never sees your login.'
-        : 'Signed out. Open Terminal, run `claude` to sign in, then press Check again.',
+        ? 'You signed in through Claude Code itself. TheLy never sees your login.'
+        : 'Signed out. Open Terminal, run `claude` to sign in, then press Recheck.',
     };
   }
 
@@ -203,7 +230,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
     const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
 
-    const execute = async (resumeSessionId: string | undefined): Promise<string> => {
+    const execute = async (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number }> => {
       const options = buildClaudeQueryOptions({
         thread: req.thread,
         mode: req.mode,
@@ -213,16 +240,36 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
         mcpScriptPath: opts.mcpScriptPath,
         resumeSessionId,
         claudePath,
+        model: req.model,
         abortController,
       });
 
       let text = '';
+      let inputTokens = 0;
+      let outputTokens = 0;
       const stream = query({ prompt: req.prompt, options });
+      if (req.mode === 'plan') {
+        void stream.supportedModels().then(cacheClaudeCliModels).catch(() => {});
+      }
       for await (const msg of stream) {
         if ('session_id' in msg && typeof msg.session_id === 'string' && msg.session_id) {
           opts.store.setAgentSession(req.thread, 'claude', msg.session_id);
         }
         if (msg.type === 'result') {
+          if ('usage' in msg && msg.usage && typeof msg.usage === 'object') {
+            const u = msg.usage as {
+              input_tokens?: unknown;
+              output_tokens?: unknown;
+              cache_read_input_tokens?: unknown;
+              cache_creation_input_tokens?: unknown;
+            };
+            const baseIn = typeof u.input_tokens === 'number' ? u.input_tokens : 0;
+            const cacheRead = typeof u.cache_read_input_tokens === 'number' ? u.cache_read_input_tokens : 0;
+            const cacheCreate = typeof u.cache_creation_input_tokens === 'number' ? u.cache_creation_input_tokens : 0;
+            const out = typeof u.output_tokens === 'number' ? u.output_tokens : 0;
+            inputTokens = Math.max(inputTokens, baseIn + cacheRead + cacheCreate);
+            outputTokens = Math.max(outputTokens, out);
+          }
           if ('is_error' in msg && msg.is_error) {
             const errMsg =
               'errors' in msg && Array.isArray(msg.errors) && msg.errors.length
@@ -262,19 +309,19 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
           }
         }
       }
-      return text;
+      return { text, inputTokens, outputTokens };
     };
 
     const resumeSessionId = opts.store.getAgentSession(req.thread, 'claude');
-    let finalText: string;
+    let runResult: { text: string; inputTokens: number; outputTokens: number };
     try {
       try {
-        finalText = await execute(resumeSessionId);
+        runResult = await execute(resumeSessionId);
       } catch (err) {
         // If resuming a stale/invalid session failed, clear it and retry once fresh.
         if (resumeSessionId && !abortController.signal.aborted) {
           opts.store.clearAgentSession(req.thread);
-          finalText = await execute(undefined);
+          runResult = await execute(undefined);
         } else {
           throw err;
         }
@@ -293,8 +340,14 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
 
     const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
     return {
-      text: finalText || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
+      text: runResult.text || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
       changeIds: afterChangeIds,
+      usage: {
+        inputTokens: runResult.inputTokens,
+        outputTokens: runResult.outputTokens,
+        provider: 'claude',
+        mode: req.mode,
+      },
     };
   }
 

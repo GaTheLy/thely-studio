@@ -33,7 +33,7 @@ export function PublishTab({ db, piece }: { db: Db; piece: Piece }) {
 
   return (
     <div className="flex max-w-doc flex-col gap-8">
-      <Banner icon={BellRing}>CDE doesn't post for you. At each time your phone gets a reminder with the video and caption ready to copy.</Banner>
+      <Banner icon={BellRing}>TheLy doesn't post for you. At each time your phone gets a reminder with the video and caption ready to copy.</Banner>
 
       {problems.map((p) => {
         const from = db.outputs[p.outputId];
@@ -79,7 +79,7 @@ export function PublishTab({ db, piece }: { db: Db; piece: Piece }) {
       </Section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" icon={BellRing} disabled={toRemind.length === 0 || remind.isPending} onClick={() => remind.mutate(piece.id, { onError })}>
+        <Button variant="primary" icon={BellRing} loading={remind.isPending} disabled={toRemind.length === 0 || remind.isPending} onClick={() => remind.mutate(piece.id, { onError })}>
           {toRemind.length === 0 ? (outputs.some((o) => o.status === 'reminder-set') ? 'Reminders are set' : 'Set reminders') : `Set ${toRemind.length} ${toRemind.length === 1 ? 'reminder' : 'reminders'}`}
         </Button>
         <Text as="span" variant="caption" tone="muted">{toRemind.length > 0 ? 'Each post goes on your phone\'s Today list at its time, and the piece moves to Scheduled.' : 'Press "I posted it" on each post once it is out.'}</Text>

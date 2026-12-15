@@ -1,56 +1,102 @@
 import type { LucideIcon } from 'lucide-react';
-import { CalendarDays, ChevronUp, Lightbulb, PanelLeftClose, Search, SlidersHorizontal, SquareKanban } from 'lucide-react';
-import { NavLink } from 'react-router';
+import { CalendarDays, Lightbulb, Moon, PanelLeftClose, Search, Settings, SlidersHorizontal, SquareKanban, Sun } from 'lucide-react';
+import { Link, NavLink } from 'react-router';
 import { boardColumns } from '../domain/board';
 import { toMake } from '../domain/ideas';
 import { useDb, useToday } from '../hooks/useDb';
-import { Button } from '../ui';
+import { useTheme } from '../hooks/useTheme';
+import { Kbd, TheLyLogo, Tooltip } from '../ui';
 
-function NavRow({ to, icon: Icon, label, count }: { to: string; icon: LucideIcon; label: string; count?: number }) {
+function NavRow({ to, icon: Icon, label, count, onNavigate }: { to: string; icon: LucideIcon; label: string; count?: number; onNavigate?: () => void }) {
   return (
     <NavLink
       to={to}
+      onClick={onNavigate}
       className={({ isActive }) =>
-        `flex h-9 items-center gap-2.5 rounded-control px-2.5 text-body ${
+        `pressable flex h-9 items-center gap-2.5 rounded-control px-2.5 text-small font-medium ${
           isActive ? 'bg-surface text-ink shadow-ring' : 'text-ink-2 hover:bg-hover hover:text-ink'
         }`
       }
     >
-      <Icon size={16} strokeWidth={1.75} aria-hidden />
-      <span className="flex-1">{label}</span>
-      {count !== undefined && <span className="font-mono text-caption text-ink-3">{count}</span>}
+      <Icon size={15} strokeWidth={1.75} aria-hidden />
+      <span className="flex-1 truncate">{label}</span>
+      {count !== undefined && <span className="font-mono text-caption tabular-nums text-ink-3">{count}</span>}
     </NavLink>
   );
 }
 
-export function Sidebar({ onClose }: { onClose: () => void }) {
+const FOOTER_ICON_CLASS =
+  'pressable flex size-7 cursor-pointer items-center justify-center rounded-chip text-ink-3 hover:bg-hover hover:text-ink';
+
+export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => void; onOpenSearch: () => void; onNavigate?: () => void }) {
   const today = useToday();
   const db = useDb();
-  // Ideas with nothing made yet.
+  const { theme, toggleTheme } = useTheme();
+
   const ideas = db.data && toMake(db.data).length;
   const onBoard = db.data && Object.values(boardColumns(Object.values(db.data.pieces), Object.values(db.data.outputs), today)).flat().length;
+
   return (
-    <nav aria-label="Main" className="flex w-sidebar shrink-0 flex-col gap-4 border-r border-line bg-raised p-3">
-      <div className="flex items-center gap-2 pt-0.5 pl-1.5">
-        <span className="flex size-6 items-center justify-center rounded-chip bg-ink text-surface" aria-hidden>
-          <ChevronUp size={14} strokeWidth={2.5} />
-        </span>
-        <span className="text-section text-ink">CDE</span>
-        {db.data && <span className="ml-auto truncate text-small text-ink-3">{db.data.settings.studioName}</span>}
-        <Button variant="ghost" size="sm" icon={PanelLeftClose} aria-label="Hide sidebar" onClick={onClose} />
+    <nav aria-label="Main" className="flex h-full w-sidebar shrink-0 flex-col gap-3 border-r border-line bg-raised p-3 pb-2">
+      {/* Brand header: [Ga] TheLy + Hide sidebar (matches top-left open button) */}
+      <div className="flex items-center gap-2 pt-0.5 pl-1">
+        <Link to="/ideas" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-0.5 pr-1 hover:opacity-90">
+          <TheLyLogo size={24} />
+          <div className="flex min-w-0 flex-col">
+            <span className="text-section leading-none tracking-tight text-ink">TheLy</span>
+            {db.data?.settings.studioName && (
+              <span className="truncate text-micro text-ink-3">{db.data.settings.studioName}</span>
+            )}
+          </div>
+        </Link>
+        <Tooltip content="Hide sidebar" side="bottom">
+          <button type="button" onClick={onClose} aria-label="Hide sidebar" className={FOOTER_ICON_CLASS}>
+            <PanelLeftClose size={15} strokeWidth={1.75} aria-hidden />
+          </button>
+        </Tooltip>
       </div>
-      {/* ponytail: search is spec'd only as "⌘K" in PRODUCT.md; disabled until a milestone defines it, so no shortcut is advertised */}
-      <button type="button" disabled aria-label="Search" className="flex h-9 items-center gap-2 rounded-control bg-surface px-2.5 text-body text-ink-3 shadow-ring">
-        <Search size={16} strokeWidth={1.75} aria-hidden />
-        <span className="flex-1 text-left">Search</span>
+
+      {/* Working Cmd+K Quick Switcher trigger */}
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        aria-label="Search pieces and ideas"
+        className="pressable flex h-9 cursor-pointer items-center gap-2 rounded-control bg-surface px-2.5 text-small text-ink-3 shadow-ring hover:bg-hover hover:text-ink"
+      >
+        <Search size={14} strokeWidth={1.75} aria-hidden />
+        <span className="flex-1 text-left">Search…</span>
+        <Kbd>⌘K</Kbd>
       </button>
-      <div className="flex flex-col gap-1">
-        <NavRow to="/ideas" icon={Lightbulb} label="Ideas" count={ideas} />
-        <NavRow to="/board" icon={SquareKanban} label="Board" count={onBoard} />
-        <NavRow to="/calendar" icon={CalendarDays} label="Calendar" />
+
+      {/* Primary navigation */}
+      <div className="flex flex-col gap-0.5">
+        <NavRow to="/ideas" icon={Lightbulb} label="Ideas" count={ideas} onNavigate={onNavigate} />
+        <NavRow to="/board" icon={SquareKanban} label="Board" count={onBoard} onNavigate={onNavigate} />
+        <NavRow to="/calendar" icon={CalendarDays} label="Calendar" onNavigate={onNavigate} />
+        <NavRow to="/workspace" icon={SlidersHorizontal} label="Workspace" onNavigate={onNavigate} />
       </div>
-      <div className="mt-auto">
-        <NavRow to="/workspace" icon={SlidersHorizontal} label="Workspace" />
+
+      {/* Ultra-minimal Orca-inspired bottom icon strip */}
+      <div className="mt-auto flex items-center justify-between border-t border-line pt-2">
+        <div className="flex items-center gap-1">
+          <Tooltip content="Workspace & AI setup" side="top">
+            <Link to="/workspace/setup" onClick={onNavigate} aria-label="Workspace & AI setup" className={FOOTER_ICON_CLASS}>
+              <Settings size={15} strokeWidth={1.75} aria-hidden />
+            </Link>
+          </Tooltip>
+        </div>
+        <div className="flex items-center gap-1">
+          <Tooltip content={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'} side="top">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+              className={FOOTER_ICON_CLASS}
+            >
+              {theme === 'dark' ? <Sun size={15} strokeWidth={1.75} aria-hidden /> : <Moon size={15} strokeWidth={1.75} aria-hidden />}
+            </button>
+          </Tooltip>
+        </div>
       </div>
     </nav>
   );

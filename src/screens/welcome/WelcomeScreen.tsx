@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, FileText, KeyRound, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, FileText, KeyRound, Moon, Sun, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { addDays } from '../../domain/dates';
@@ -16,7 +16,8 @@ import {
   useUpdateSettings,
 } from '../../hooks/useDb';
 import { useCreateIdea, useMakeIt } from '../../hooks/useIdeas';
-import { Button, DecisionCard, DecisionGroup, Field, Input, ListGroup, LoadError, PageHeader, Section, Skeleton, Text } from '../../ui';
+import { useTheme } from '../../hooks/useTheme';
+import { Button, DecisionCard, DecisionGroup, Field, Input, ListGroup, LoadError, PlatformIcon, ProviderIcon, Section, Skeleton, Text, TheLyLogo } from '../../ui';
 
 const KEY_HELP: Record<AgentProviderId, { placeholder: string; url: string; label: string }> = {
   claude: { placeholder: 'sk-ant-…', url: 'https://console.anthropic.com/settings/keys', label: 'console.anthropic.com' },
@@ -53,6 +54,7 @@ function Welcome({ settings }: { settings: Settings }) {
   const pickFile = useChooseReferenceFile();
   const saveKey = useSaveProviderApiKey();
   const testConn = useTestProviderConnection();
+  const { theme, toggleTheme } = useTheme();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const activeProvider: AgentProviderId = settings.agent.provider ?? 'claude';
@@ -162,23 +164,56 @@ function Welcome({ settings }: { settings: Settings }) {
     }
   };
 
+  const stepLabels = ['Connect AI', 'Seed voice', 'First piece'] as const;
+
   return (
     <main className="h-full overflow-auto bg-bg">
-      <div className="mx-auto flex max-w-ideas flex-col gap-8 p-8 pb-16">
+      <div className="mx-auto flex max-w-ideas flex-col gap-6 p-6 pb-16 sm:p-8">
+        {/* Hero lockup + theme toggle + skip */}
         <div className="flex items-start justify-between gap-4">
-          <PageHeader
-            title="Welcome to CDE"
-            subtitle={`Step ${step} of 3 · ${step === 1 ? 'Connect your AI' : step === 2 ? 'Seed your voice' : 'Start your first video'}`}
-          />
-          <Button variant="ghost" size="sm" disabled={finish.isPending || submitting} onClick={() => void onSkip()}>
-            Skip for now
-          </Button>
+          <div className="flex items-center gap-3">
+            <TheLyLogo size={36} />
+            <div className="flex flex-col gap-0.5">
+              <h1 className="text-page tracking-tight text-ink">Welcome to TheLy</h1>
+              <Text variant="small" tone="muted">
+                Step {step} of 3 · {stepLabels[step - 1]}
+              </Text>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={theme === 'dark' ? Sun : Moon}
+              aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+              onClick={toggleTheme}
+            />
+            <Button variant="ghost" size="sm" disabled={finish.isPending || submitting} onClick={() => void onSkip()}>
+              Skip for now
+            </Button>
+          </div>
+        </div>
+
+        {/* 3-step studio progress bar */}
+        <div className="grid grid-cols-3 gap-2" aria-label="Onboarding progress">
+          {stepLabels.map((label, idx) => {
+            const num = (idx + 1) as 1 | 2 | 3;
+            const active = num <= step;
+            return (
+              <div key={label} className="flex flex-col gap-1.5">
+                <span className={`h-1 rounded-full transition-colors ${active ? 'bg-cta' : 'bg-sunken'}`} />
+                <span className={`font-mono text-micro ${num === step ? 'font-medium text-ink' : 'text-ink-3'}`}>
+                  {num}. {label}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         {step === 1 && (
           <div className="flex flex-col gap-6">
             <Section title="Choose your AI provider">
-              <DecisionGroup legend="Bring your own AI. CDE never charges markups or sells credits.">
+              <DecisionGroup legend="Bring your own AI. TheLy never charges markups or sells credits.">
                 {AGENT_PROVIDERS.map((p) => (
                   <DecisionCard
                     key={p.id}
@@ -186,6 +221,7 @@ function Welcome({ settings }: { settings: Settings }) {
                     value={p.id}
                     checked={activeProvider === p.id}
                     onChange={() => switchProvider(p.id)}
+                    leading={<ProviderIcon provider={p.id} size={16} />}
                     title={p.label}
                     consequence={p.summary}
                   />
@@ -235,7 +271,7 @@ function Welcome({ settings }: { settings: Settings }) {
                           onKeyDown={(e) => { if (e.key === 'Enter' && draftKey.trim()) onSaveAndTest(); }}
                         />
                       </div>
-                      <Button size="sm" variant="primary" disabled={!draftKey.trim() || saveKey.isPending || testConn.isPending} onClick={onSaveAndTest}>
+                      <Button size="sm" variant="primary" loading={saveKey.isPending || testConn.isPending} disabled={!draftKey.trim() || saveKey.isPending || testConn.isPending} onClick={onSaveAndTest}>
                         {saveKey.isPending || testConn.isPending ? 'Testing…' : 'Save & test'}
                       </Button>
                       {keyStatus.data?.hasKey && !draftKey.trim() && (
@@ -336,7 +372,7 @@ function Welcome({ settings }: { settings: Settings }) {
             </Section>
 
             <Section title="YouTube channel to watch (optional)">
-              <Field label="Your channel or a favorite reference channel" hint="Paste @handle or a YouTube channel URL. CDE pulls new videos via public RSS.">
+              <Field label="Your channel or a favorite reference channel" hint="Paste @handle or a YouTube channel URL. TheLy pulls new videos via public RSS.">
                 <Input value={youtubeChannel} placeholder="@JagatReview or https://www.youtube.com/@..." onChange={(e) => setYoutubeChannel(e.target.value)} />
               </Field>
             </Section>
@@ -366,6 +402,7 @@ function Welcome({ settings }: { settings: Settings }) {
                     value={f.id}
                     checked={firstFormat === f.id}
                     onChange={() => setFirstFormat(f.id)}
+                    leading={f.platforms[0] ? <PlatformIcon platform={f.platforms[0]} size={15} /> : undefined}
                     title={f.title}
                     consequence={f.consequence}
                   />
@@ -375,7 +412,7 @@ function Welcome({ settings }: { settings: Settings }) {
 
             <div className="flex items-center justify-between gap-3">
               <Button variant="ghost" icon={ArrowLeft} onClick={() => setStep(2)}>Back</Button>
-              <Button variant="primary" disabled={submitting || finish.isPending} onClick={() => void onFinish()}>
+              <Button variant="primary" loading={submitting || finish.isPending} disabled={submitting || finish.isPending} onClick={() => void onFinish()}>
                 {submitting ? 'Setting up…' : firstTitle.trim() ? 'Create piece & open studio' : 'Open Ideas'}
               </Button>
             </div>

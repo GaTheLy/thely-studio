@@ -12,8 +12,8 @@ const MAX_TOOL_STEPS = 8;
 const TIMEOUT_MS = 90_000;
 
 export const DIRECT_API_MODELS: Record<AgentProviderId, string> = {
-  claude: process.env.CDE_ANTHROPIC_MODEL || 'claude-sonnet-4-5',
-  codex: process.env.CDE_OPENAI_MODEL || 'gpt-4.1',
+  claude: process.env.CDE_ANTHROPIC_MODEL || 'claude-sonnet-5-5',
+  codex: process.env.CDE_OPENAI_MODEL || 'gpt-6.2-sol',
   antigravity: process.env.CDE_GEMINI_MODEL || 'gemini-2.5-flash',
 };
 
@@ -121,6 +121,16 @@ async function runAnthropicTurn(
 
   for (let step = 0; step < MAX_TOOL_STEPS; step++) {
     req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
+    const body: Record<string, unknown> = {
+      model,
+      max_tokens: req.effort === 'high' ? 8192 : req.effort === 'low' ? 2048 : 4096,
+      system,
+      tools,
+      messages,
+    };
+    if (req.effort === 'high' && /sonnet|opus/i.test(model)) {
+      body.thinking = { type: 'enabled', budget_tokens: 4096 };
+    }
     const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       signal,
@@ -129,13 +139,7 @@ async function runAnthropicTurn(
         'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
       },
-      body: JSON.stringify({
-        model,
-        max_tokens: 4096,
-        system,
-        tools,
-        messages,
-      }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`Anthropic API error: ${await readErrorMessage(res)}`);
 
@@ -209,6 +213,10 @@ async function runOpenAiTurn(
 
   for (let step = 0; step < MAX_TOOL_STEPS; step++) {
     req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
+    const oaiBody: Record<string, unknown> = { model, messages, tools };
+    if (req.effort && /^(o1|o3|o4)/i.test(model)) {
+      oaiBody.reasoning_effort = req.effort;
+    }
     const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       signal,
@@ -216,11 +224,7 @@ async function runOpenAiTurn(
         'content-type': 'application/json',
         authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        messages,
-        tools,
-      }),
+      body: JSON.stringify(oaiBody),
     });
     if (!res.ok) throw new Error(`OpenAI API error: ${await readErrorMessage(res)}`);
 
@@ -296,15 +300,20 @@ async function runGeminiTurn(
 
   for (let step = 0; step < MAX_TOOL_STEPS; step++) {
     req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
+    const gemBody: Record<string, unknown> = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents,
+      tools: [{ functionDeclarations }],
+    };
+    if (req.effort && /gemini-2\.5/i.test(model)) {
+      const budget = req.effort === 'low' ? 0 : req.effort === 'high' ? 8192 : 2048;
+      gemBody.generationConfig = { thinkingConfig: { thinkingBudget: budget } };
+    }
     const res = await fetchImpl(endpoint, {
       method: 'POST',
       signal,
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents,
-        tools: [{ functionDeclarations }],
-      }),
+      body: JSON.stringify(gemBody),
     });
     if (!res.ok) throw new Error(`Gemini API error: ${await readErrorMessage(res)}`);
 
@@ -450,7 +459,7 @@ export function createDirectApiProvider(opts: {
 
     try {
       const system = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
-      const model = DIRECT_API_MODELS[opts.provider];
+      const model = req.model && req.model !== 'default' ? req.model : DIRECT_API_MODELS[opts.provider];
       if (opts.provider === 'claude') {
         return await runAnthropicTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl);
       }

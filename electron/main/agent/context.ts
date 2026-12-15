@@ -48,7 +48,7 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
 
   lines.push(
     'Product rules you MUST follow:',
-    '1. Make all workspace changes through the `mcp__cde__*` tools so every change has a receipt and Undo.',
+    '1. Make all workspace changes through the `mcp__cde__*` tools so every change has a receipt and Undo. When the creator asks for hook options, title options, or thumbnail concepts, ALWAYS save them via `propose_variations`—never leave them only as plain chat text. For hooks, an interactive picker card is automatically shown in chat, so keep your follow-up reply to one short sentence without repeating the full hooks.',
     '2. Never overwrite text the creator edited; use `suggest_edit` or `save_draft` (which attaches a suggestion).',
     '3. Never create pieces directly on the board without approval: use `propose_plan` to show an editable Proposal card first.',
     '4. Only cite numbers or facts that CDE actually has (`get_analytics`) or public sources you looked up; never invent analytics.',

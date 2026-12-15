@@ -1,6 +1,6 @@
 import type { AgentChange, AgentProviderId, ChatMessage, ISODate, ISODateTime } from '../../domain/types';
-import { AGENT_TOOLS } from '../../domain/workspace';
-import type { AgentActivity, AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderKeyStatus, ResearchCheckResult } from '../types';
+import { AGENT_TOOLS, modelsForProvider, type ModelOption } from '../../domain/workspace';
+import type { AgentActivity, AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderFullStatus, ProviderKeyStatus, ResearchCheckResult } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -33,10 +33,14 @@ export interface MockOptions {
   /** Optional real agent stop handler. */
   stopRealAgent?: (thread: string) => void;
   /** Optional BYO-AI API key handlers (Electron safeStorage Keychain). */
+  getAllProviderStatuses?: () => Promise<Record<AgentProviderId, ProviderFullStatus>>;
   getProviderKeyStatus?: (provider: AgentProviderId) => Promise<ProviderKeyStatus>;
   saveProviderApiKey?: (provider: AgentProviderId, apiKey: string) => Promise<ProviderKeyStatus>;
   clearProviderApiKey?: (provider: AgentProviderId) => Promise<void>;
   testProviderConnection?: (provider: AgentProviderId) => Promise<ConnectionTestResult>;
+  loginProviderCli?: (provider: AgentProviderId) => Promise<ConnectionTestResult>;
+  cancelProviderCliLogin?: (provider: AgentProviderId) => Promise<void>;
+  listProviderModels?: (provider: AgentProviderId, force?: boolean) => Promise<ModelOption[]>;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native media file picker override (Electron main process). */
@@ -287,6 +291,11 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     sendMessage: delayed((thread: string, text: string) => {
       const asleep = !!store.read().meta.macAsleep;
       store.write((tx) => {
+        for (const m of Object.values(tx.db.messages)) {
+          if (m.thread === thread && m.hookPicker && !m.hookPicker.resolved) {
+            tx.update('messages', m.id, { hookPicker: { ...m.hookPicker, resolved: 'dismissed' } });
+          }
+        }
         const id = newId('msg');
         tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: getNow(), ...(asleep && { waiting: true as const }) });
       });
@@ -297,6 +306,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
         activeTurn.set(thread, turnId);
         const isCurrent = () => activeTurn.get(thread) === turnId;
         void (async () => {
+          const beforeMsgIds = new Set(Object.keys(store.read().messages));
           store.emit({ type: 'agent', thread, state: 'working' });
           store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label: 'Thinking…' } });
           try {
@@ -305,13 +315,27 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
             });
             if (isCurrent() && (reply.text || reply.changeIds.length)) {
               store.write((tx) => {
+                // If a tool posted an interactive hookPicker card during this turn, merge it onto
+                // the final reply so it stays anchored at the bottom instead of scrolling off-screen.
+                let hookPicker: ChatMessage['hookPicker'];
+                const mergedChanges = [...reply.changeIds];
+                for (const m of Object.values(tx.db.messages)) {
+                  if (!beforeMsgIds.has(m.id) && m.thread === thread && m.hookPicker) {
+                    hookPicker = m.hookPicker;
+                    for (const cid of m.changeIds) {
+                      if (!mergedChanges.includes(cid)) mergedChanges.push(cid);
+                    }
+                    tx.remove('messages', m.id);
+                  }
+                }
                 const id = newId('msg');
                 tx.put('messages', id, {
                   id,
                   thread,
                   role: 'agent',
                   text: reply.text,
-                  changeIds: reply.changeIds,
+                  changeIds: mergedChanges,
+                  ...(hookPicker ? { hookPicker } : {}),
                   ...(reply.usage ? { usage: reply.usage } : {}),
                   at: getNow(),
                 });
@@ -369,6 +393,15 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
           : 'Signed out. Open Claude Code and sign in there; CDE picks it up.',
       };
     }),
+    getAllProviderStatuses: delayed(async (): Promise<Record<AgentProviderId, ProviderFullStatus>> => {
+      if (opts.getAllProviderStatuses) return opts.getAllProviderStatuses();
+      const s = store.read().settings.agent;
+      const mk = (id: AgentProviderId): ProviderFullStatus => ({
+        cli: { installed: true, signedIn: id === (s.provider ?? 'claude') && s.signedIn, detail: 'Demo mode.' },
+        apiKey: { hasKey: false, source: 'none' },
+      });
+      return { claude: mk('claude'), codex: mk('codex'), antigravity: mk('antigravity') };
+    }),
     getProviderKeyStatus: delayed(async (provider: AgentProviderId): Promise<ProviderKeyStatus> => {
       if (opts.getProviderKeyStatus) return opts.getProviderKeyStatus(provider);
       return { hasKey: false, source: 'none' };
@@ -383,6 +416,17 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     testProviderConnection: delayed(async (provider: AgentProviderId): Promise<ConnectionTestResult> => {
       if (opts.testProviderConnection) return opts.testProviderConnection(provider);
       return { ok: true, detail: `Demo mode connected (${provider}).` };
+    }),
+    loginProviderCli: delayed(async (provider: AgentProviderId): Promise<ConnectionTestResult> => {
+      if (opts.loginProviderCli) return opts.loginProviderCli(provider);
+      return { ok: true, detail: `Demo mode signed in (${provider}).` };
+    }),
+    cancelProviderCliLogin: delayed(async (provider: AgentProviderId): Promise<void> => {
+      if (opts.cancelProviderCliLogin) return opts.cancelProviderCliLogin(provider);
+    }),
+    listProviderModels: delayed(async (provider: AgentProviderId, force?: boolean): Promise<ModelOption[]> => {
+      if (opts.listProviderModels) return opts.listProviderModels(provider, force);
+      return modelsForProvider(provider, store.read().settings.agent.mode);
     }),
     getPhoneSyncStatus: delayed(async (): Promise<PhoneSyncStatus> => {
       if (opts.getPhoneSyncStatus) return opts.getPhoneSyncStatus();

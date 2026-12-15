@@ -1,11 +1,12 @@
-import { Clapperboard, Heading, List, MessageSquare, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Clapperboard, Copy, Heading, List, MessageSquare, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { changedToday } from '../../domain/changes';
 import { timePart } from '../../domain/dates';
 import { afterChanges, estimateTimes, hookBlock, isHeading, readAloud, reviewSummary, scriptRows, wordCount, type ScriptRow } from '../../domain/script';
 import type { Db, ID, Piece, ScriptStyle, Task } from '../../domain/types';
 import { useAgentState, useMakeShotList, useReviewChanges, useSendMessage, useSetScriptStyle, useToday } from '../../hooks/useDb';
-import { Button, EmptyState, ReviewBar, Segmented, SelectionBar, Text } from '../../ui';
+import { useToast } from '../../shell/Toasts';
+import { Button, EmptyState, ReviewBar, Segmented, SelectionBar, Text, Tooltip } from '../../ui';
 import { ScriptCompare } from './ScriptCompare';
 import { ScriptDoc } from './ScriptDoc';
 import { ScriptTable } from './ScriptTable';
@@ -32,6 +33,7 @@ function StyleSwitch({ pieceId, style }: { pieceId: ID; style: ScriptStyle }) {
  */
 export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; phone?: boolean }) {
   const today = useToday();
+  const toast = useToast();
   const article = piece.format === 'article';
   const script = db.scripts[piece.id] ?? { pieceId: piece.id, version: 1, blocks: [] };
   const rows = scriptRows(script.blocks);
@@ -60,10 +62,23 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
   const hasNotes = !article && script.blocks.some((b) => b.visual?.trim() && !isHeading(b) && !Object.values(db.shots).some((s) => s.scriptBlockId === b.id));
   const activeBlock = script.blocks.find((b) => b.id === active);
   const lastId = script.blocks.at(-1)?.id ?? null;
+  const hook = hookBlock(script.blocks);
   const onError = (e: Error) => setError(e.message);
   // Line numbers count lines, not headings, so "On lines 4 to 6" matches what you see.
   const numbers = new Map(rows.filter((r) => !isHeading(r.block)).map((r, i) => [r.block.id, i + 1]));
   const lineNumber = (id: ID) => numbers.get(id) ?? numbers.get(rows.find((r) => r.kind === 'rewrite' && r.was.id === id)?.block.id ?? '') ?? 0;
+
+  const fullScriptText = live
+    .map((b) => (isHeading(b) ? `## ${b.section ?? ''}` : b.audio))
+    .filter((s) => s.trim().length > 0)
+    .join('\n\n');
+
+  const copyFullScript = () => {
+    if (!fullScriptText) return;
+    void navigator.clipboard?.writeText(fullScriptText).then(() => {
+      toast({ text: 'Full script copied to clipboard.' });
+    });
+  };
 
   const toggleHeading = () => {
     if (!activeBlock) return;
@@ -105,22 +120,45 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
     } else if (e.key === 'Escape') selection.clear();
   };
 
-  const props: LinesProps = { pieceId: piece.id, script, rows, ops, selection, hookId: hookBlock(script.blocks)?.id, tasks, changedTasks, commenting, setCommenting, active, setActive, onHandleKey, lineNumber };
+  const props: LinesProps = { pieceId: piece.id, script, rows, ops, selection, hookId: hook?.id, tasks, changedTasks, commenting, setCommenting, active, setActive, onHandleKey, lineNumber };
 
   return (
     <div className="flex flex-col gap-5">
+      {/* Compact single-row script toolbar */}
       <div className="flex flex-wrap items-center gap-2">
         {!article && (phone
           ? <Text as="span" variant="caption" tone="muted">{piece.hasShotList ? 'Switch script style on your Mac.' : 'Switch script style or make a shot list on your Mac.'}</Text>
           : <StyleSwitch pieceId={piece.id} style={style} />)}
-        {style === 'timed' && <Segmented label="Times" value={byHand ? 'hand' : 'estimated'} onChange={(v) => setByHand(v === 'hand')} options={[{ value: 'estimated', label: 'Estimated' }, { value: 'hand', label: 'Set by hand' }]} />}
+        {style === 'timed' && (
+          <Segmented
+            label="Times"
+            value={byHand ? 'hand' : 'estimated'}
+            onChange={(v) => setByHand(v === 'hand')}
+            options={[{ value: 'estimated', label: 'Estimated' }, { value: 'hand', label: 'Manual' }]}
+          />
+        )}
         <span className="flex items-center">
-          <Button size="sm" variant="ghost" icon={Heading} aria-label="Heading: turn the line you were in into a heading, or back" disabled={!activeBlock} onClick={toggleHeading} />
-          <Button size="sm" variant="ghost" icon={List} aria-label="List item: add or remove a bullet on the line you were in" disabled={!activeBlock || isHeading(activeBlock)} onClick={toggleList} />
-          <Button size="sm" variant="ghost" icon={MessageSquare} aria-label="Comment on the line you were in" disabled={!activeBlock || isHeading(activeBlock)} onClick={() => activeBlock && setCommenting({ blockId: activeBlock.id, lines: [activeBlock.id] })} />
+          <Tooltip content="Toggle heading" side="top">
+            <Button size="sm" variant="ghost" icon={Heading} aria-label="Heading: turn the line you were in into a heading, or back" disabled={!activeBlock} onClick={toggleHeading} />
+          </Tooltip>
+          <Tooltip content="Toggle bullet" side="top">
+            <Button size="sm" variant="ghost" icon={List} aria-label="List item: add or remove a bullet on the line you were in" disabled={!activeBlock || isHeading(activeBlock)} onClick={toggleList} />
+          </Tooltip>
+          <Tooltip content="Comment on line" side="top">
+            <Button size="sm" variant="ghost" icon={MessageSquare} aria-label="Comment on the line you were in" disabled={!activeBlock || isHeading(activeBlock)} onClick={() => activeBlock && setCommenting({ blockId: activeBlock.id, lines: [activeBlock.id] })} />
+          </Tooltip>
         </span>
         <span className="flex-1" />
-        {words > 0 && <Text as="span" variant="caption" tone="muted" mono>{words.toLocaleString('en-GB')} {words === 1 ? 'word' : 'words'} · {readAloud(live, wps)} read aloud</Text>}
+        {words > 0 && (
+          <Text as="span" variant="caption" tone="muted" mono>
+            {words.toLocaleString('en-GB')} {words === 1 ? 'word' : 'words'} · {readAloud(live, wps)}
+          </Text>
+        )}
+        {fullScriptText && (
+          <Button size="sm" variant="default" icon={Copy} onClick={copyFullScript}>
+            Copy script
+          </Button>
+        )}
         <ScriptVersions pieceId={piece.id} script={script} comparing={comparing} onCompare={setComparing} pendingVersion={pending.pending ? script.version - 1 : undefined} />
       </div>
 
@@ -129,8 +167,8 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
           actions={
             <>
               <Button size="sm" variant="ghost" onClick={() => setComparing(script.version - 1)}>Compare with v{script.version - 1}</Button>
-              <Button size="sm" onClick={() => review.mutate({ pieceId: piece.id, accept: false })}>Reject all</Button>
-              <Button size="sm" variant="primary" onClick={() => review.mutate({ pieceId: piece.id, accept: true })}>Accept all</Button>
+              <Button size="sm" variant="ghost" onClick={() => review.mutate({ pieceId: piece.id, accept: false })}>Reject all</Button>
+              <Button size="sm" variant="default" onClick={() => review.mutate({ pieceId: piece.id, accept: true })}>Accept all</Button>
             </>
           }
         >
@@ -140,7 +178,7 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
       {selection.selected.size > 0 && comparing === undefined && (
         <SelectionBar count={selection.selected.size}>
           <Button size="sm" icon={MessageSquare} onClick={() => commentOn(selection.rowsSelected)}>Comment</Button>
-          <Button size="sm" icon={Trash2} onClick={() => deleteRows(selection.rowsSelected)}>Delete</Button>
+          <Button size="sm" variant="destructive-ghost" icon={Trash2} onClick={() => deleteRows(selection.rowsSelected)}>Delete</Button>
           <Button size="sm" variant="ghost" icon={X} aria-label="Clear selection" onClick={selection.clear} />
         </SelectionBar>
       )}
@@ -153,10 +191,10 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
           action={
             <div className="flex flex-wrap gap-2">
               <Button icon={Plus} onClick={() => ops.addAfter(null)}>Start writing</Button>
-              {/* The same request as typing it in the panel: the draft arrives with a receipt and Undo. */}
               <Button
-                variant="ghost"
+                variant="primary"
                 icon={Sparkles}
+                loading={agentWorking}
                 disabled={send.isPending || agentWorking}
                 onClick={() =>
                   send.mutate({
@@ -183,7 +221,7 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
           <Button size="sm" icon={Plus} onClick={() => ops.addAfter(lastId)}>Add line</Button>
           <Button size="sm" icon={Heading} onClick={() => ops.addAfter(lastId, { section: 'New section', audio: '' })}>Add section</Button>
           <span className="flex-1" />
-          {hasNotes && !phone && <Button size="sm" icon={Clapperboard} disabled={makeShots.isPending} onClick={() => makeShots.mutate(piece.id, { onError })}>Make a shot list</Button>}
+          {hasNotes && !phone && <Button size="sm" icon={Clapperboard} loading={makeShots.isPending} onClick={() => makeShots.mutate(piece.id, { onError })}>Make a shot list</Button>}
         </div>
       )}
     </div>

@@ -276,6 +276,8 @@ export const useExportCapCutFolder = () => useMutation({ mutationFn: (pieceId: I
 export const usePrintHtml = () => useMutation({ mutationFn: (v: { title: string; html: string }) => api.printHtml(v.title, v.html) });
 
 // BYO-AI Keychain keys & connection test
+export const useAllProviderStatuses = () =>
+  useQuery({ queryKey: ['all-provider-statuses'], queryFn: () => api.getAllProviderStatuses(), staleTime: 10_000 });
 export const useProviderKeyStatus = (provider: AgentProviderId) =>
   useQuery({ queryKey: ['provider-key-status', provider], queryFn: () => api.getProviderKeyStatus(provider), staleTime: 5_000 });
 export const useSaveProviderApiKey = () => {
@@ -284,6 +286,7 @@ export const useSaveProviderApiKey = () => {
     mutationFn: ({ provider, apiKey }: { provider: AgentProviderId; apiKey: string }) => api.saveProviderApiKey(provider, apiKey),
     onSuccess: (_res, vars) => {
       void qc.invalidateQueries({ queryKey: ['provider-key-status', vars.provider] });
+      void qc.invalidateQueries({ queryKey: ['all-provider-statuses'] });
       void qc.invalidateQueries({ queryKey: ['agent-status'] });
       void qc.invalidateQueries({ queryKey: keys.snapshot });
     },
@@ -295,9 +298,29 @@ export const useClearProviderApiKey = () => {
     mutationFn: (provider: AgentProviderId) => api.clearProviderApiKey(provider),
     onSuccess: (_res, provider) => {
       void qc.invalidateQueries({ queryKey: ['provider-key-status', provider] });
+      void qc.invalidateQueries({ queryKey: ['all-provider-statuses'] });
       void qc.invalidateQueries({ queryKey: ['agent-status'] });
     },
   });
 };
 export const useTestProviderConnection = () =>
   useMutation({ mutationFn: (provider: AgentProviderId) => api.testProviderConnection(provider) });
+export const useLoginProviderCli = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (provider: AgentProviderId) => api.loginProviderCli(provider),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['all-provider-statuses'] });
+      void qc.invalidateQueries({ queryKey: ['agent-status'] });
+      void qc.invalidateQueries({ queryKey: ['provider-models'] });
+    },
+  });
+};
+export const useCancelProviderCliLogin = () =>
+  useMutation({ mutationFn: (provider: AgentProviderId) => api.cancelProviderCliLogin(provider) });
+export const useProviderModels = (provider: AgentProviderId, mode: 'plan' | 'api-key') =>
+  useQuery({
+    queryKey: ['provider-models', provider, mode],
+    queryFn: () => api.listProviderModels(provider),
+    staleTime: 10 * 60 * 1000,
+  });

@@ -1,9 +1,10 @@
 import { Check, Copy, Upload } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { toast as sonnerToast } from 'sonner';
 import { Button } from './Button';
 
-/** Copies text to the clipboard; says "Copied" for a moment. */
-export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+/** Copies text to the clipboard; says "Copied" for a moment and confirms with a sonner toast. */
+export function CopyButton({ text, label = 'Copy', toastText = 'Copied to clipboard.' }: { text: string; label?: string; toastText?: string }) {
   const [done, setDone] = useState(false);
   return (
     <Button
@@ -13,6 +14,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setDone(true);
+          sonnerToast(toastText);
           setTimeout(() => setDone(false), 1500);
         });
       }}

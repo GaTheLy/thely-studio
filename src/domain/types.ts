@@ -294,6 +294,7 @@ export interface Insight {
 }
 
 export type AgentProviderId = 'claude' | 'codex' | 'antigravity';
+export type AgentEffort = 'low' | 'medium' | 'high';
 
 export interface Settings {
   studioName: string;
@@ -306,7 +307,17 @@ export interface Settings {
   advanced: { showTerminal: boolean; showToolCount: boolean };
   phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
   /** How the agent runs. CDE never sees the login; each CLI handles its own sign-in. */
-  agent: { provider?: AgentProviderId; mode: 'plan' | 'api-key'; signedIn: boolean };
+  agent: {
+    provider?: AgentProviderId;
+    mode: 'plan' | 'api-key';
+    /** Per-provider auth preference when a user has both CLI login and an API key configured. */
+    modes?: Partial<Record<AgentProviderId, 'plan' | 'api-key'>>;
+    signedIn: boolean;
+    /** Optional per-provider model ID ('default' or explicit model name). */
+    models?: Partial<Record<AgentProviderId, string>>;
+    /** Reasoning / thinking effort level. */
+    effort?: AgentEffort;
+  };
   voice: BrandVoice;
   /** False until first run is done (or skipped). */
   firstRunDone: boolean;
@@ -349,6 +360,8 @@ export interface ChatMessage {
   choice?: ChatChoice;
   /** Brainstormed ideas pitched by the agent to discuss (Talk) or selectively add (Save). */
   pitches?: IdeaPitch[];
+  /** Interactive hook options presented as a docked askUser prompt above the composer. */
+  hookPicker?: { pieceId: ID; options: { id: ID; text: string }[]; resolved?: ID | 'dismissed' };
   /** Sent from the phone while the Mac was asleep; the agent answers when it wakes. */
   waiting?: true;
   /** Set when an agent turn failed, storing the prompt so the user can retry in one click. */

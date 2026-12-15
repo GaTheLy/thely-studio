@@ -130,4 +130,32 @@ describe('P3.3 AgentProvider and ClaudeProvider', () => {
     await service.api.stopAgent('board');
     expect(stoppedThread).toBe('board');
   });
+
+  it('switches between plan and api-key mode and reports accurate status', async () => {
+    const stubProvider: AgentProvider = {
+      id: 'claude',
+      checkStatus: async (mode) => ({
+        provider: 'claude',
+        installed: true,
+        signedIn: mode === 'plan' ? true : Boolean(process.env['ANTHROPIC_API_KEY']),
+        mode,
+        detail: mode === 'api-key' ? 'API key mode' : 'Claude plan mode',
+      }),
+      runTurn: async () => ({ text: 'ok', changeIds: [] }),
+      stop: () => {},
+    };
+
+    const service = createCdeService({ dbPath: ':memory:', initial: 'seed', agentProvider: stubProvider });
+    services.push(service);
+
+    const s1 = await service.api.getAgentStatus();
+    expect(s1.mode).toBe('plan');
+    expect(s1.detail).toBe('Claude plan mode');
+
+    const prev = service.store.read().settings.agent;
+    await service.api.updateSettings({ agent: { ...prev, mode: 'api-key' } });
+    const s2 = await service.api.getAgentStatus();
+    expect(s2.mode).toBe('api-key');
+    expect(s2.detail).toBe('API key mode');
+  });
 });

@@ -220,6 +220,11 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
 
   function isAuthenticated(req: IncomingMessage): boolean {
     if (!sessionToken) return false;
+    const auth = req.headers.authorization;
+    if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+      const bearer = auth.slice('Bearer '.length).trim();
+      if (bearer && constantTimeEqual(bearer, sessionToken)) return true;
+    }
     const cookie = parseCookie(req.headers.cookie, COOKIE_NAME);
     return typeof cookie === 'string' && constantTimeEqual(cookie, sessionToken);
   }
@@ -350,8 +355,8 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
 
       const cookie = `${COOKIE_NAME}=${encodeURIComponent(sessionToken)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000`;
       if (req.method === 'POST') {
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'set-cookie': cookie });
-        res.end(JSON.stringify({ ok: true, deviceName }));
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'set-cookie': cookie, 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ ok: true, deviceName, sessionToken }));
       } else {
         res.writeHead(302, { location: '/#/m', 'set-cookie': cookie });
         res.end();

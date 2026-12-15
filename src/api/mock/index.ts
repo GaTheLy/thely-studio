@@ -194,7 +194,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (runner && opts.prepareScreenshot) {
         awake();
         const hasPosted = Object.values(store.read().outputs).some((o) => o.pieceId === pieceId && o.status === 'posted');
-        if (!hasPosted) throw new Error('Press "I posted it" in the Publish kit first before reading 48-hour numbers.');
+        if (!hasPosted) throw new Error('Mark at least one post as out before reading 48-hour numbers.');
         const stagedRelPath = await opts.prepareScreenshot(filePath);
         if (!stagedRelPath) return null;
         const thread = `piece:${pieceId}`;

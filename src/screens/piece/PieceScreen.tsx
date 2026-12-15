@@ -32,8 +32,8 @@ const NEXT_LABEL: Record<Exclude<Stage, 'published'>, string> = {
 };
 
 /**
- * One piece: header with its stages as a waterfall, then tabs. All applicable tabs are open
- * from Queued (packaging-first), while opening the piece lands on the tab for its current stage.
+ * One piece: header with its stages as a waterfall, then tabs. Tabs open as the piece moves
+ * on (Research, then Script, Shot list, Edit, Publish kit, Results) and stay open after.
  */
 export function PieceScreen() {
   const { id = '', tab } = useParams();

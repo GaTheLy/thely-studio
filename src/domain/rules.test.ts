@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { WEEK_IDEAS } from '../api/mock/planIdeas';
 import { emptyDb, seedDb } from '../api/mock/seed';
-import { boardColumns, canMarkPosted, canMoveStage, defaultTab, nextStage, openTabs, outputsLabel, pieceTabs, stageFlow } from './board';
+import { boardColumns, canMoveStage, defaultTab, nextStage, openTabs, outputsLabel, pieceTabs, stageFlow } from './board';
 import { calendarItems } from './calendar';
 import { availableHours, committedHours } from './capacity';
 import { insights } from './insights';
@@ -116,7 +116,7 @@ test('labels and tabs', () => {
   expect(defaultTab(p('piece-three-tab'))).toBe('research');
 });
 
-test('stages flow like a waterfall, and all applicable tabs are open from queued (packaging-first)', () => {
+test('stages flow like a waterfall, and tabs open as the piece moves on', () => {
   const p = (id: string) => {
     const x = db.pieces[id];
     if (!x) throw new Error(id);
@@ -126,14 +126,11 @@ test('stages flow like a waterfall, and all applicable tabs are open from queued
   expect(stageFlow(p('piece-year-daily'))).toEqual(['queued', 'writing', 'scheduled', 'published']);
   expect(stageFlow(p('piece-desk-setup'))).toEqual(['queued', 'production', 'scheduled', 'published']);
   const queued = p('piece-three-tab');
-  expect(openTabs(queued)).toEqual(pieceTabs(queued).filter((t) => t !== 'results'));
-  expect(canMarkPosted(queued)).toBe(false);
+  expect(openTabs(queued)).toEqual(['research']);
   expect(canMoveStage(queued, 'writing')).toBe(true);
   expect(canMoveStage(queued, 'production')).toBe(false);
   const editing = p('piece-morning-routine');
-  expect(openTabs(editing)).toEqual(pieceTabs(editing).filter((t) => t !== 'results'));
-  expect(canMarkPosted(editing)).toBe(true);
-  expect(openTabs({ ...editing, stage: 'published' })).toEqual(pieceTabs(editing));
+  expect(openTabs(editing)).toEqual(['research', 'script', 'shots', 'edit']);
   expect(canMoveStage(editing, 'queued')).toBe(true);
   expect(canMoveStage(editing, 'published')).toBe(false);
   expect(nextStage(p('piece-year-daily'))).toBe('scheduled');

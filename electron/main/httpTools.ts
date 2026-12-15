@@ -383,7 +383,8 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       for (const { field, text } of updates) {
         if (next[field] === text) continue;
         if (next.userEdited?.includes(field)) {
-          if (!next.suggestion) {
+          // Always allow replacing the agent's own pending suggestion with a newer revision.
+          if (next.suggestion?.field !== field || next.suggestion.text !== text) {
             next = { ...next, suggestion: { id: newId('sg'), field, text } };
             suggested = true;
           }

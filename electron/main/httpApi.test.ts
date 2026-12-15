@@ -160,6 +160,17 @@ describe('P2.4 Local HTTP API', () => {
     expect(updated?.caption).toBe('My own caption');
     expect(updated?.suggestion?.field).toBe('caption');
     expect(updated?.suggestion?.text).toBe('Agent rewrite');
+
+    // A follow-up revision replaces the agent's own pending suggestion without touching the user's caption
+    const res2 = await fetch(`http://127.0.0.1:${api.port}/tools/save_draft`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${api.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ outputId: out.id, caption: 'Longer 100-word agent rewrite' }),
+    });
+    expect(res2.status).toBe(200);
+    const updated2 = store.read().outputs[out.id];
+    expect(updated2?.caption).toBe('My own caption');
+    expect(updated2?.suggestion?.text).toBe('Longer 100-word agent rewrite');
   });
 
   it('uses real Mac date on empty workspace and fixed 2026-12-12 on demo seed data', () => {

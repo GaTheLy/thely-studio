@@ -102,10 +102,12 @@ async function runAnthropicTurn(
   signal: AbortSignal,
   fetchImpl: FetchLike,
 ): Promise<AgentTurnResult> {
-  const tools = directToolsForThread(req.thread).map((t) => ({
+  const scopedTools = directToolsForThread(req.thread);
+  const tools = scopedTools.map((t, idx) => ({
     name: t.name,
     description: t.description,
     input_schema: t.inputSchema,
+    ...(idx === scopedTools.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}),
   }));
 
   type AnthropicBlock =
@@ -127,7 +129,7 @@ async function runAnthropicTurn(
     const body: Record<string, unknown> = {
       model,
       max_tokens: req.effort === 'high' ? 8192 : req.effort === 'low' ? 2048 : 4096,
-      system,
+      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       tools,
       messages,
     };

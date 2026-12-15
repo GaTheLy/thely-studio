@@ -3,7 +3,7 @@ import { api } from '../api';
 import { outputMoveEffects } from '../domain/moves';
 import type { AgentActivity, RemovedRows } from '../api/types';
 import { applyItemOp, type ItemOp } from '../domain/items';
-import type { Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
+import type { AgentProviderId, Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
 import { keys } from './keys';
 import { useAgentButton } from './useAgentButton';
 
@@ -263,3 +263,30 @@ export const useSaveExport = () =>
   useMutation({ mutationFn: (file: { filename: string; mime: string; content: string }) => api.saveExport(file) });
 export const useExportCapCutFolder = () => useMutation({ mutationFn: (pieceId: ID) => api.exportCapCutFolder(pieceId) });
 export const usePrintHtml = () => useMutation({ mutationFn: (v: { title: string; html: string }) => api.printHtml(v.title, v.html) });
+
+// BYO-AI Keychain keys & connection test
+export const useProviderKeyStatus = (provider: AgentProviderId) =>
+  useQuery({ queryKey: ['provider-key-status', provider], queryFn: () => api.getProviderKeyStatus(provider), staleTime: 5_000 });
+export const useSaveProviderApiKey = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ provider, apiKey }: { provider: AgentProviderId; apiKey: string }) => api.saveProviderApiKey(provider, apiKey),
+    onSuccess: (_res, vars) => {
+      void qc.invalidateQueries({ queryKey: ['provider-key-status', vars.provider] });
+      void qc.invalidateQueries({ queryKey: ['agent-status'] });
+      void qc.invalidateQueries({ queryKey: keys.snapshot });
+    },
+  });
+};
+export const useClearProviderApiKey = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (provider: AgentProviderId) => api.clearProviderApiKey(provider),
+    onSuccess: (_res, provider) => {
+      void qc.invalidateQueries({ queryKey: ['provider-key-status', provider] });
+      void qc.invalidateQueries({ queryKey: ['agent-status'] });
+    },
+  });
+};
+export const useTestProviderConnection = () =>
+  useMutation({ mutationFn: (provider: AgentProviderId) => api.testProviderConnection(provider) });

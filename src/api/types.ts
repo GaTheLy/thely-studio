@@ -1,5 +1,5 @@
 import type {
-  AgentChange, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaList, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic,
+  AgentChange, AgentProviderId, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaList, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic, VoiceReference,
 } from '../domain/types';
 import type { ItemOp, ResearchChange } from '../domain/items';
 import type { ScriptChoice } from '../domain/workspace';
@@ -7,7 +7,14 @@ import type { ScriptChoice } from '../domain/workspace';
 /** What the first-run page collects. */
 export interface FirstRunAnswers {
   scriptChoice?: ScriptChoice;
-  voice?: { audience: string; words: string[]; sample?: string };
+  voice?: {
+    audience: string;
+    words: string[];
+    sample?: string;
+    language?: string;
+    register?: string;
+    references?: VoiceReference[];
+  };
   weeklyHours: number;
   daysOff: ISODate[];
   durations: Settings['durations'];
@@ -52,6 +59,18 @@ export interface LocalApiStatus {
 }
 
 /** Live status of the active AI agent provider (mock in browser demo). */
+export interface ProviderKeyStatus {
+  hasKey: boolean;
+  source: 'keychain' | 'env' | 'none';
+  masked?: string;
+}
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  detail: string;
+  model?: string;
+}
+
 export interface AgentStatus {
   provider: 'claude' | 'codex' | 'antigravity' | 'mock';
   installed: boolean;
@@ -223,6 +242,10 @@ export interface CdeApi {
   // dev & local API status
   getLocalApiStatus(): Promise<LocalApiStatus>;
   getAgentStatus(): Promise<AgentStatus>;
+  getProviderKeyStatus(provider: AgentProviderId): Promise<ProviderKeyStatus>;
+  saveProviderApiKey(provider: AgentProviderId, apiKey: string): Promise<ProviderKeyStatus>;
+  clearProviderApiKey(provider: AgentProviderId): Promise<void>;
+  testProviderConnection(provider: AgentProviderId): Promise<ConnectionTestResult>;
   getPhoneSyncStatus(): Promise<PhoneSyncStatus>;
   startPhonePairing(): Promise<PhonePairingInfo>;
   unpairPhone(): Promise<void>;

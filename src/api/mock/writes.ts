@@ -6,7 +6,7 @@ import { hookBlock } from '../../domain/script';
 import { afterPostingTasks } from '../../domain/publish';
 import { cantRemove, newOutput } from '../../domain/outputs';
 import { matchFiles } from '../../domain/footage';
-import { applyScriptChoice, shortNameOf, voiceFromAnswers } from '../../domain/workspace';
+import { applyScriptChoice, defaultWpsForLanguage, shortNameOf, voiceFromAnswers } from '../../domain/workspace';
 import type { FirstRunAnswers } from '../types';
 import { mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
@@ -268,11 +268,25 @@ export function userWrites(store: Store) {
     finishFirstRun: (a: FirstRunAnswers | null) =>
       w((tx) => {
         const s = tx.db.settings;
+        const builtVoice = a?.voice
+          ? {
+              ...voiceFromAnswers(a.voice.audience, a.voice.words, a.voice.sample, {
+                language: a.voice.language,
+                register: a.voice.register,
+              }),
+              ...(a.voice.references?.length ? { references: a.voice.references } : {}),
+            }
+          : s.voice;
+        const nextWps =
+          a?.voice?.language && a.voice.language !== 'auto'
+            ? defaultWpsForLanguage(a.voice.language)
+            : s.readingWordsPerSecond;
         tx.db.settings = a
           ? {
               ...s,
+              readingWordsPerSecond: nextWps,
               templates: a.scriptChoice ? applyScriptChoice(s.templates, a.scriptChoice) : s.templates,
-              voice: a.voice ? voiceFromAnswers(a.voice.audience, a.voice.words, a.voice.sample) : s.voice,
+              voice: builtVoice,
               weeklyHours: a.weeklyHours,
               daysOff: a.daysOff,
               durations: a.durations,

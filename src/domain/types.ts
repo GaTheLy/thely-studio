@@ -322,6 +322,12 @@ export interface BrandVoice {
   author: Author;
   /** Posts it was drafted from; null when it came from the first-run questions. */
   basedOn: number | null;
+  /** Primary content language: 'id' (Bahasa Indonesia), 'en' (English), or custom. */
+  language?: string;
+  /** Spoken register, e.g. "Santai (aku/kamu, mixed English tech terms)". */
+  register?: string;
+  /** Verbatim script/caption samples pasted by the creator so the agent matches their cadence. */
+  samples?: string[];
 }
 
 export interface ChatMessage {

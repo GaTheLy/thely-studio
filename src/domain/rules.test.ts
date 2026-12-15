@@ -116,7 +116,7 @@ test('labels and tabs', () => {
   expect(defaultTab(p('piece-three-tab'))).toBe('research');
 });
 
-test('stages flow like a waterfall, and tabs open as the piece moves on', () => {
+test('stages flow like a waterfall, and all applicable tabs are open from queued (packaging-first)', () => {
   const p = (id: string) => {
     const x = db.pieces[id];
     if (!x) throw new Error(id);
@@ -126,11 +126,11 @@ test('stages flow like a waterfall, and tabs open as the piece moves on', () => 
   expect(stageFlow(p('piece-year-daily'))).toEqual(['queued', 'writing', 'scheduled', 'published']);
   expect(stageFlow(p('piece-desk-setup'))).toEqual(['queued', 'production', 'scheduled', 'published']);
   const queued = p('piece-three-tab');
-  expect(openTabs(queued)).toEqual(['research']);
+  expect(openTabs(queued)).toEqual(pieceTabs(queued));
   expect(canMoveStage(queued, 'writing')).toBe(true);
   expect(canMoveStage(queued, 'production')).toBe(false);
   const editing = p('piece-morning-routine');
-  expect(openTabs(editing)).toEqual(['research', 'script', 'shots', 'edit']);
+  expect(openTabs(editing)).toEqual(pieceTabs(editing));
   expect(canMoveStage(editing, 'queued')).toBe(true);
   expect(canMoveStage(editing, 'published')).toBe(false);
   expect(nextStage(p('piece-year-daily'))).toBe('scheduled');

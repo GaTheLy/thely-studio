@@ -68,7 +68,7 @@ export function resolveAllowedMediaPath(store: Store, requestedPath: string): st
  */
 export function createMediaProtocolHandler(store: Store) {
   return async (request: Request): Promise<Response> => {
-    let rawPath = '';
+    let rawPath: string;
     try {
       const u = new URL(request.url);
       rawPath = u.searchParams.get('path') ?? '';

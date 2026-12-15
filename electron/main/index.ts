@@ -149,11 +149,13 @@ void app.whenReady().then(async () => {
   const service = createCdeService({ dbPath, initial: 'empty' });
   protocol.handle('cde-media', createMediaProtocolHandler(service.store));
   const files = createFileManager(service.store, { bookmarksPath: join(userData, 'folders.json') });
+  const workspaceDir = join(userData, 'agent-workspace');
   service.setFileHandlers({
     chooseFolder: files.chooseFolder,
     saveExport: files.saveExport,
     exportCapCutFolder: files.exportCapCutFolder,
     printHtml: files.printHtml,
+    prepareScreenshot: (droppedPath) => files.stageScreenshot(workspaceDir, droppedPath),
   });
   const researchScheduler = startMorningResearchScheduler(service.store);
   const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
@@ -171,7 +173,6 @@ void app.whenReady().then(async () => {
   // Register Claude Code, OpenAI Codex, and Google Antigravity unless offline testing with CDE_AGENT=mock.
   if (process.env['CDE_AGENT'] !== 'mock') {
     const mcpScriptPath = join(currentDir, 'mcp.mjs').replace('app.asar', 'app.asar.unpacked');
-    const workspaceDir = join(userData, 'agent-workspace');
     const sharedOpts = { store: service.store, workspaceDir, apiInfoPath, mcpScriptPath };
     service.setProviderRegistry(
       createProviderRegistry({

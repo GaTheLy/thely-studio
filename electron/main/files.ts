@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog } from 'electron';
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import type { Store } from '../../src/api/mock/store';
 import { brollRows } from '../../src/domain/edit';
 import { capcutManifest } from '../../src/domain/timelines';
@@ -34,6 +34,7 @@ export interface FileManager {
   saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
   exportCapCutFolder(pieceId: ID): Promise<{ saved: boolean; path?: string; count: number }>;
   printHtml(title: string, html: string): Promise<void>;
+  stageScreenshot(workspaceDir: string, droppedPath?: string): Promise<string | null>;
   refreshFolder(folderPath: string): void;
   close(): void;
 }
@@ -151,6 +152,30 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     });
   }
 
+  async function stageScreenshot(workspaceDir: string, droppedPath?: string): Promise<string | null> {
+    const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+    let srcPath = droppedPath && existsSync(droppedPath) && IMAGE_EXTS.has(extname(droppedPath).toLowerCase()) ? droppedPath : undefined;
+    if (!srcPath) {
+      const result = await dialog.showOpenDialog({
+        title: 'Choose an analytics screenshot',
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+      });
+      if (result.canceled || !result.filePaths[0]) return null;
+      srcPath = result.filePaths[0];
+    }
+    const ext = extname(srcPath).toLowerCase();
+    if (!IMAGE_EXTS.has(ext)) {
+      throw new Error('Choose a PNG, JPG, or WebP screenshot.');
+    }
+    const dir = join(workspaceDir, 'screenshots');
+    mkdirSync(dir, { recursive: true });
+    const safeName = basename(srcPath).replace(/[^A-Za-z0-9._-]/g, '_');
+    const filename = `${Date.now()}-${safeName}`;
+    copyFileSync(srcPath, join(dir, filename));
+    return `screenshots/${filename}`;
+  }
+
   function close() {
     watcher.close();
     for (const stop of stopBookmarkAccess) {
@@ -163,5 +188,5 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     stopBookmarkAccess.length = 0;
   }
 
-  return { chooseFolder, saveExport, exportCapCutFolder, printHtml, refreshFolder: watcher.refreshFolder, close };
+  return { chooseFolder, saveExport, exportCapCutFolder, printHtml, stageScreenshot, refreshFolder: watcher.refreshFolder, close };
 }

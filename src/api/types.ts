@@ -174,8 +174,8 @@ export interface CdeApi {
   makeShotList(pieceId: ID): Promise<AgentChange>;
   /** The teaser fix: reword the early post and add a task for the link (save_draft). */
   fixLinkOrder(outputId: ID): Promise<AgentChange>;
-  /** "Paste a screenshot": the agent reads the 48-hour numbers (enter_results). Simulated in phase 1. */
-  readScreenshot(pieceId: ID): Promise<AgentChange>;
+  /** "Paste a screenshot": the agent reads the 48-hour numbers (enter_results). Uses real vision in the Mac app, simulated in browser demo. */
+  readScreenshot(pieceId: ID, filePath?: string): Promise<AgentChange | null>;
 
   /** Sends a line's comment to the agent; its reply is a suggested edit on that line. */
   sendComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;

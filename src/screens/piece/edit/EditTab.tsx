@@ -66,8 +66,8 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   }
 
   return (
-    <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
-      <div className="flex max-w-doc flex-col gap-10">
+    <div className="flex flex-col gap-8 xl:flex-row xl:items-start">
+      <div className="flex min-w-0 max-w-doc flex-1 flex-col gap-10">
         {slip && <SlipPanel key={slip.id} slip={slip} />}
 
         <Section title="B-roll">
@@ -211,7 +211,7 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
         </Section>
       </div>
 
-      <div className="xl:sticky xl:top-6">
+      <div className="w-full shrink-0 xl:sticky xl:top-6 xl:w-96">
         <MediaPreview items={previewItems} selectedId={selectedPreview} onSelect={setSelectedPreview} />
       </div>
     </div>

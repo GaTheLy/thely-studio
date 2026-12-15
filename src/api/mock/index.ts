@@ -18,7 +18,7 @@ export interface MockOptions {
   latency?: [number, number];
   /** ms range before the agent replies. */
   agentDelay?: [number, number];
-  today?: ISODate;
+  today?: ISODate | (() => ISODate);
   /** Optional pre-built store (e.g. SQLite in Electron's main process). */
   store?: Store;
   /** What a brand-new empty storage starts with. Browser demo: 'seed'; Mac app: 'empty'. */
@@ -35,12 +35,13 @@ const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, m
 const between = ([lo, hi]: [number, number]) => () => sleep(lo + Math.random() * (hi - lo));
 
 export function createMockApi(opts: MockOptions = {}): CdeApi {
-  const today = opts.today ?? MOCK_TODAY;
+  const todayOpt = opts.today;
+  const getToday: () => ISODate = typeof todayOpt === 'function' ? todayOpt : () => todayOpt ?? MOCK_TODAY;
   const store = opts.store ?? createStore(opts.storage, opts.initial);
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
-  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });
-  const writes = { ...userWrites(store), ...ideaWrites(store, today), ...phoneWrites(store) };
+  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today: getToday() });
+  const writes = { ...userWrites(store), ...ideaWrites(store, getToday()), ...phoneWrites(store) };
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
     async (...a: A): Promise<Awaited<R>> => {
@@ -81,7 +82,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   };
 
   return {
-    today: () => today,
+    today: () => getToday(),
     getSnapshot: delayed(() => store.snapshot()),
     // Messages are append-only, so insertion order is conversation order.
     getThread: delayed((thread: string) => Object.values(store.snapshot().messages).filter((m) => m.thread === thread)),
@@ -135,7 +136,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     resolveSlip: delayed((slipId: string, optionId: string) => {
       awake();
       const pieceId = store.read().tasks[slipId]?.pieceId;
-      const change = resolveSlip(store, slipId, optionId, today);
+      const change = resolveSlip(store, slipId, optionId, getToday());
       return announce(pieceId, `Done: ${change.detail.charAt(0).toLowerCase()}${change.detail.slice(1)}. Undo puts it all back.`, change);
     }),
 

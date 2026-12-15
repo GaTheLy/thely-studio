@@ -2,6 +2,7 @@ import { isCdeCallMethod } from '../../src/api/bridge';
 import { createMockApi } from '../../src/api/mock';
 import type { CdeApi, LocalApiStatus } from '../../src/api/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { serviceToday } from './clock';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
 
 export interface CdeServiceOptions {
@@ -33,6 +34,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     latency: [0, 0],
     agentDelay: opts.agentDelay,
     initial: opts.initial ?? 'empty',
+    today: () => serviceToday(store),
     getLocalApiStatus: () => statusProvider?.() ?? { running: false, toolCount: AGENT_TOOLS.length },
     chooseFolder: (kind) => {
       if (!folderPicker) throw new Error('Folder picker is not available.');

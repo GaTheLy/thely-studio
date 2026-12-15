@@ -1,0 +1,547 @@
+import { mockNow } from '../../src/api/mock/clock';
+import { newId, type Store } from '../../src/api/mock/store';
+import { makePiecesTool, reschedule } from '../../src/api/mock/tools';
+import { addIdea, researchTopic, suggestIdeas, writeBrief } from '../../src/api/mock/toolsIdeas';
+import { fixLinkOrder, proposeThumbnails, readScreenshot } from '../../src/api/mock/toolsPublish';
+import { proposeHooks, setShotList, suggestEdits } from '../../src/api/mock/toolsScript';
+import { fmtDay } from '../../src/domain/dates';
+import { defaultPlatforms, piecesOf, toMake, toPlanIdea } from '../../src/domain/ideas';
+import { insights } from '../../src/domain/insights';
+import { planWeek, proposePlan } from '../../src/domain/planner';
+import type {
+  AgentChange,
+  Format,
+  ID,
+  ISODate,
+  ISODateTime,
+  Output,
+  Platform,
+  ProposalRow,
+  ScriptBlock,
+  Shot,
+} from '../../src/domain/types';
+import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { serviceToday } from './clock';
+
+export type AgentToolName = (typeof AGENT_TOOLS)[number];
+
+export interface ToolRunResult {
+  change?: AgentChange;
+  data?: unknown;
+}
+
+const FORMATS = new Set<Format>(['long-video', 'short', 'article', 'carousel', 'photo']);
+const PLATFORMS = new Set<Platform>(['youtube', 'tiktok', 'reels', 'shorts', 'instagram', 'linkedin', 'medium']);
+const OUTPUT_KINDS = new Set<Output['kind']>(['main', 'vertical-cut', 'teaser', 'text-post', 'crosspost']);
+const FRAMINGS = new Set<Shot['framing']>(['close-up', 'medium', 'wide', 'insert', 'screen']);
+
+function isFormat(v: unknown): v is Format {
+  return typeof v === 'string' && FORMATS.has(v as Format);
+}
+
+function isPlatform(v: unknown): v is Platform {
+  return typeof v === 'string' && PLATFORMS.has(v as Platform);
+}
+
+function isOutputKind(v: unknown): v is Output['kind'] {
+  return typeof v === 'string' && OUTPUT_KINDS.has(v as Output['kind']);
+}
+
+function isFraming(v: unknown): v is Shot['framing'] {
+  return typeof v === 'string' && FRAMINGS.has(v as Shot['framing']);
+}
+
+function postReceiptMessage(store: Store, thread: string, text: string, change?: AgentChange) {
+  store.write((tx) => {
+    const id = newId('msg');
+    tx.put('messages', id, {
+      id,
+      thread,
+      role: 'agent',
+      text,
+      changeIds: change ? [change.id] : [],
+      at: mockNow(),
+    });
+  });
+}
+
+function asStrings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : [];
+}
+
+/**
+ * Runs any of CDE's 17 named tools against the Store, enforcing Product Rules 1-14,
+ * recording receipts with Undo patches, and posting receipts to the relevant thread.
+ */
+export function runNamedTool(store: Store, name: string, body: Record<string, unknown>): ToolRunResult {
+  const customThread = typeof body.thread === 'string' && body.thread.trim() ? body.thread.trim() : undefined;
+  const silent = body.silent === true;
+  const today = serviceToday(store);
+  const announce = (thread: string, text: string, change?: AgentChange) => {
+    if (!silent) postReceiptMessage(store, customThread ?? thread, text, change);
+  };
+
+  switch (name as AgentToolName) {
+    case 'research_topic': {
+      const question = typeof body.question === 'string' ? body.question.trim() : '';
+      if (!question) throw new Error('research_topic requires { question }.');
+      const rawFindings = Array.isArray(body.findings) ? body.findings : [];
+      const findings = rawFindings
+        .map((f) => {
+          if (typeof f === 'string') return { text: f, sourceCount: 1 };
+          if (f && typeof f === 'object' && typeof (f as { text?: unknown }).text === 'string') {
+            const sc = (f as { sourceCount?: unknown }).sourceCount;
+            return { text: (f as { text: string }).text, sourceCount: typeof sc === 'number' ? sc : 1 };
+          }
+          return null;
+        })
+        .filter((x): x is { text: string; sourceCount: number } => x !== null);
+      const sources = asStrings(body.sources);
+      const { briefId, change } = researchTopic(store, question, findings, sources);
+      announce('ideas', `Saved research brief: ${question}.`, change);
+      return { change, data: { briefId } };
+    }
+
+    case 'save_find': {
+      const title = typeof body.title === 'string' ? body.title.trim() : '';
+      const source = typeof body.source === 'string' ? body.source.trim() : 'Web';
+      const why = typeof body.why === 'string' ? body.why.trim() : 'Saved by the agent';
+      const url = typeof body.url === 'string' && body.url.trim() ? body.url.trim() : undefined;
+      const topicId = typeof body.topicId === 'string' ? body.topicId : undefined;
+      if (!title) throw new Error('save_find requires { title }.');
+      const id = newId('find');
+      const { change } = store.write(
+        (tx) =>
+          tx.put('finds', id, {
+            id,
+            kind: 'find',
+            source,
+            title,
+            why,
+            ...(url ? { url } : {}),
+            ...(topicId ? { topicId } : {}),
+            savedAt: mockNow(),
+          }),
+        { tool: 'save_find', summary: title, detail: source, target: { kind: 'find', id } },
+      );
+      if (!change) throw new Error('Nothing changed.');
+      announce('ideas', `Saved find: ${title}.`, change);
+      return { change, data: { findId: id } };
+    }
+
+    case 'propose_plan': {
+      // Product rule 4: propose_plan creates an editable Proposal card in the thread; never creates pieces directly.
+      const db = store.read();
+      const requestedIds = asStrings(body.ideaIds);
+      const selectedIdeas = requestedIds.length
+        ? requestedIds.map((id) => db.ideas[id]).filter((i): i is NonNullable<typeof i> => !!i)
+        : toMake(db);
+      if (selectedIdeas.length === 0) {
+        throw new Error('There are no ideas in your bank to plan yet.');
+      }
+      const weekStart =
+        typeof body.weekStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.weekStart)
+          ? (body.weekStart as ISODate)
+          : planWeek(db, today).weekStart;
+      const planIdeas = selectedIdeas.map((idea) => {
+        const format = idea.suggestedFormat ?? 'short';
+        return toPlanIdea(idea, format, defaultPlatforms(db, format));
+      });
+      const proposal = proposePlan({ weekStart, ideas: planIdeas }, db, today);
+      const rows: ProposalRow[] = proposal.slots.flatMap((slot) => {
+        const idea = slot.ideaId ? db.ideas[slot.ideaId] : undefined;
+        if (!idea) return [];
+        return [
+          {
+            ...slot,
+            id: newId('row'),
+            ideaId: idea.id,
+            ticked: true,
+            madeBefore: piecesOf(db, idea).length,
+            dayOff: db.settings.daysOff.includes(slot.publishDate),
+          },
+        ];
+      });
+      const msgId = newId('msg');
+      const thread = customThread ?? 'ideas';
+      store.write((tx) => {
+        tx.put('messages', msgId, {
+          id: msgId,
+          thread,
+          role: 'agent',
+          text: `Proposed ${rows.length} ${rows.length === 1 ? 'piece' : 'pieces'} for the week of ${fmtDay(weekStart, true)} (${proposal.planned} h of ${proposal.available} h left). Edit or untick anything, then Make.`,
+          changeIds: [],
+          choice: { kind: 'proposal', weekStart, notes: proposal.weekNotes, rows },
+          at: mockNow(),
+        });
+      });
+      return { data: { messageId: msgId, weekStart, rowCount: rows.length, plannedHours: proposal.planned, availableHours: proposal.available } };
+    }
+
+    case 'make_pieces': {
+      // Only for approved proposals (explicitly passes rows with ideaId, format, platforms, publishDate).
+      const rawRows = Array.isArray(body.rows) ? body.rows : [];
+      if (rawRows.length === 0) throw new Error('make_pieces requires a non-empty rows array.');
+      const db = store.read();
+      const rows = rawRows.map((r) => {
+        const o = r as Record<string, unknown>;
+        const ideaId = typeof o.ideaId === 'string' ? o.ideaId : '';
+        const idea = db.ideas[ideaId];
+        if (!idea) throw new Error(`Couldn't find idea ${ideaId}.`);
+        const format = isFormat(o.format) ? o.format : idea.suggestedFormat ?? 'short';
+        const platforms = Array.isArray(o.platforms) ? o.platforms.filter(isPlatform) : defaultPlatforms(db, format);
+        const publishDate = typeof o.publishDate === 'string' ? (o.publishDate as ISODate) : today;
+        return {
+          ideaId,
+          title: typeof o.title === 'string' ? o.title : idea.title,
+          format,
+          platforms: platforms.length ? platforms : defaultPlatforms(db, format),
+          publishDate,
+          hoursThisWeek: db.settings.durations[format].hours,
+          work: [],
+          findIds: idea.findIds,
+        };
+      });
+      const { ids, change } = makePiecesTool(store, rows, {
+        summary: `${rows.length} ${rows.length === 1 ? 'piece' : 'pieces'}`,
+        detail: rows.map((r) => r.title).join(', '),
+      });
+      announce('ideas', `Made ${ids.length} ${ids.length === 1 ? 'piece' : 'pieces'} in Queued.`, change);
+      return { change, data: { pieceIds: ids } };
+    }
+
+    case 'suggest_ideas': {
+      const title = typeof body.title === 'string' ? body.title.trim() : '';
+      if (title) {
+        const format = isFormat(body.suggestedFormat) ? body.suggestedFormat : 'short';
+        const { idea, change } = addIdea(store, title, format);
+        announce('ideas', `Added idea: ${idea.title}.`, change);
+        return { change, data: { ideaId: idea.id } };
+      }
+      const res = suggestIdeas(store, today);
+      if (!res) throw new Error('There are no new finds from today to turn into ideas.');
+      announce('ideas', `Suggested ${res.count} ${res.count === 1 ? 'idea' : 'ideas'} from today's finds.`, res.change);
+      return { change: res.change, data: { listId: res.listId, count: res.count } };
+    }
+
+    case 'write_brief': {
+      const ideaId = typeof body.ideaId === 'string' ? body.ideaId : '';
+      if (!ideaId) throw new Error('write_brief requires { ideaId }.');
+      const sources = Array.isArray(body.sources)
+        ? body.sources
+            .filter((s): s is { title: string; note?: string; url?: string } => !!s && typeof s === 'object' && typeof (s as { title?: unknown }).title === 'string')
+        : [];
+      const prep = Array.isArray(body.prep)
+        ? body.prep
+            .filter((p): p is { text: string; note?: string; url?: string } => !!p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string')
+        : [];
+      if (sources.length === 0 && prep.length === 0) {
+        throw new Error('write_brief requires sources or prep items.');
+      }
+      const idea = store.read().ideas[ideaId];
+      if (!idea) throw new Error("Couldn't find that idea.");
+      const { change } = writeBrief(store, ideaId, { sources, prep }, {
+        tool: 'write_brief',
+        summary: idea.title,
+        detail: `${sources.length} sources · ${prep.length} prep items`,
+      });
+      announce(`idea:${ideaId}`, `Added research to ${idea.title}.`, change);
+      return { change };
+    }
+
+    case 'create_content': {
+      const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
+      const rawBlocks = Array.isArray(body.blocks) ? body.blocks : [];
+      if (!pieceId || rawBlocks.length === 0) {
+        throw new Error('create_content requires { pieceId, blocks }.');
+      }
+      const db = store.read();
+      const piece = db.pieces[pieceId];
+      const existing = db.scripts[pieceId];
+      if (!piece) throw new Error("Couldn't find that piece.");
+      if (existing && existing.blocks.some((b) => b.userEdited)) {
+        throw new Error('This script already has your own edits. Use suggest_edit so nothing is overwritten.');
+      }
+      const blocks: ScriptBlock[] = rawBlocks.map((b) => {
+        const o = typeof b === 'string' ? { audio: b } : (b as Record<string, unknown>);
+        return {
+          id: newId('sb'),
+          ...(o.kind === 'heading' ? { kind: 'heading' as const } : {}),
+          audio: typeof o.audio === 'string' ? o.audio : '',
+          ...(typeof o.visual === 'string' ? { visual: o.visual } : {}),
+          author: 'agent',
+          userEdited: false,
+        };
+      });
+      const version = (existing?.version ?? 0) + 1;
+      const { change } = store.write(
+        (tx) => {
+          tx.put('scripts', pieceId, {
+            pieceId,
+            version,
+            blocks,
+            versions: existing ? [...(existing.versions ?? []), { version: existing.version, at: mockNow(), blocks: existing.blocks }] : [],
+          });
+        },
+        { tool: 'create_content', summary: piece.title, detail: `Drafted ${blocks.length} script lines`, target: { kind: 'script', id: pieceId } },
+      );
+      if (!change) throw new Error('Nothing changed.');
+      announce(`piece:${pieceId}`, `Drafted a script for ${piece.title}.`, change);
+      return { change, data: { pieceId, blockCount: blocks.length } };
+    }
+
+    case 'add_output': {
+      const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
+      const platform = body.platform;
+      const kind = isOutputKind(body.kind) ? body.kind : 'crosspost';
+      if (!pieceId || !isPlatform(platform)) {
+        throw new Error('add_output requires { pieceId, platform }.');
+      }
+      const piece = store.read().pieces[pieceId];
+      if (!piece) throw new Error("Couldn't find that piece.");
+      const label = typeof body.label === 'string' && body.label.trim() ? body.label.trim() : `${platform} ${kind}`;
+      const scheduledAt = typeof body.scheduledAt === 'string' ? (body.scheduledAt as ISODateTime) : undefined;
+      const id = newId('out');
+      const { change } = store.write(
+        (tx) =>
+          tx.put('outputs', id, {
+            id,
+            pieceId,
+            platform,
+            kind,
+            label,
+            ...(scheduledAt ? { scheduledAt } : {}),
+            status: 'draft',
+          }),
+        { tool: 'add_output', summary: piece.title, detail: label, target: { kind: 'output', id } },
+      );
+      if (!change) throw new Error('Nothing changed.');
+      announce(`piece:${pieceId}`, `Added ${label} to ${piece.title}.`, change);
+      return { change, data: { outputId: id } };
+    }
+
+    case 'reschedule': {
+      const kind = body.kind;
+      const id = body.id;
+      const to = body.to;
+      if ((kind !== 'output' && kind !== 'block') || typeof id !== 'string' || typeof to !== 'string') {
+        throw new Error('reschedule requires { kind: "output" | "block", id, to }.');
+      }
+      const allowDayOff = body.allowDayOff === true;
+      const change = reschedule(
+        store,
+        kind === 'output' ? { kind: 'output', id, to: to as ISODateTime } : { kind: 'block', id, to: to as ISODate },
+        { allowDayOff },
+      );
+      announce('board', `Moved ${change.summary}: ${change.detail}.`, change);
+      return { change };
+    }
+
+    case 'save_draft': {
+      const outputId = body.outputId;
+      if (typeof outputId !== 'string') throw new Error('save_draft requires { outputId }.');
+      const output = store.read().outputs[outputId];
+      const piece = output && store.read().pieces[output.pieceId];
+      if (!output || !piece) throw new Error("Couldn't find that post.");
+      if (body.fixLinkOrder === true) {
+        const change = fixLinkOrder(store, outputId);
+        announce(`piece:${piece.id}`, `Updated ${change.summary}: ${change.detail}.`, change);
+        return { change };
+      }
+      const updates: { field: 'caption' | 'title'; text: string }[] = [];
+      if (typeof body.caption === 'string') updates.push({ field: 'caption', text: body.caption });
+      if (typeof body.title === 'string') updates.push({ field: 'title', text: body.title });
+      if (updates.length === 0) {
+        throw new Error('save_draft requires caption, title, or fixLinkOrder.');
+      }
+      // Product rule 2: never overwrite a field the user edited; attach a suggestion instead.
+      let next = output;
+      let suggested = false;
+      for (const { field, text } of updates) {
+        if (next[field] === text) continue;
+        if (next.userEdited?.includes(field)) {
+          if (!next.suggestion) {
+            next = { ...next, suggestion: { id: newId('sg'), field, text } };
+            suggested = true;
+          }
+        } else {
+          next = { ...next, [field]: text };
+        }
+      }
+      if (next === output) throw new Error('Nothing changed.');
+      const detail = suggested ? 'Suggested an edit on your draft' : 'Updated post draft';
+      const { change } = store.write(
+        (tx) => tx.put('outputs', outputId, next),
+        { tool: 'save_draft', summary: piece.title, detail, target: { kind: 'output', id: outputId } },
+      );
+      if (!change) throw new Error('Nothing changed.');
+      announce(`piece:${piece.id}`, `${detail} for ${piece.title}.`, change);
+      return { change };
+    }
+
+    case 'suggest_edit': {
+      const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
+      const rawEdits = Array.isArray(body.edits) ? body.edits : [];
+      const edits = rawEdits.filter(
+        (e): e is { blockId: ID; text: string } =>
+          !!e && typeof e === 'object' && typeof (e as { blockId?: unknown }).blockId === 'string' && typeof (e as { text?: unknown }).text === 'string',
+      );
+      if (!pieceId || edits.length === 0) throw new Error('suggest_edit requires { pieceId, edits: [{ blockId, text }] }.');
+      const change = suggestEdits(store, pieceId, edits);
+      announce(`piece:${pieceId}`, `Left ${change.detail} on the script.`, change);
+      return { change };
+    }
+
+    case 'propose_variations': {
+      const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
+      if (!pieceId) throw new Error('propose_variations requires { pieceId }.');
+      if (body.kind === 'thumbnails') {
+        const change = proposeThumbnails(store, pieceId);
+        announce(`piece:${pieceId}`, 'Added thumbnail concepts on the YouTube post.', change);
+        return { change };
+      }
+      const options = asStrings(body.options);
+      if (options.length === 0) throw new Error('propose_variations requires { pieceId, options } or { pieceId, kind: "thumbnails" }.');
+      const change = proposeHooks(store, pieceId, options);
+      announce(`piece:${pieceId}`, `Proposed ${change.detail}.`, change);
+      return { change };
+    }
+
+    case 'set_shot_list': {
+      const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
+      if (!pieceId) throw new Error('set_shot_list requires { pieceId }.');
+      const rawShots = Array.isArray(body.shots) ? body.shots : [];
+      if (rawShots.length > 0) {
+        const db = store.read();
+        const piece = db.pieces[pieceId];
+        if (!piece) throw new Error("Couldn't find that piece.");
+        const existing = Object.values(db.shots).filter((s) => s.pieceId === pieceId);
+        let order = Math.max(0, ...existing.map((s) => s.order));
+        const { change } = store.write(
+          (tx) => {
+            for (const item of rawShots) {
+              const o = typeof item === 'string' ? { description: item } : (item as Record<string, unknown>);
+              const description = typeof o.description === 'string' ? o.description.trim() : '';
+              if (!description) continue;
+              const id = newId('shot');
+              tx.put('shots', id, {
+                id,
+                pieceId,
+                order: ++order,
+                description,
+                framing: isFraming(o.framing) ? o.framing : 'medium',
+                line: typeof o.line === 'string' ? o.line : '',
+                location: typeof o.location === 'string' ? o.location : '',
+                done: false,
+                takes: [],
+                userEdited: false,
+              });
+            }
+            if (!piece.hasShotList) tx.update('pieces', pieceId, { hasShotList: true });
+          },
+          { tool: 'set_shot_list', summary: piece.title, detail: `${rawShots.length} shots`, target: { kind: 'piece', id: pieceId } },
+        );
+        if (!change) throw new Error('Nothing changed.');
+        announce(`piece:${pieceId}`, `Added ${rawShots.length} shots to ${piece.title}.`, change);
+        return { change };
+      }
+      const { change } = setShotList(store, pieceId);
+      if (!change) throw new Error('There are no filming notes without a shot yet.');
+      announce(`piece:${pieceId}`, `Made shots from filming notes: ${change.detail}.`, change);
+      return { change };
+    }
+
+    case 'set_cut_list': {
+      const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
+      const rawOrder = asStrings(body.shotIds);
+      if (!pieceId || rawOrder.length === 0) throw new Error('set_cut_list requires { pieceId, shotIds }.');
+      const db = store.read();
+      const piece = db.pieces[pieceId];
+      if (!piece) throw new Error("Couldn't find that piece.");
+      const { change } = store.write(
+        (tx) => {
+          rawOrder.forEach((shotId, i) => {
+            const shot = tx.get('shots', shotId);
+            if (shot && shot.pieceId === pieceId) {
+              tx.update('shots', shotId, { order: i + 1 });
+            }
+          });
+        },
+        { tool: 'set_cut_list', summary: piece.title, detail: `Ordered ${rawOrder.length} shots for edit`, target: { kind: 'piece', id: pieceId } },
+      );
+      if (!change) throw new Error('Nothing changed.');
+      announce(`piece:${pieceId}`, `Updated the cut order for ${piece.title}.`, change);
+      return { change };
+    }
+
+    case 'add_task': {
+      const pieceId = body.pieceId;
+      const title = body.title;
+      const due = typeof body.due === 'string' ? (body.due as ISODateTime) : undefined;
+      if (typeof pieceId !== 'string' || typeof title !== 'string' || !title.trim()) {
+        throw new Error('add_task requires { pieceId, title }.');
+      }
+      const piece = store.read().pieces[pieceId];
+      if (!piece) throw new Error("Couldn't find that piece.");
+      const id = newId('task');
+      const { change } = store.write(
+        (tx) => {
+          tx.put('tasks', id, { id, pieceId, title: title.trim(), due, done: false, source: { kind: 'agent' } });
+        },
+        { tool: 'add_task', summary: piece.title, detail: title.trim(), target: { kind: 'piece', id: pieceId } },
+      );
+      if (!change) throw new Error('Nothing changed.');
+      announce(`piece:${pieceId}`, `Added a task: ${title.trim()}.`, change);
+      return { change, data: { taskId: id } };
+    }
+
+    case 'enter_results': {
+      if (typeof body.outputId === 'string') {
+        const output = store.read().outputs[body.outputId];
+        const piece = output && store.read().pieces[output.pieceId];
+        if (!output || !piece) throw new Error("Couldn't find that post.");
+        const num = (k: string) => (typeof body[k] === 'number' ? (body[k] as number) : undefined);
+        const resultRow = {
+          outputId: output.id,
+          enteredAt: mockNow(),
+          views: num('views'),
+          likes: num('likes'),
+          saves: num('saves'),
+          comments: num('comments'),
+          follows: num('follows'),
+        };
+        const { change } = store.write(
+          (tx) => tx.put('results', output.id, resultRow),
+          { tool: 'enter_results', summary: piece.title, detail: `Entered results for ${output.label}`, target: { kind: 'output', id: output.id } },
+        );
+        if (!change) throw new Error('Nothing changed.');
+        announce(`piece:${piece.id}`, `Entered results for ${output.label}.`, change);
+        return { change };
+      }
+      const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
+      if (!pieceId) throw new Error('enter_results requires { outputId, ...numbers } or { pieceId }.');
+      const { change } = readScreenshot(store, pieceId);
+      if (!change) throw new Error('Every post that has gone out already has its numbers.');
+      announce(`piece:${pieceId}`, 'Entered 48-hour results.', change);
+      return { change };
+    }
+
+    case 'get_analytics': {
+      // Product rule 10: read-only, grounded strictly in data CDE actually holds.
+      const db = store.read();
+      const computed = insights(db, today);
+      const resultsList = Object.values(db.results);
+      return {
+        data: {
+          today,
+          resultCount: resultsList.length,
+          insights: computed,
+          results: resultsList,
+        },
+      };
+    }
+
+    default:
+      throw Object.assign(new Error(`Unknown tool: ${name}`), { statusCode: 404 });
+  }
+}

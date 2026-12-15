@@ -341,3 +341,65 @@ export const MCP_TOOLS: McpToolDef[] = AGENT_TOOLS.map((name) => ({
   name,
   ...TOOL_SPECS[name],
 }));
+
+const IDEAS_THREAD_TOOLS = new Set<AgentToolName>([
+  'research_topic',
+  'save_find',
+  'suggest_ideas',
+  'write_brief',
+  'update_idea',
+  'propose_plan',
+  'make_pieces',
+  'get_analytics',
+  'search_workspace',
+  'update_strategy',
+]);
+
+const BOARD_THREAD_TOOLS = new Set<AgentToolName>([
+  'propose_plan',
+  'make_pieces',
+  'suggest_ideas',
+  'create_content',
+  'add_output',
+  'reschedule',
+  'add_task',
+  'get_analytics',
+  'search_workspace',
+  'update_strategy',
+]);
+
+const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
+  'research_topic',
+  'save_find',
+  'write_brief',
+  'add_output',
+  'reschedule',
+  'save_draft',
+  'suggest_edit',
+  'propose_variations',
+  'set_shot_list',
+  'set_cut_list',
+  'add_task',
+  'enter_results',
+  'get_analytics',
+  'search_workspace',
+]);
+
+/**
+ * Returns only the MCP tool definitions relevant to the active thread so each turn
+ * sends significantly fewer tool-schema tokens. When `thread` is omitted (e.g. external
+ * MCP clients), returns all tools.
+ */
+export function mcpToolsForThread(thread?: string): McpToolDef[] {
+  if (!thread) return MCP_TOOLS;
+  if (thread === 'ideas' || thread.startsWith('idea:')) {
+    return MCP_TOOLS.filter((t) => IDEAS_THREAD_TOOLS.has(t.name));
+  }
+  if (thread === 'board') {
+    return MCP_TOOLS.filter((t) => BOARD_THREAD_TOOLS.has(t.name));
+  }
+  if (thread.startsWith('piece:')) {
+    return MCP_TOOLS.filter((t) => PIECE_THREAD_TOOLS.has(t.name));
+  }
+  return MCP_TOOLS;
+}

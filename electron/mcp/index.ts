@@ -5,7 +5,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MCP_TOOLS } from './tools';
+import { mcpToolsForThread } from './tools';
 
 export interface ApiConnection {
   port: number;
@@ -44,7 +44,7 @@ export function createCdeMcpServer(opts: CreateCdeMcpOptions = {}): Server {
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: MCP_TOOLS,
+    tools: mcpToolsForThread(opts.thread ?? process.env['CDE_THREAD']),
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (req) => {

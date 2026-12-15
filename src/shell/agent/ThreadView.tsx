@@ -182,7 +182,12 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                       <>
                         {m.usage && (
                           <Text variant="caption" tone="faint" mono>
-                            {m.usage.inputTokens.toLocaleString()} in · {m.usage.outputTokens.toLocaleString()} out tokens{m.usage.model ? ` · ${m.usage.model}` : ''}
+                            {m.usage.inputTokens.toLocaleString()} in
+                            {m.usage.cachedInputTokens && m.usage.cachedInputTokens > 0
+                              ? ` (${m.usage.cachedInputTokens.toLocaleString()} cached)`
+                              : ''}
+                            {' · '}
+                            {m.usage.outputTokens.toLocaleString()} out tokens{m.usage.model ? ` · ${m.usage.model}` : ''}
                           </Text>
                         )}
                         {retryPrompt && (

@@ -223,6 +223,10 @@ export interface CdeApi {
   removeList(id: ID): Promise<RemovedList>;
   /** Puts a removed list back on its ideas as they are now: renames, notes and filing done since stay. */
   restoreList(removed: RemovedList): Promise<void>;
+  /** Sprint 4 Living Voice Corpus: capture Before->After diffs + Hook/CTA from a piece's script. */
+  learnVoiceFromPiece(pieceId: ID): Promise<number>;
+  togglePinVoiceExample(id: ID): Promise<void>;
+  deleteVoiceExample(id: ID): Promise<void>;
 
   // the user decides, the agent's tool does the work (these return the receipt)
   resolveSlip(slipId: string, optionId: string): Promise<AgentChange>;

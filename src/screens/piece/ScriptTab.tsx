@@ -4,7 +4,7 @@ import { changedToday } from '../../domain/changes';
 import { timePart } from '../../domain/dates';
 import { afterChanges, estimateTimes, hookBlock, isHeading, readAloud, reviewSummary, scriptRows, wordCount, type ScriptRow } from '../../domain/script';
 import type { Db, ID, Piece, ScriptStyle, Task } from '../../domain/types';
-import { useAgentState, useMakeShotList, useReviewChanges, useSendMessage, useSetScriptStyle, useToday } from '../../hooks/useDb';
+import { useAgentState, useLearnVoiceFromPiece, useMakeShotList, useReviewChanges, useSendMessage, useSetScriptStyle, useToday } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, ReviewBar, Segmented, SelectionBar, Text, Tooltip } from '../../ui';
 import { ScriptCompare } from './ScriptCompare';
@@ -41,6 +41,7 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
   const selection = useRowSelection(rows);
   const review = useReviewChanges();
   const makeShots = useMakeShotList();
+  const learnVoice = useLearnVoiceFromPiece();
   const send = useSendMessage();
   const agentWorking = useAgentState(`piece:${piece.id}`).data === 'working';
   const [active, setActive] = useState<ID>();
@@ -153,6 +154,29 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
           <Text as="span" variant="caption" tone="muted" mono>
             {words.toLocaleString('en-GB')} {words === 1 ? 'word' : 'words'} · {readAloud(live, wps)}
           </Text>
+        )}
+        {fullScriptText && !phone && (
+          <Tooltip content="Save your edits, hook, and CTA to Voice Memory" side="top">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Sparkles}
+              loading={learnVoice.isPending}
+              onClick={() =>
+                learnVoice.mutate(piece.id, {
+                  onSuccess: (n) =>
+                    toast({
+                      text:
+                        n > 0
+                          ? `Learned ${n} voice ${n === 1 ? 'example' : 'examples'} from this piece.`
+                          : 'No new voice examples found yet — edit a few lines first.',
+                    }),
+                })
+              }
+            >
+              Learn my voice
+            </Button>
+          </Tooltip>
         )}
         {fullScriptText && (
           <Button size="sm" variant="default" icon={Copy} onClick={copyFullScript}>

@@ -24,6 +24,7 @@ import type {
   Tables,
   Task,
   Topic,
+  VoiceExample,
   WorkBlock,
 } from '../../../src/domain/types';
 import type { DbEvent } from '../../../src/api/types';
@@ -46,6 +47,7 @@ const TABLE_NAMES: TableName[] = [
   'messages',
   'ideas',
   'ideaLists',
+  'voiceExamples',
 ];
 
 function resolveMigrationsFolder(): string {
@@ -163,6 +165,14 @@ function upsertRow(orm: DrizzleDb, table: TableName, id: ID, row: unknown) {
         .run();
       return;
     }
+    case 'voiceExamples': {
+      const r = row as VoiceExample;
+      const pillarId = r.pillarId ?? null;
+      orm.insert(schema.voiceExamples).values({ id, pieceId: r.pieceId, format: r.format, pillarId, kind: r.kind, data })
+        .onConflictDoUpdate({ target: schema.voiceExamples.id, set: { pieceId: r.pieceId, format: r.format, pillarId, kind: r.kind, data } })
+        .run();
+      return;
+    }
   }
 }
 
@@ -180,6 +190,7 @@ function deleteRow(orm: DrizzleDb, table: TableName, id: ID) {
     case 'messages': orm.delete(schema.messages).where(eq(schema.messages.id, id)).run(); return;
     case 'ideas': orm.delete(schema.ideas).where(eq(schema.ideas.id, id)).run(); return;
     case 'ideaLists': orm.delete(schema.ideaLists).where(eq(schema.ideaLists.id, id)).run(); return;
+    case 'voiceExamples': orm.delete(schema.voiceExamples).where(eq(schema.voiceExamples.id, id)).run(); return;
   }
 }
 
@@ -211,6 +222,7 @@ function writeFullDb(orm: DrizzleDb, next: Db) {
   orm.delete(schema.messages).run();
   orm.delete(schema.ideas).run();
   orm.delete(schema.ideaLists).run();
+  orm.delete(schema.voiceExamples).run();
   orm.delete(schema.agentChanges).run();
   orm.delete(schema.appState).run();
 
@@ -226,7 +238,7 @@ function writeFullDb(orm: DrizzleDb, next: Db) {
   upsertState(orm, 'meta', next.meta);
 }
 
-function loadTable<T>(orm: DrizzleDb, tbl: typeof schema.pieces | typeof schema.outputs | typeof schema.blocks | typeof schema.scripts | typeof schema.shots | typeof schema.topics | typeof schema.finds | typeof schema.tasks | typeof schema.results | typeof schema.messages | typeof schema.ideas | typeof schema.ideaLists): Record<ID, T> {
+function loadTable<T>(orm: DrizzleDb, tbl: typeof schema.pieces | typeof schema.outputs | typeof schema.blocks | typeof schema.scripts | typeof schema.shots | typeof schema.topics | typeof schema.finds | typeof schema.tasks | typeof schema.results | typeof schema.messages | typeof schema.ideas | typeof schema.ideaLists | typeof schema.voiceExamples): Record<ID, T> {
   const rows = orm.select({ id: tbl.id, data: tbl.data }).from(tbl).orderBy(sql`rowid ASC`).all();
   const out: Record<ID, T> = {};
   for (const r of rows) {
@@ -264,6 +276,7 @@ function loadFullDb(orm: DrizzleDb): Db | undefined {
     messages: loadTable<ChatMessage>(orm, schema.messages),
     ideas: loadTable<Idea>(orm, schema.ideas),
     ideaLists: loadTable<IdeaList>(orm, schema.ideaLists),
+    voiceExamples: loadTable<VoiceExample>(orm, schema.voiceExamples),
     changes,
     settings: JSON.parse(settingsRow.data) as Settings,
     meta: JSON.parse(metaRow.data) as Db['meta'],

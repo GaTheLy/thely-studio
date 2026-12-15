@@ -172,6 +172,46 @@ export async function fetchVideoReference(
   const videoId = extractYouTubeVideoId(cleanUrl);
 
   if (!videoId) {
+    if (platform === 'tiktok') {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS);
+      try {
+        const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(cleanUrl)}`;
+        const res = await fetchImpl(oembedUrl, {
+          signal: ac.signal,
+          headers: { accept: 'application/json' },
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            title?: string;
+            author_name?: string;
+            author_unique_id?: string;
+          };
+          const title = data.title ? clipText(data.title, 400) : undefined;
+          const author = data.author_unique_id
+            ? `@${data.author_unique_id.replace(/^@/, '')}`
+            : data.author_name
+              ? clipText(data.author_name, 100)
+              : undefined;
+          if (title || author) {
+            return {
+              url: cleanUrl,
+              platform: 'tiktok',
+              host,
+              ...(title ? { title } : {}),
+              ...(author ? { author } : {}),
+              transcriptStatus: 'unavailable',
+              note: 'Fetched caption & creator via TikTok oEmbed. Spoken transcript and view counts are not exposed publicly by TikTok.',
+            };
+          }
+        }
+      } catch {
+        // Fall through to honest unsupported note.
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     return {
       url: cleanUrl,
       platform,

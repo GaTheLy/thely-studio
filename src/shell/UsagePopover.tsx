@@ -166,6 +166,7 @@ export function UsagePopover({ db, today, trigger }: { db: Db; today: ISODate; t
               const isActive = p.id === activeProvider;
               const stats = byProvider[p.id];
               const hasTokens = stats.weekTokens > 0 || stats.todayTokens > 0;
+              const hasTurns = stats.weekTurns > 0 || stats.todayTurns > 0;
               const badge = isActive
                 ? signedIn
                   ? `Active · ${mode === 'api-key' ? 'API key' : 'CLI plan'}`
@@ -206,20 +207,23 @@ export function UsagePopover({ db, today, trigger }: { db: Db; today: ISODate; t
                             {stats.weekTurns} {stats.weekTurns === 1 ? 'turn' : 'turns'}
                           </span>
                         </div>
+                      ) : hasTurns ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro tabular-nums text-ink-2">
+                          <span>today {stats.todayTurns} {stats.todayTurns === 1 ? 'turn' : 'turns'}</span>
+                          <span>7d {stats.weekTurns} {stats.weekTurns === 1 ? 'turn' : 'turns'}</span>
+                        </div>
                       ) : (
                         <span className="text-micro text-ink-4">
-                          {isActive && mode === 'plan'
-                            ? 'CLI plan · usage tracked in provider app'
-                            : 'No direct API tokens logged in last 7 days'}
+                          No turns logged in last 7 days
                         </span>
                       )
                     ) : (
                       <span className="font-mono text-micro tabular-nums text-ink-3">
                         {hasTokens
                           ? `today ${formatTokens(stats.todayTokens)} · 7d ${formatTokens(stats.weekTokens)}`
-                          : isActive && mode === 'plan'
-                            ? 'CLI plan'
-                            : '0 tokens (7d)'}
+                          : hasTurns
+                            ? `today ${stats.todayTurns} · 7d ${stats.weekTurns} turns`
+                            : '0 turns (7d)'}
                       </span>
                     )}
                   </div>

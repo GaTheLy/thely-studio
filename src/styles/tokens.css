@@ -178,6 +178,11 @@
   }
 }
 
+/* Readable Kanban swimlanes with horizontal scroll on narrow screens. */
+@utility board-swimlanes {
+  grid-auto-columns: minmax(232px, 1fr);
+}
+
 /*
  * The phone's tap targets. Inside [data-touch] (set by the phone shell) a small control keeps its
  * look but takes taps from a 44 px area centred on it. Elsewhere it does nothing.

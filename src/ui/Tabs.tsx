@@ -13,7 +13,7 @@ export interface TabItem {
 }
 
 const tabClass = (current: boolean) =>
-  `-mb-px flex h-10 items-center gap-1.5 border-b-2 text-body touch:min-h-touch touch:shrink-0 touch:whitespace-nowrap ${
+  `-mb-px flex h-10 items-center justify-center gap-1.5 border-b-2 text-body touch:min-h-touch touch:min-w-touch touch:px-2 touch:shrink-0 touch:whitespace-nowrap ${
     current ? 'border-ink text-ink' : 'border-transparent text-ink-2 hover:text-ink'
   }`;
 

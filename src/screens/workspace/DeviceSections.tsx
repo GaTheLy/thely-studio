@@ -71,7 +71,7 @@ export function PhoneSection({ settings }: { settings: Settings }) {
   return (
     <Section title="Phone">
       <Text variant="small" tone="muted">
-        Open CDE on your iPhone or Android over Wi-Fi (or Tailscale away from home) for quick idea capture, shot lists while filming, and copy-ready captions.
+        Open TheLy on your iPhone or Android over Wi-Fi (or Tailscale away from home) for quick idea capture, shot lists while filming, and copy-ready captions.
       </Text>
       <ListGroup>
         {phone.paired ? (
@@ -104,7 +104,7 @@ export function PhoneSection({ settings }: { settings: Settings }) {
             <Text variant="small" tone="secondary">
               No phone paired yet. Companion sync stays off until you pair a device.
             </Text>
-            <Button size="sm" icon={QrCode} disabled={startPairing.isPending} onClick={onPair}>
+            <Button size="sm" icon={QrCode} loading={startPairing.isPending} disabled={startPairing.isPending} onClick={onPair}>
               {startPairing.isPending ? 'Starting…' : 'Pair phone'}
             </Button>
           </div>
@@ -151,7 +151,7 @@ export function FootageSection({ settings }: { settings: Settings }) {
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5">
               <Text variant="small">{settings.footageFolder.split('/').filter(Boolean).pop() ?? settings.footageFolder}</Text>
-              <Text variant="caption" tone="muted">Where new pieces look for their footage first. CDE links to files and never copies them.</Text>
+              <Text variant="caption" tone="muted">Where new pieces look for their footage first. TheLy links to files and never copies them.</Text>
             </div>
             <Button size="sm" icon={FolderOpen} disabled={choose.isPending} onClick={() => choose.mutate('video', { onSuccess: (f) => f && update.mutate({ footageFolder: f.name }) })}>Change folder…</Button>
           </div>

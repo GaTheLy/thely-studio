@@ -25,15 +25,40 @@ export function madeText(title: string, rows: MakeItRow[]) {
 
 /** The only way onto the board: one idea, made into one or more pieces, each with its date. */
 export function MakeItSheet({ db, idea, open, onClose }: { db: Db; idea: Idea; open: boolean; onClose: () => void }) {
+  const [submitState, setSubmitState] = useState<{ ready: boolean; label: string; pending: boolean }>({
+    ready: false,
+    label: 'Make it',
+    pending: false,
+  });
+
   return (
-    <Sheet open={open} onClose={onClose} title={`Make "${idea.title}"`}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={`Make "${idea.title}"`}
+      footer={
+        <Button type="submit" form="make-it-form" variant="primary" loading={submitState.pending} disabled={!submitState.ready || submitState.pending}>
+          {submitState.pending ? 'Making…' : submitState.label}
+        </Button>
+      }
+    >
       {/* Remounts on each open, so the form starts from the idea's suggestion again. */}
-      {open && <MakeItBody db={db} idea={idea} onDone={onClose} />}
+      {open && <MakeItBody db={db} idea={idea} onDone={onClose} onSubmitState={setSubmitState} />}
     </Sheet>
   );
 }
 
-function MakeItBody({ db, idea, onDone }: { db: Db; idea: Idea; onDone: () => void }) {
+function MakeItBody({
+  db,
+  idea,
+  onDone,
+  onSubmitState,
+}: {
+  db: Db;
+  idea: Idea;
+  onDone: () => void;
+  onSubmitState: (next: { ready: boolean; label: string; pending: boolean }) => void;
+}) {
   const today = useToday();
   const made = piecesOf(db, idea);
   const first = !isMade(db, idea) && idea.suggestedFormat;
@@ -43,28 +68,32 @@ function MakeItBody({ db, idea, onDone }: { db: Db; idea: Idea; onDone: () => vo
   const remove = useRemovePieces();
   const toast = useToast();
   const ready = rows.length > 0 && rows.every((r) => r.platforms.length > 0);
+  const label = makeLabel(rows);
+  const [prevSig, setPrevSig] = useState('');
+  const sig = `${ready}|${label}|${make.isPending}`;
+  if (sig !== prevSig) {
+    setPrevSig(sig);
+    queueMicrotask(() => onSubmitState({ ready, label, pending: make.isPending }));
+  }
 
   return (
     <form
+      id="make-it-form"
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready || make.isPending) return;
-        // A promise, not mutate's callbacks: closing the sheet mid-save (Escape) unmounts this body,
-        // and the toast with its Undo must still appear.
         make.mutateAsync({ ideaId: idea.id, pieces: toPieces(rows) }).then(
           (ids) => {
             onDone();
-            // The sheet is closed by the time Undo is pressed, so the error comes back through the promise.
             toast({ text: madeText(idea.title, rows), undo: () => void remove.mutateAsync(ids).catch(() => undefined) });
           },
-          () => undefined, // the failed save shows its own toast
+          () => undefined,
         );
       }}
     >
       <MakeItForm db={db} made={made} value={picks} rows={rows} today={today} onChange={setPicks} />
       <Text variant="small" tone="muted">Each piece goes into Queued with an empty script, its posts dated, and its shoot and edit days on the calendar.</Text>
-      <div><Button type="submit" variant="primary" disabled={!ready || make.isPending}>{make.isPending ? 'Making…' : makeLabel(rows)}</Button></div>
     </form>
   );
 }

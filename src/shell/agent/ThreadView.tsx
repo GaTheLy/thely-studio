@@ -1,3 +1,4 @@
+import { RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDay, timePart } from '../../domain/dates';
 import { useAgentActivity, useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
@@ -55,14 +56,26 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
             const changes = m.changeIds.flatMap((id) => data.changes[id] ?? []);
             const briefs = (m.attachments ?? []).flatMap((a) => (a.kind === 'brief' && data.finds[a.id] ? [data.finds[a.id]] : []));
             const newDay = i === 0 || list[i - 1]?.at.slice(0, 10) !== m.at.slice(0, 10);
+            const prevUser = list[i - 1]?.role === 'user' ? list[i - 1]?.text : undefined;
+            const retryPrompt =
+              i === list.length - 1 && m.role === 'agent'
+                ? m.failedPrompt ?? (/^Error:/i.test(m.text.trim()) ? prevUser : undefined)
+                : undefined;
             return (
               <div key={m.id} id={m.id} className="flex flex-col gap-5">
                 {newDay && <MessageTime>{`${m.at.startsWith(today) ? 'Today' : fmtDay(m.at.slice(0, 10))}, ${timePart(m.at)}`}</MessageTime>}
                 <Message
                   role={m.role}
                   after={
-                    (changes.length > 0 || briefs.length > 0 || m.choice) && (
+                    (changes.length > 0 || briefs.length > 0 || m.choice || retryPrompt) && (
                       <>
+                        {retryPrompt && (
+                          <div>
+                            <Button size="sm" icon={RotateCw} disabled={working} onClick={() => send.mutate({ thread, text: retryPrompt })}>
+                              Retry
+                            </Button>
+                          </div>
+                        )}
                         {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Fill my week around this brief' }) : undefined} />)}
                         {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {m.choice?.kind === 'proposal' && <ProposalCard thread={thread} messageId={m.id} db={data} choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}

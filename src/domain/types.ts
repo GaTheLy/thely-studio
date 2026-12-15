@@ -317,6 +317,8 @@ export interface ChatMessage {
   choice?: ChatChoice;
   /** Sent from the phone while the Mac was asleep; the agent answers when it wakes. */
   waiting?: true;
+  /** Set when an agent turn failed, storing the prompt so the user can retry in one click. */
+  failedPrompt?: string;
   at: ISODateTime;
 }
 

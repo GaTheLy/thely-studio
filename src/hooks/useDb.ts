@@ -49,7 +49,11 @@ export function useResetDemo() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (mode: 'seed' | 'empty') => api.resetDemo(mode), onSuccess: () => qc.refetchQueries({ queryKey: keys.all }) });
 }
-export const useSendMessage = () => useMutation({ mutationFn: (v: { thread: string; text: string }) => api.sendMessage(v.thread, v.text) });
+export const useSendMessage = () =>
+  useMutation({
+    mutationFn: (v: { thread: string; text: string; retryMessageId?: ID }) =>
+      api.sendMessage(v.thread, v.text, v.retryMessageId ? { retryMessageId: v.retryMessageId } : undefined),
+  });
 
 /** Writes that should show at once (drags). The cache updates now; the db event confirms it. */
 export function useOptimistic<V>(fn: (v: V) => Promise<unknown>, apply: (db: Db, v: V) => void, scope?: string) {

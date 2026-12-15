@@ -89,8 +89,10 @@ struct TodayView: View {
                                     } label: {
                                         Label("I posted it", systemImage: "checkmark.circle")
                                             .font(.caption.weight(.medium))
+                                            .foregroundStyle(Color(.systemBackground))
                                     }
                                     .buttonStyle(.borderedProminent)
+                                    .tint(.primary)
                                 }
                                 .padding(.top, 2)
                             }

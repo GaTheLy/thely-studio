@@ -25,10 +25,12 @@ struct PairingView: View {
                 } label: {
                     Label("Scan QR code on your Mac", systemImage: "qrcode.viewfinder")
                         .font(.headline)
+                        .foregroundStyle(Color(.systemBackground))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(.primary)
                 .disabled(pairing)
 
                 VStack(alignment: .leading, spacing: 8) {

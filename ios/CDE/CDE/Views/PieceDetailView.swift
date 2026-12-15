@@ -167,8 +167,10 @@ struct PieceDetailView: View {
                                 } label: {
                                     Label("I posted it", systemImage: "checkmark.circle")
                                         .font(.caption)
+                                        .foregroundStyle(Color(.systemBackground))
                                 }
                                 .buttonStyle(.borderedProminent)
+                                .tint(.primary)
                             }
                         }
                     }

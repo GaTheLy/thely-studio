@@ -121,7 +121,7 @@ struct AgentView: View {
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 } else {
-                                    Button("Save") {
+                                    Button {
                                         Task {
                                             var payload: [String: Any] = ["title": pitch.title, "notes": pitch.angle, "fromPhone": true]
                                             if let f = pitch.suggestedFormat { payload["suggestedFormat"] = f }
@@ -129,9 +129,13 @@ struct AgentView: View {
                                             UINotificationFeedbackGenerator().notificationOccurred(.success)
                                             await client.refresh()
                                         }
+                                    } label: {
+                                        Text("Save")
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(Color(.systemBackground))
                                     }
-                                    .font(.caption)
                                     .buttonStyle(.borderedProminent)
+                                    .tint(.primary)
                                 }
                                 Button("Talk") {
                                     Task { await send("Tell me more about \"\(pitch.title)\" — what's the core angle?") }

@@ -252,6 +252,7 @@ export interface CdeApi {
   saveProviderApiKey(provider: AgentProviderId, apiKey: string): Promise<ProviderKeyStatus>;
   clearProviderApiKey(provider: AgentProviderId): Promise<void>;
   testProviderConnection(provider: AgentProviderId): Promise<ConnectionTestResult>;
+  loginProviderCli(provider: AgentProviderId): Promise<ConnectionTestResult>;
   listProviderModels(provider: AgentProviderId, force?: boolean): Promise<ModelOption[]>;
   getPhoneSyncStatus(): Promise<PhoneSyncStatus>;
   startPhonePairing(): Promise<PhonePairingInfo>;

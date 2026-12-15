@@ -305,6 +305,17 @@ export const useClearProviderApiKey = () => {
 };
 export const useTestProviderConnection = () =>
   useMutation({ mutationFn: (provider: AgentProviderId) => api.testProviderConnection(provider) });
+export const useLoginProviderCli = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (provider: AgentProviderId) => api.loginProviderCli(provider),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['all-provider-statuses'] });
+      void qc.invalidateQueries({ queryKey: ['agent-status'] });
+      void qc.invalidateQueries({ queryKey: ['provider-models'] });
+    },
+  });
+};
 export const useProviderModels = (provider: AgentProviderId, mode: 'plan' | 'api-key') =>
   useQuery({
     queryKey: ['provider-models', provider, mode],

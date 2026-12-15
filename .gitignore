@@ -8,3 +8,6 @@ release/
 coverage/
 
 .superpowers/
+
+# Xcode user state
+xcuserdata/

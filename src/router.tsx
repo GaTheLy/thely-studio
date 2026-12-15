@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, createHashRouter, Navigate, type RouteObject } from 'react-router';
 import { AppShell } from './shell/AppShell';
 import { ErrorScreen } from './shell/ErrorScreen';
 import { AgentScreen } from './mobile/AgentScreen';
@@ -26,7 +26,7 @@ import { WelcomeScreen } from './screens/welcome/WelcomeScreen';
 
 const agentPanel = { agentPanel: true };
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   { path: '/welcome', element: <WelcomeScreen />, errorElement: <ErrorScreen fullPage /> },
   {
     path: '/m',
@@ -80,4 +80,9 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+];
+
+// Built Electron loads index.html over file://, where BrowserRouter paths break on reload.
+export const router = typeof window !== 'undefined' && 'cde' in window
+  ? createHashRouter(routes)
+  : createBrowserRouter(routes);

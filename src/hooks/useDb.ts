@@ -24,6 +24,10 @@ export function useThread(thread: string) {
   return useQuery({ queryKey: keys.thread(thread), queryFn: () => api.getThread(thread) });
 }
 
+export function useLocalApiStatus() {
+  return useQuery({ queryKey: ['local-api'] as const, queryFn: () => api.getLocalApiStatus(), staleTime: Infinity });
+}
+
 /** "idle" or "working" for a thread, pushed by the agent. */
 export function useAgentState(thread: string) {
   return useQuery({ queryKey: keys.agentState(thread), queryFn: () => 'idle' as 'idle' | 'working', initialData: 'idle', staleTime: Infinity });
@@ -236,3 +240,5 @@ export const useLinkClip = () => useMutation({ mutationFn: (v: { shotId: ID; fil
 export const useUnlinkTake = () => useMutation({ mutationFn: (v: { shotId: ID; takeId: ID }) => api.unlinkTake(v.shotId, v.takeId) });
 export const useMatchFiles = () => useMutation({ mutationFn: (pieceId: ID) => api.matchFiles(pieceId) });
 export const useChooseFolder = () => useMutation({ mutationFn: (kind: 'video' | 'photo') => api.chooseFolder(kind) });
+export const useSaveExport = () =>
+  useMutation({ mutationFn: (file: { filename: string; mime: string; content: string }) => api.saveExport(file) });

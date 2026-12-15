@@ -1,0 +1,174 @@
+import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { createFileManager } from './files';
+import { startLocalHttpApi, type LocalHttpApi } from './httpApi';
+import { registerIpc } from './ipc';
+import { createCdeService } from './service';
+
+const currentDir = dirname(fileURLToPath(import.meta.url));
+const PRELOAD = join(currentDir, '../preload/index.cjs');
+const RENDERER_HTML = join(currentDir, '../renderer/index.html');
+
+let mainWindow: BrowserWindow | null = null;
+let phoneWindow: BrowserWindow | null = null;
+
+function rendererUrl(hashPath: string): { url?: string; file?: { path: string; hash: string } } {
+  const devUrl = process.env['ELECTRON_RENDERER_URL'];
+  if (devUrl) {
+    const base = devUrl.replace(/\/$/, '');
+    return { url: `${base}/#${hashPath}` };
+  }
+  return { file: { path: RENDERER_HTML, hash: hashPath } };
+}
+
+function loadRoute(win: BrowserWindow, hashPath: string) {
+  const target = rendererUrl(hashPath);
+  if (target.url) {
+    void win.loadURL(target.url);
+  } else if (target.file) {
+    void win.loadFile(target.file.path, { hash: target.file.hash });
+  }
+}
+
+function attachExternalLinkHandler(win: BrowserWindow) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    const devUrl = process.env['ELECTRON_RENDERER_URL'];
+    const allowed = devUrl ? url.startsWith(devUrl) : url.startsWith('file://');
+    if (!allowed) {
+      event.preventDefault();
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        void shell.openExternal(url);
+      }
+    }
+  });
+}
+
+function createMainWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1024,
+    minHeight: 680,
+    title: 'CDE',
+    show: false,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+
+  attachExternalLinkHandler(win);
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
+
+  loadRoute(win, '/board');
+  return win;
+}
+
+function openPhoneWindow() {
+  if (phoneWindow && !phoneWindow.isDestroyed()) {
+    phoneWindow.focus();
+    return;
+  }
+  const win = new BrowserWindow({
+    width: 390,
+    height: 844,
+    minWidth: 360,
+    minHeight: 640,
+    title: 'CDE — Phone',
+    show: false,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+
+  attachExternalLinkHandler(win);
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', () => {
+    if (phoneWindow === win) phoneWindow = null;
+  });
+
+  loadRoute(win, '/m');
+  phoneWindow = win;
+}
+
+function installMenu() {
+  const isMac = process.platform === 'darwin';
+  const template: MenuItemConstructorOptions[] = [
+    ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        { type: 'separator' },
+        {
+          label: 'Open Phone Window',
+          accelerator: 'CmdOrCtrl+Shift+M',
+          click: () => openPhoneWindow(),
+        },
+        ...(isMac ? [{ type: 'separator' as const }, { role: 'front' as const }] : [{ role: 'close' as const }]),
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+app.setName('CDE');
+
+void app.whenReady().then(async () => {
+  const userData = app.getPath('userData');
+  const dbPath = join(userData, 'cde.sqlite');
+  const service = createCdeService({ dbPath, initial: 'empty' });
+  const files = createFileManager(service.store, { bookmarksPath: join(userData, 'folders.json') });
+  service.setFileHandlers({ chooseFolder: files.chooseFolder, saveExport: files.saveExport });
+  const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
+
+  let httpApi: LocalHttpApi | null = null;
+  try {
+    httpApi = await startLocalHttpApi(service.store, { apiInfoPath: join(userData, 'api.json') });
+    const port = httpApi.port;
+    service.setLocalApiStatusProvider(() => ({ running: true, port, toolCount: AGENT_TOOLS.length }));
+  } catch (err) {
+    console.error('Failed to start local HTTP API:', err);
+  }
+
+  app.on('will-quit', () => {
+    disposeIpc();
+    files.close();
+    void httpApi?.close();
+    service.close();
+  });
+
+  installMenu();
+  mainWindow = createMainWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      mainWindow = createMainWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});

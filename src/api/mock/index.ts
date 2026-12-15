@@ -1,8 +1,9 @@
 import type { AgentChange, ISODate } from '../../domain/types';
-import type { CdeApi } from '../types';
+import { AGENT_TOOLS } from '../../domain/workspace';
+import type { CdeApi, LocalApiStatus } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
-import { createStore, newId } from './store';
+import { createStore, newId, type Store } from './store';
 import { resolveSlip } from './tools';
 import { setShotList } from './toolsScript';
 import { fixLinkOrder, readScreenshot } from './toolsPublish';
@@ -18,6 +19,16 @@ export interface MockOptions {
   /** ms range before the agent replies. */
   agentDelay?: [number, number];
   today?: ISODate;
+  /** Optional pre-built store (e.g. SQLite in Electron's main process). */
+  store?: Store;
+  /** What a brand-new empty storage starts with. Browser demo: 'seed'; Mac app: 'empty'. */
+  initial?: 'seed' | 'empty';
+  /** Optional status provider for the local HTTP API (Mac app only). */
+  getLocalApiStatus?: () => LocalApiStatus;
+  /** Optional native folder picker override (Electron main process). */
+  chooseFolder?: CdeApi['chooseFolder'];
+  /** Optional native save-export override (Electron main process). */
+  saveExport?: CdeApi['saveExport'];
 }
 
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
@@ -25,7 +36,7 @@ const between = ([lo, hi]: [number, number]) => () => sleep(lo + Math.random() *
 
 export function createMockApi(opts: MockOptions = {}): CdeApi {
   const today = opts.today ?? MOCK_TODAY;
-  const store = createStore(opts.storage);
+  const store = opts.store ?? createStore(opts.storage, opts.initial);
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
   const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });
@@ -102,7 +113,15 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       return announce(pieceId, `I made shots from your filming notes: ${change.detail}. They're on the Shot list tab.`, change);
     }),
     // No mock delay first: the browser only opens its picker straight after the click.
-    chooseFolder: (kind: 'video' | 'photo') => chooseFolder(kind),
+    chooseFolder: (kind: 'video' | 'photo') => (opts.chooseFolder ? opts.chooseFolder(kind) : chooseFolder(kind)),
+    saveExport: async (file) => {
+      if (opts.saveExport) return opts.saveExport(file);
+      const url = URL.createObjectURL(new Blob([file.content], { type: file.mime }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: file.filename });
+      a.click();
+      URL.revokeObjectURL(url);
+      return { saved: true };
+    },
     fixLinkOrder: delayed((outputId: string) => {
       const change = fixLinkOrder(store, outputId);
       return announce(store.read().outputs[outputId]?.pieceId, `The ${change.summary} now ${change.detail.replace(', link task', ', and there is a task to add the link on')}.`, change);
@@ -144,6 +163,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     stopAgent: delayed((thread: string) => agent.stop(thread)),
     undoChange: delayed((id: string) => store.undo(id)),
     subscribe: (listener) => store.subscribe(listener),
+    getLocalApiStatus: delayed(() => opts.getLocalApiStatus?.() ?? { running: false, toolCount: AGENT_TOOLS.length }),
     resetDemo: delayed((mode: 'seed' | 'empty') => {
       store.reset(mode);
       agent.morning();

@@ -1,5 +1,6 @@
 import { openTabs, pieceTabs } from '../../../src/domain/board';
 import type { Db, ISODate } from '../../../src/domain/types';
+import { formatVoiceMemoryPrompt, retrieveVoiceExamples } from '../../../src/domain/voiceMemory';
 
 function clip(text: string | undefined, max = 600): string {
   if (!text) return '';
@@ -48,6 +49,17 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
         lines.push(`[Reference: ${clip(ref.name, 80)}]\n"""\n${clip(ref.text, 1500)}\n"""`);
       }
       lines.push('');
+    }
+
+    const activeIdea = activePiece ? db.ideas[activePiece.ideaId] : undefined;
+    const learned = activePiece
+      ? retrieveVoiceExamples(Object.values(db.voiceExamples ?? {}), {
+          format: activePiece.format,
+          pillarId: activeIdea?.pillarId,
+        })
+      : [];
+    if (learned.length > 0) {
+      lines.push(...formatVoiceMemoryPrompt(learned));
     }
   }
 

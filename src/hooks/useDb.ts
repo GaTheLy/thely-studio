@@ -270,6 +270,9 @@ export const useMatchFiles = () => useMutation({ mutationFn: (pieceId: ID) => ap
 export const useChooseFolder = () => useMutation({ mutationFn: (kind: 'video' | 'photo') => api.chooseFolder(kind) });
 export const useChooseMediaFile = () => useMutation({ mutationFn: () => api.chooseMediaFile() });
 export const useChooseReferenceFile = () => useMutation({ mutationFn: () => api.chooseReferenceFile() });
+export const useLearnVoiceFromPiece = () => useMutation({ mutationFn: (pieceId: ID) => api.learnVoiceFromPiece(pieceId) });
+export const useTogglePinVoiceExample = () => useMutation({ mutationFn: (id: ID) => api.togglePinVoiceExample(id) });
+export const useDeleteVoiceExample = () => useMutation({ mutationFn: (id: ID) => api.deleteVoiceExample(id) });
 export const usePhoneSyncStatus = () =>
   useQuery({ queryKey: ['phone-sync-status'], queryFn: () => api.getPhoneSyncStatus(), staleTime: 10_000 });
 export const useStartPhonePairing = () => useMutation({ mutationFn: () => api.startPhonePairing() });

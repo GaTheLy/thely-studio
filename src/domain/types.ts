@@ -100,6 +100,8 @@ export interface ScriptBlock {
   time?: { value: string; pinned: boolean };
   author: Author;
   userEdited: boolean;
+  /** Original spoken line drafted by the agent before the creator rewrote it (used for Living Voice Corpus diffing). */
+  agentOriginal?: string;
   change?: { kind: 'insert' | 'delete'; by: 'agent'; version: number };
   suggestion?: { id: ID; text: string; by: 'agent' };
   /** `lines`: every line a comment covers, when it was made on a selection. */
@@ -377,6 +379,22 @@ export interface ChatMessage {
   at: ISODateTime;
 }
 
+/** A learned voice example captured from a creator's real script edits, hooks, or CTAs. */
+export interface VoiceExample {
+  id: ID;
+  pieceId: ID;
+  pieceTitle: string;
+  format: Format;
+  pillarId?: ID;
+  kind: 'edit-diff' | 'hook' | 'cta';
+  /** What the agent originally wrote (present for `edit-diff`). */
+  beforeText?: string;
+  /** What the creator rewrote or finalized. */
+  afterText: string;
+  pinned?: boolean;
+  createdAt: ISODateTime;
+}
+
 /** Every table an undo patch can touch. Scripts are keyed by pieceId, results by outputId. */
 export interface Tables {
   pieces: Piece;
@@ -391,6 +409,7 @@ export interface Tables {
   messages: ChatMessage;
   ideas: Idea;
   ideaLists: IdeaList;
+  voiceExamples: VoiceExample;
 }
 export type TableName = keyof Tables;
 

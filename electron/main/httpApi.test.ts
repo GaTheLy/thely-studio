@@ -127,5 +127,36 @@ describe('P2.4 Local HTTP API', () => {
       body: JSON.stringify({ kind: 'output' }),
     });
     expect(bad.status).toBe(400);
+
+    const malformed = await fetch(`http://127.0.0.1:${api.port}/tools/%E0%A4%A`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${api.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    expect(malformed.status).toBe(400);
+  });
+
+  it('respects product rule 2 in save_draft: suggests instead of overwriting user-edited fields', async () => {
+    const store = createSqliteStore(':memory:', 'seed');
+    stores.push(store);
+    const api = await startLocalHttpApi(store);
+    servers.push(api);
+
+    const out = Object.values(store.read().outputs)[0];
+    expect(out).toBeDefined();
+    if (!out) return;
+
+    store.write((tx) => tx.update('outputs', out.id, { caption: 'My own caption', userEdited: ['caption'] }));
+
+    const res = await fetch(`http://127.0.0.1:${api.port}/tools/save_draft`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${api.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ outputId: out.id, caption: 'Agent rewrite' }),
+    });
+    expect(res.status).toBe(200);
+    const updated = store.read().outputs[out.id];
+    expect(updated?.caption).toBe('My own caption');
+    expect(updated?.suggestion?.field).toBe('caption');
+    expect(updated?.suggestion?.text).toBe('Agent rewrite');
   });
 });

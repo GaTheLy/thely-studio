@@ -6,14 +6,14 @@ It is niche-agnostic. A baker, a fitness coach and a tech reviewer should all fe
 
 ## Status (15 Dec 2026)
 
-Phase 1 is done (M0–M9 and M8b, the phone app). Phase 2, turning CDE into a real Mac app (started from the terminal), is in progress on branch `phase2-desktop`. Design: `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase2-desktop.md`.
+Phase 1 (M0–M9 and M8b) and Phase 2 (P2.1–P2.6, the Mac desktop app with SQLite, IPC, local HTTP API, and real Mac files) are done on branch `phase2-desktop`. Next up is Phase 3 (swapping the scripted mock agent for real Claude Code + `cde-mcp`, and packaging as `.dmg`). Design: `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase2-desktop.md`.
 
-## Current phase: Phase 2 — Mac desktop app and real data
+## Current phase: Phase 2 complete — Mac desktop app (ready for Phase 3)
 
-We are moving the Phase 1 backend into an Electron Mac app (Electron + electron-vite, SQLite via better-sqlite3 + Drizzle, one typed IPC bridge, local HTTP API on `127.0.0.1`, real Mac folders/exports) while keeping the browser demo (`npm run dev`) working against the in-browser mock.
+CDE runs as a native Mac app started from the terminal (`npm run dev:app` or `npm run start:app`), backed by Electron's main process, SQLite (`better-sqlite3` + Drizzle), a single typed IPC bridge (`cde:call` / `cde:event`), a token-protected local HTTP API on `127.0.0.1`, and real Mac folders/exports. The browser demo (`npm run dev`) continues to work against the in-browser mock.
 
-In this phase:
-- Started from the terminal (`npm run dev:app`, `npm run start:app`). No `.dmg`, signing or notarisation (that's the last step of Phase 3).
+Still in place until Phase 3:
+- Started from the terminal. No `.dmg`, signing or notarisation (last step of Phase 3).
 - The scripted mock agent stays. The real Claude Code agent is Phase 3.
 - The screens still talk only through `CdeApi` (`src/api/types.ts`).
 
@@ -43,17 +43,22 @@ Keep these working at all times:
 ## Architecture
 
 ```
+electron/
+  main/        Mac app main process: BrowserWindows, CdeService, SQLite + Drizzle (`db/`), IPC (`ipc.ts`), local HTTP API (`httpApi.ts`), real Mac files & watcher (`files.ts`, `fsHelpers.ts`)
+  preload/     Sandboxed preload bridge exposing `window.cde` (`call`, `on`, `today`, `pathForFile`)
 src/
   domain/      types and pure rules: planner, capacity, calendar derivation, validation. No React, no I/O. Unit tested.
   api/
     types.ts   the CdeApi interface. The only way the UI reads or changes data.
-    mock/      the phase 1 implementation: in-memory db, seed data, tools, scripted agent
-    index.ts   exports the active implementation (mock for now)
+    bridge.ts  compile-time-checked IPC method allowlist and `CdeBridge` types
+    ipc.ts     Electron renderer client forwarding `CdeApi` over `cde:call` / `cde:event`
+    mock/      shared domain store/tools/scripted agent; also runs in-browser for `npm run dev`
+    index.ts   picks IPC in Electron (`window.cde`) or mock in the browser
   hooks/       TanStack Query hooks wrapping CdeApi, one place for query keys and invalidation
   ui/          the component kit. Every screen is built from these.
   shell/       app frame: sidebar, status bar, agent panel
   screens/     one folder per screen
-  mobile/      phone screens, served at /m/* in a phone-width layout
+  mobile/      phone screens, served at /m/* (second window in Electron via Window > Open Phone Window)
 ```
 
 Rules:

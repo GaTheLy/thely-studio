@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { dirname } from 'node:path';
 import { mockNow } from '../../src/api/mock/clock';
@@ -35,16 +35,20 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
+    let settled = false;
     req.on('data', (chunk: Buffer) => {
+      if (settled) return;
       total += chunk.length;
       if (total > MAX_BODY_BYTES) {
-        reject(new Error('Request body too large.'));
-        req.destroy();
+        settled = true;
+        reject(Object.assign(new Error('Request body too large.'), { statusCode: 413 }));
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       if (chunks.length === 0) {
         resolve({});
         return;
@@ -60,7 +64,11 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
         reject(new Error('Invalid JSON body.'));
       }
     });
-    req.on('error', reject);
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
   });
 }
 
@@ -141,15 +149,36 @@ function runNamedTool(store: Store, name: string, body: Record<string, unknown>)
         postReceiptMessage(store, customThread ?? `piece:${piece.id}`, `Updated ${change.summary}: ${change.detail}.`, change);
         return { change };
       }
-      const patch: Partial<typeof output> = {};
-      if (typeof body.caption === 'string') patch.caption = body.caption;
-      if (typeof body.title === 'string') patch.title = body.title;
+      const updates: { field: 'caption' | 'title'; text: string }[] = [];
+      if (typeof body.caption === 'string') updates.push({ field: 'caption', text: body.caption });
+      if (typeof body.title === 'string') updates.push({ field: 'title', text: body.title });
+      if (updates.length === 0) {
+        throw new Error('save_draft requires caption, title, or fixLinkOrder.');
+      }
+      // Product rule 2: never overwrite a field the user edited; attach a suggestion instead.
+      let next = output;
+      let suggested = false;
+      for (const { field, text } of updates) {
+        if (next[field] === text) continue;
+        if (next.userEdited?.includes(field)) {
+          if (!next.suggestion) {
+            next = { ...next, suggestion: { id: newId('sg'), field, text } };
+            suggested = true;
+          }
+        } else {
+          next = { ...next, [field]: text };
+        }
+      }
+      if (next === output) {
+        throw new Error('Nothing changed.');
+      }
+      const detail = suggested ? 'Suggested an edit on your draft' : 'Updated post draft';
       const { change } = store.write(
-        (tx) => tx.update('outputs', outputId, patch),
-        { tool: 'save_draft', summary: piece.title, detail: 'Updated post draft', target: { kind: 'output', id: outputId } },
+        (tx) => tx.put('outputs', outputId, next),
+        { tool: 'save_draft', summary: piece.title, detail, target: { kind: 'output', id: outputId } },
       );
       if (!change) throw new Error('Nothing changed.');
-      postReceiptMessage(store, customThread ?? `piece:${piece.id}`, `Updated the post draft for ${piece.title}.`, change);
+      postReceiptMessage(store, customThread ?? `piece:${piece.id}`, `${detail} for ${piece.title}.`, change);
       return { change };
     }
 
@@ -187,37 +216,43 @@ export async function startLocalHttpApi(store: Store, opts: { apiInfoPath?: stri
 
   const server: Server = createServer((req, res) => {
     void (async () => {
-      if (!isAuthorized(req, token)) {
-        sendJson(res, 401, { ok: false, error: 'Unauthorized' });
-        return;
-      }
+      try {
+        if (!isAuthorized(req, token)) {
+          sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+          return;
+        }
 
-      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-      if (req.method === 'GET' && url.pathname === '/health') {
-        sendJson(res, 200, { ok: true, tools: HTTP_TOOLS, allTools: AGENT_TOOLS });
-        return;
-      }
+        const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+        if (req.method === 'GET' && url.pathname === '/health') {
+          sendJson(res, 200, { ok: true, tools: HTTP_TOOLS, allTools: AGENT_TOOLS });
+          return;
+        }
 
-      if (req.method === 'GET' && url.pathname === '/snapshot') {
-        sendJson(res, 200, { ok: true, snapshot: store.snapshot() });
-        return;
-      }
+        if (req.method === 'GET' && url.pathname === '/snapshot') {
+          sendJson(res, 200, { ok: true, snapshot: store.snapshot() });
+          return;
+        }
 
-      if (req.method === 'POST' && url.pathname.startsWith('/tools/')) {
-        const toolName = decodeURIComponent(url.pathname.slice('/tools/'.length));
-        try {
+        if (req.method === 'POST' && url.pathname.startsWith('/tools/')) {
+          let toolName: string;
+          try {
+            toolName = decodeURIComponent(url.pathname.slice('/tools/'.length));
+          } catch {
+            sendJson(res, 400, { ok: false, error: 'Malformed tool name.' });
+            return;
+          }
           const body = await readJsonBody(req);
           const { change } = runNamedTool(store, toolName, body);
           sendJson(res, 200, { ok: true, change });
-        } catch (err) {
-          const status = (err as { statusCode?: number }).statusCode ?? 400;
-          const message = err instanceof Error ? err.message : String(err);
-          sendJson(res, status, { ok: false, error: message });
+          return;
         }
-        return;
-      }
 
-      sendJson(res, 404, { ok: false, error: 'Not found' });
+        sendJson(res, 404, { ok: false, error: 'Not found' });
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode ?? 400;
+        const message = err instanceof Error ? err.message : String(err);
+        if (!res.headersSent) sendJson(res, status, { ok: false, error: message });
+      }
     })();
   });
 
@@ -237,6 +272,7 @@ export async function startLocalHttpApi(store: Store, opts: { apiInfoPath?: stri
     mkdirSync(dirname(opts.apiInfoPath), { recursive: true });
     const info: LocalApiInfo = { port, token, pid: process.pid, startedAt: new Date().toISOString() };
     writeFileSync(opts.apiInfoPath, JSON.stringify(info, null, 2), { encoding: 'utf8', mode: 0o600 });
+    chmodSync(opts.apiInfoPath, 0o600);
   }
 
   return {

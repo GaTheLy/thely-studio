@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDay, timePart } from '../../domain/dates';
 import { useAgentActivity, useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
 import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
-import { Banner, Button, Composer, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
+import { Banner, Button, Composer, Message, MessageTime, PlatformIcon, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
+import { RemixVideoDock } from '../../screens/ideas/RemixVideoSheet';
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
 import { AskHookDock } from './HookPickerCard';
@@ -117,14 +118,18 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   const link = useChangeLink();
   const [error, setError] = useState<string>();
   const [dismissedPickerId, setDismissedPickerId] = useState<string>();
+  const [remixing, setRemixing] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const last = messages.data?.at(-1);
   const working = state.data === 'working';
 
   // New or growing messages scroll into view, unless a caret asked for a specific receipt.
   useEffect(() => {
-    if (!link.selected) end.current?.scrollIntoView({ block: 'end' });
-  }, [last?.id, last?.text, progress.data?.pagesRead, working, link.selected]);
+    if (!link.selected) {
+      const id = requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'end' }));
+      return () => cancelAnimationFrame(id);
+    }
+  }, [last?.id, last?.text, progress.data?.pagesRead, working, activity.data?.label, link.selected]);
 
   const list = messages.data ?? [];
   const activeHookMsg = [...list]
@@ -136,7 +141,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4">
         {body ?? (<>
         {!messages.data || !db.data ? (
           <Skeleton rows={4} label="Loading the conversation" />
@@ -173,7 +178,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                 ? m.failedPrompt ?? (/^Error:/i.test(m.text.trim()) || m.text.trim() === 'No reply received.' ? prevUser : undefined)
                 : undefined;
             return (
-              <div key={m.id} id={m.id} className="flex flex-col gap-5">
+              <div key={m.id} id={m.id} className="flex min-w-0 flex-col gap-5">
                 {newDay && <MessageTime>{`${m.at.startsWith(today) ? 'Today' : fmtDay(m.at.slice(0, 10))}, ${timePart(m.at)}`}</MessageTime>}
                 <Message
                   role={m.role}
@@ -258,20 +263,23 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
           })
         )}
         {progress.data && <ResearchCard progress={progress.data} stopping={stop.isPending} onStop={() => stop.mutate(thread)} />}
-        <AnimatePresence>
-          {working && !progress.data && (
+        {error && <Banner>{error}</Banner>}
+        </>)}
+        <div ref={end} />
+      </div>
+
+      <AnimatePresence>
+        {working && !progress.data && (
+          <div className="px-3 pb-2">
             <LiveAgentTimeline
               key="live-timeline"
               label={activity.data?.label ?? 'Thinking…'}
               stopping={stop.isPending}
               onStop={() => stop.mutate(thread)}
             />
-          )}
-        </AnimatePresence>
-        {error && <Banner>{error}</Banner>}
-        </>)}
-        <div ref={end} />
-      </div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {activeHookMsg?.hookPicker ? (
         <AskHookDock
@@ -284,17 +292,36 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
           onDismiss={() => setDismissedPickerId(activeHookMsg.id)}
         />
       ) : (
-        <div className="border-t border-line p-3">
-          <Composer
-            context={`Context: ${context}`}
-            working={working}
-            stopping={stop.isPending}
-            onStop={() => stop.mutate(thread)}
-            disabled={!messages.data}
-            voice={voice}
-            footerRight={db.data && <ModelPickerMenu settings={db.data.settings} />}
-            onSend={(text) => send.mutate({ thread, text })}
-          />
+        <div className="flex flex-col gap-2 border-t border-line p-3">
+          {thread === 'ideas' && remixing ? (
+            <RemixVideoDock onClose={() => setRemixing(false)} />
+          ) : (
+            <>
+              {thread === 'ideas' && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={working}
+                    onClick={() => setRemixing(true)}
+                    className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption font-medium text-ink-2 shadow-ring transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    <PlatformIcon platform="youtube" size={13} />
+                    <span>Remix YouTube</span>
+                  </button>
+                </div>
+              )}
+              <Composer
+                context={`Context: ${context}`}
+                working={working}
+                stopping={stop.isPending}
+                onStop={() => stop.mutate(thread)}
+                disabled={!messages.data}
+                voice={voice}
+                footerRight={db.data && <ModelPickerMenu settings={db.data.settings} />}
+                onSend={(text) => send.mutate({ thread, text })}
+              />
+            </>
+          )}
         </div>
       )}
     </div>

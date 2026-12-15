@@ -250,6 +250,12 @@ export interface IdeaPitch {
   title: string;
   angle: string;
   suggestedFormat?: Format;
+  /** Real reference post/video URL backing this pitch (never fabricated). */
+  referenceUrl?: string;
+  /** Short source label (e.g., "youtube.com", "@channel", "theverge.com"). */
+  referenceSource?: string;
+  /** Real observed proof metric (e.g., "420k views") — omitted if unknown. */
+  referenceMetric?: string;
 }
 
 /**

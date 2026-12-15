@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname } from 'node:path';
 import type { Store } from '../../src/api/mock/store';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
-import { runNamedTool } from './httpTools';
+import { runNamedToolAsync } from './httpTools';
 
 export interface LocalApiInfo {
   port: number;
@@ -113,7 +113,7 @@ export async function startLocalHttpApi(store: Store, opts: { apiInfoPath?: stri
             return;
           }
           const body = await readJsonBody(req);
-          const { change, data } = runNamedTool(store, toolName, body);
+          const { change, data } = await runNamedToolAsync(store, toolName, body);
           sendJson(res, 200, { ok: true, ...(change ? { change } : {}), ...(data !== undefined ? { data } : {}) });
           return;
         }

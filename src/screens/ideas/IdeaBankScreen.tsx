@@ -108,7 +108,19 @@ export function IdeaBankScreen() {
                   {i.whyNow ? (
                     <>
                       <Text variant="caption" tone="secondary">{i.whyNow.text}</Text>
-                      <Text variant="caption" tone="muted" mono>{i.whyNow.source} · {fmtDay(i.whyNow.at.slice(0, 10))}</Text>
+                      {i.brief.sources[0]?.url && /^https?:\/\//i.test(i.brief.sources[0].url) ? (
+                        <a
+                          href={i.brief.sources[0].url}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-block font-mono text-caption text-ink-3 underline decoration-line underline-offset-2 hover:text-ink"
+                        >
+                          {i.whyNow.source} · {fmtDay(i.whyNow.at.slice(0, 10))}
+                        </a>
+                      ) : (
+                        <Text variant="caption" tone="muted" mono>{i.whyNow.source} · {fmtDay(i.whyNow.at.slice(0, 10))}</Text>
+                      )}
                     </>
                   ) : <Text as="span" variant="caption" tone="faint">No find yet</Text>}
                 </Td>

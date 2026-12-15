@@ -1,7 +1,9 @@
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import type { AgentStatus } from '../../../src/api/types';
 import { AGENT_TOOLS } from '../../../src/domain/workspace';
 import { serviceToday } from '../clock';
@@ -50,11 +52,33 @@ export function findClaudeExecutable(env: NodeJS.ProcessEnv = process.env): stri
   return undefined;
 }
 
+const execFileAsync = promisify(execFile);
+
 export function hasClaudePlanCredentials(home: string = homedir()): boolean {
   return (
     existsSync(join(home, '.claude', '.credentials.json')) ||
     existsSync(join(home, '.claude.json'))
   );
+}
+
+/** Runs official `claude auth status` to verify live CLI login state (avoids stale ~/.claude.json false positives). */
+async function checkClaudeCliLoggedIn(claudePath: string): Promise<boolean> {
+  try {
+    const { stdout } = await execFileAsync(claudePath, ['auth', 'status'], {
+      env: buildClaudeEnv('plan') as NodeJS.ProcessEnv,
+      timeout: 4_000,
+    });
+    const match = /"loggedIn"\s*:\s*(true|false)/i.exec(stdout);
+    if (match?.[1]) return match[1].toLowerCase() === 'true';
+    return false;
+  } catch (err) {
+    const stdout = (err as { stdout?: unknown })?.stdout;
+    if (typeof stdout === 'string') {
+      const match = /"loggedIn"\s*:\s*(true|false)/i.exec(stdout);
+      if (match?.[1]) return match[1].toLowerCase() === 'true';
+    }
+    return false;
+  }
 }
 
 export function buildClaudeEnv(mode: AgentMode, baseEnv: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
@@ -171,7 +195,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
           : 'No ANTHROPIC_API_KEY found in your environment. Set it in your shell or switch to your Claude plan.',
       };
     }
-    const signedIn = hasClaudePlanCredentials();
+    const signedIn = await checkClaudeCliLoggedIn(claudePath);
     return {
       provider: 'claude',
       installed: true,
@@ -179,8 +203,8 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       mode,
       executablePath: claudePath,
       detail: signedIn
-        ? 'You signed in through Claude Code itself. CDE never sees your login.'
-        : 'Signed out. Open Terminal, run `claude` to sign in, then press Check again.',
+        ? 'You signed in through Claude Code itself. TheLy never sees your login.'
+        : 'Signed out. Open Terminal, run `claude` to sign in, then press Recheck.',
     };
   }
 

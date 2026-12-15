@@ -29,7 +29,7 @@ export function seedDb(): Db {
     changes: byId(changes),
     ideas: byId([...ideas, ...ideasForPieces(allPieces)]),
     ideaLists: byId(ideaLists),
-    meta: { version: 10 },
+    meta: { version: 10, demoClock: true },
   });
 }
 

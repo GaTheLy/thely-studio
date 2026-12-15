@@ -111,13 +111,32 @@ Design (approved 15 Dec 2026): `docs/superpowers/specs/2026-12-15-phase2-desktop
 ### P2.6. Docs and the Phase 2 check (done)
 - `CLAUDE.md`, `DOMAIN.md`, `PRODUCT.md`, `ROADMAP.md`, and `HANDOVER.md` updated; typecheck, lint, 171 tests, both builds, and full Mac app + browser walkthrough verified.
 
-## Phase 3: the agent for real
+## Phase 3: the agent for real (approved 15 Dec 2026, in progress)
 
-- Run the user's own Claude Code CLI unmodified, through node-pty, in the project folder. The user signs in with Claude Code's own login; CDE never handles their credentials. Also offer an API-key mode through the Agent SDK.
-- `cde-mcp`: a stdio MCP server exposing the same tools as the mock (names in `docs/DOMAIN.md`), calling the local API.
-- Claude Code hooks (Stop, Notification) feed the agent's state and receipts to the UI.
-- Swap the mock agent for the real one behind the same `CdeApi`.
-- Last milestone: package CDE as an installable Mac app (`.dmg`, signed and notarised with an Apple developer account). Decided 15 Dec 2026: no packaging before this.
+Design: `docs/superpowers/specs/2026-12-15-phase3-real-agent-design.md`. Uses T3 Code's multi-provider architecture (`AgentProvider` interface + universal `cde-mcp` over our Local HTTP API), starting with Claude Code via `@anthropic-ai/claude-agent-sdk` (no `node-pty`), strict tool guardrails (`cde-mcp` + web search/fetch only), and a free local `.dmg` with optional Apple signing/notarisation.
+
+### P3.1. Complete Local HTTP API (all 17 tools) and real date
+- Expose all 17 `AGENT_TOOLS` over `127.0.0.1` with Product Rules 1–14, receipts, and Undo; real Mac date for user workspaces (fixed `2026-12-12` only on demo data).
+
+### P3.2. `cde-mcp` stdio MCP server
+- Build `cde-mcp` (`@modelcontextprotocol/sdk`) reading `api.json` and exposing all 17 tools to any MCP-compatible CLI.
+
+### P3.3. `AgentProvider` + `ClaudeProvider` (your Claude plan)
+- Per-thread Claude Code sessions persisted in SQLite (`--resume`), streaming replies, `Stop`, strict tool allowlist, sign-in detection in Setup, live structured tool log in Advanced › Terminal, and `CDE_AGENT=mock` fallback.
+
+### P3.4. API-key mode
+- Pay-per-use mode in Setup through the same `ClaudeProvider` (reading `ANTHROPIC_API_KEY` from environment/Claude Code, never stored by CDE).
+
+### P3.5. Installable Mac `.dmg`
+- Package CDE with `electron-builder` (free local `.dmg`, with optional Apple Developer signing & notarisation wired via env vars; `asarUnpack` for `cde-mcp` and migrations; macOS GUI `PATH` resolution).
+
+### P3.6. Docs and the Phase 3 check
+- Update docs, verify installed `.dmg` app + browser demo, run one fresh branch review.
+
+## Phase 3b: more AI providers (GPT / Codex, Gemini / Antigravity)
+
+- Add `CodexProvider` (OpenAI Codex / GPT) and `GeminiProvider` (Gemini CLI / Antigravity) behind Phase 3's `AgentProvider` interface, sharing `cde-mcp` and all 17 tools, receipts, and Undo.
+- Add a provider picker in Workspace › Setup.
 
 ## Phase 4: research, media, phone
 

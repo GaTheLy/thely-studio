@@ -65,6 +65,10 @@ export function RemixVideoDock({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
+      <Text variant="caption" tone="muted">
+        Breaks down why a hit video worked (hook, pacing, format) and pitches 3 fresh angles in your voice — zero copy-pasting.
+      </Text>
+
       <div className="flex flex-wrap items-center gap-1.5 text-caption text-ink-3">
         <span className="inline-flex items-center gap-1 rounded-chip bg-raised px-2 py-0.5 text-ink-2 shadow-ring">
           <PlatformIcon platform="youtube" size={12} />

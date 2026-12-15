@@ -58,6 +58,22 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   let registry: ProviderRegistry | undefined =
     opts.providerRegistry ?? (opts.agentProvider ? createProviderRegistry({ claude: opts.agentProvider }) : undefined);
 
+  const resolveEffectiveMode = async (providerId: AgentProviderId): Promise<'plan' | 'api-key'> => {
+    const { mode, modes } = store.read().settings.agent;
+    const preferred = modes?.[providerId] ?? mode;
+    if (!keyStore || !registry) return preferred;
+    const hasKey = Boolean(keyStore.getKey(providerId));
+    if (preferred === 'api-key' && !hasKey) {
+      const cliStatus = await registry.checkStatus(providerId, 'plan').catch(() => null);
+      if (cliStatus?.installed && cliStatus.signedIn) return 'plan';
+    }
+    if (preferred === 'plan' && hasKey) {
+      const cliStatus = await registry.checkStatus(providerId, 'plan').catch(() => null);
+      if (cliStatus && !(cliStatus.installed && cliStatus.signedIn)) return 'api-key';
+    }
+    return preferred;
+  };
+
   const api: CdeApi = createMockApi({
     store,
     latency: [0, 0],
@@ -67,9 +83,9 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     now: () => serviceNow(store),
     getLocalApiStatus: () => statusProvider?.() ?? { running: false, toolCount: AGENT_TOOLS.length },
     getAgentStatus: async (): Promise<AgentStatus> => {
-      const { provider, mode, modes, signedIn } = store.read().settings.agent;
+      const { provider, signedIn } = store.read().settings.agent;
       const activeId = provider ?? 'claude';
-      const effectiveMode = modes?.[activeId] ?? mode;
+      const effectiveMode = await resolveEffectiveMode(activeId);
       if (registry) return registry.checkStatus(activeId, effectiveMode);
       return {
         provider: 'mock',
@@ -82,10 +98,10 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     getRealAgentRunner: () => {
       if (!registry) return undefined;
       const active = registry;
-      return (thread, text, onActivity) => {
-        const { provider, mode, modes, models, effort } = store.read().settings.agent;
+      return async (thread, text, onActivity) => {
+        const { provider, models, effort } = store.read().settings.agent;
         const activeId = provider ?? 'claude';
-        const effectiveMode = modes?.[activeId] ?? mode;
+        const effectiveMode = await resolveEffectiveMode(activeId);
         return active.runTurn(activeId, {
           thread,
           prompt: text,
@@ -138,6 +154,16 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     },
     clearProviderApiKey: async (provider: AgentProviderId): Promise<void> => {
       keyStore?.deleteKey(provider);
+      store.write((tx) => {
+        const prev = tx.db.settings.agent;
+        tx.db.settings = {
+          ...tx.db.settings,
+          agent: {
+            ...prev,
+            modes: { ...(prev.modes ?? {}), [provider]: 'plan' },
+          },
+        };
+      });
     },
     testProviderConnection: async (provider: AgentProviderId): Promise<ConnectionTestResult> => {
       const key = keyStore?.getKey(provider);
@@ -148,13 +174,27 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       const st = await registry.checkStatus(provider, 'plan');
       return { ok: st.installed && st.signedIn, detail: st.detail };
     },
-    loginProviderCli: (provider: AgentProviderId) => startCliBrowserLogin(provider),
+    loginProviderCli: async (provider: AgentProviderId) => {
+      const res = await startCliBrowserLogin(provider);
+      if (res.ok && !keyStore?.getKey(provider)) {
+        store.write((tx) => {
+          const prev = tx.db.settings.agent;
+          tx.db.settings = {
+            ...tx.db.settings,
+            agent: {
+              ...prev,
+              modes: { ...(prev.modes ?? {}), [provider]: 'plan' },
+            },
+          };
+        });
+      }
+      return res;
+    },
     cancelProviderCliLogin: async (provider: AgentProviderId) => {
       cancelCliBrowserLogin(provider);
     },
-    listProviderModels: (provider: AgentProviderId, force?: boolean) => {
-      const { mode, modes } = store.read().settings.agent;
-      const effectiveMode = modes?.[provider] ?? mode;
+    listProviderModels: async (provider: AgentProviderId, force?: boolean) => {
+      const effectiveMode = await resolveEffectiveMode(provider);
       return listLiveProviderModels(provider, effectiveMode, keyStore, { force });
     },
     chooseFolder: (kind) => {

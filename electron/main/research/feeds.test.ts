@@ -48,10 +48,15 @@ describe('P4a.1 Research source resolver and safe feed parser', () => {
           <link>javascript:alert(1)</link>
           <description>Should drop bad url</description>
         </item>
+        <item>
+          <title>Google News item</title>
+          <link>https://news.google.com/rss/articles/abc</link>
+          <description>&lt;a href="https://example.com"&gt;Looped Models&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font&gt;alphaXiv&lt;/font&gt;</description>
+        </item>
       </channel></rss>
     `;
     const items = parseRssOrAtom(xml, 'Baking Blog');
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(items[0]).toMatchObject({
       title: 'Best sourdough starter tips',
       url: 'https://baking.example.com/sourdough',
@@ -59,6 +64,7 @@ describe('P4a.1 Research source resolver and safe feed parser', () => {
       why: 'Simple 1:1:1 ratio.',
     });
     expect(items[1]?.url).toBeUndefined();
+    expect(items[2]?.why).toBe('Looped Models alphaXiv');
     expect(safeHttpUrl('javascript:alert(1)')).toBeUndefined();
     expect(safeHttpUrl('http://127.0.0.1:8080/tools/reschedule')).toBeUndefined();
     expect(safeHttpUrl('http://localhost:5173/')).toBeUndefined();

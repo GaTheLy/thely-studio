@@ -17,6 +17,7 @@ const MAX_WHY = 280;
 export function decodeEntities(input: string): string {
   return input
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&nbsp;|&#160;|&#x0*a0;/gi, ' ')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
@@ -33,10 +34,12 @@ export function decodeEntities(input: string): string {
 }
 
 export function stripHtml(input: string): string {
-  return decodeEntities(input)
+  const withoutTags = decodeEntities(input)
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^>]+>/g, ' ');
+  return decodeEntities(withoutTags)
+    .replace(/\u00a0/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

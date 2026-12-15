@@ -139,6 +139,12 @@ export function userWrites(store: Store) {
           hookOptions: s.hookOptions?.map((o) => ({ ...o, selected: o.id === optionId })),
           blocks: nextBlocks,
         });
+        // Mark any pending askUser hook prompt on this piece's thread as resolved.
+        for (const m of Object.values(tx.db.messages)) {
+          if (m.thread === `piece:${pieceId}` && m.hookPicker && !m.hookPicker.resolved) {
+            tx.update('messages', m.id, { hookPicker: { ...m.hookPicker, resolved: optionId } });
+          }
+        }
       }),
     setScriptStyle: (pieceId: ID, style: Piece['scriptStyle']) => w((tx) => tx.update('pieces', pieceId, { scriptStyle: style })),
 

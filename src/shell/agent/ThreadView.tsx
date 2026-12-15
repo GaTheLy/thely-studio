@@ -7,7 +7,7 @@ import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
 import { Banner, Button, Composer, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
-import { HookPickerCard } from './HookPickerCard';
+import { AskHookDock } from './HookPickerCard';
 import { OverloadChoice } from './OverloadChoice';
 import { PitchCard } from './PitchCard';
 import { ProposalCard } from './ProposalCard';
@@ -115,6 +115,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   const stop = useStopAgent();
   const link = useChangeLink();
   const [error, setError] = useState<string>();
+  const [dismissedPickerId, setDismissedPickerId] = useState<string>();
   const end = useRef<HTMLDivElement>(null);
   const last = messages.data?.at(-1);
   const working = state.data === 'working';
@@ -125,6 +126,9 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   }, [last?.id, last?.text, progress.data?.pagesRead, working, link.selected]);
 
   const list = messages.data ?? [];
+  const activeHookMsg = [...list]
+    .reverse()
+    .find((m) => m.hookPicker && m.hookPicker.options.length > 0 && !m.hookPicker.resolved && m.id !== dismissedPickerId);
   const promptKey = db.data?.pieces[thread.slice(6)]?.format === 'photo' ? 'photo' : (thread.split(':')[0] ?? 'board');
   const starters = QUICK_PROMPTS[promptKey] ?? QUICK_PROMPTS.board ?? [];
   const emptySubtitle = EMPTY_SUBTITLE[promptKey] ?? EMPTY_SUBTITLE.board;
@@ -173,7 +177,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                 <Message
                   role={m.role}
                   after={
-                    (changes.length > 0 || briefs.length > 0 || m.choice || (m.pitches && m.pitches.length > 0) || Boolean(m.hookPicker?.options.length) || retryPrompt || m.usage) && (
+                    (changes.length > 0 || briefs.length > 0 || m.choice || (m.pitches && m.pitches.length > 0) || Boolean(m.hookPicker?.resolved && m.hookPicker.resolved !== 'dismissed') || retryPrompt || m.usage) && (
                       <>
                         {m.usage && (
                           <Text variant="caption" tone="faint" mono>
@@ -190,8 +194,13 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                         {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Fill my week around this brief' }) : undefined} />)}
                         {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {m.choice?.kind === 'proposal' && <ProposalCard thread={thread} messageId={m.id} db={data} choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
-                        {m.hookPicker && m.hookPicker.options.length > 0 && (
-                          <HookPickerCard pieceId={m.hookPicker.pieceId} options={m.hookPicker.options} db={data} />
+                        {m.hookPicker?.resolved && m.hookPicker.resolved !== 'dismissed' && (
+                          <div className="inline-flex items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption text-ink-2 shadow-ring">
+                            <Check size={12} strokeWidth={2.25} className="text-cta" aria-hidden />
+                            <span>
+                              Applied Hook {(m.hookPicker.options.findIndex((o) => o.id === m.hookPicker?.resolved) + 1) || 1} to script
+                            </span>
+                          </div>
                         )}
                         {m.pitches && m.pitches.length > 0 && (
                           <PitchCard
@@ -253,17 +262,29 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
         <div ref={end} />
       </div>
 
-      <div className="border-t border-line p-3">
-        <Composer
-          context={`Context: ${context}`}
-          working={working}
-          stopping={stop.isPending}
-          onStop={() => stop.mutate(thread)}
-          disabled={!messages.data}
-          voice={voice}
-          onSend={(text) => send.mutate({ thread, text })}
+      {activeHookMsg?.hookPicker ? (
+        <AskHookDock
+          pieceId={activeHookMsg.hookPicker.pieceId}
+          options={activeHookMsg.hookPicker.options}
+          onCustom={(custom) => {
+            setDismissedPickerId(activeHookMsg.id);
+            send.mutate({ thread, text: custom });
+          }}
+          onDismiss={() => setDismissedPickerId(activeHookMsg.id)}
         />
-      </div>
+      ) : (
+        <div className="border-t border-line p-3">
+          <Composer
+            context={`Context: ${context}`}
+            working={working}
+            stopping={stop.isPending}
+            onStop={() => stop.mutate(thread)}
+            disabled={!messages.data}
+            voice={voice}
+            onSend={(text) => send.mutate({ thread, text })}
+          />
+        </div>
+      )}
     </div>
   );
 }

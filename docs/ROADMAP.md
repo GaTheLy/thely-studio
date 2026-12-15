@@ -1,6 +1,6 @@
 # CDE roadmap
 
-## Phase 1: frontend with a mock backend (now)
+## Phase 1: frontend with a mock backend (done, 15 Dec 2026)
 
 Work through the milestones in order. At the end of each one: run typecheck, lint and tests, open the app in the browser and check the screens you touched, then stop and give a short summary of what's done, what you decided, and anything you need from me. Don't start the next milestone until I say so.
 
@@ -89,12 +89,33 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
   - copy: one set of terms ("your Mac", "out", "Publish kit"), counts that pluralise, no developer words in errors, no "yet" about posting.
 - Left for later (small, recorded in the M9 ledger and summary): hand-built rows that could become `ListRow`/`PropertyList`/`AddRow`, half-step spacing classes, a few button labels ("Do this"), some keyboard hints for drags on the board.
 
-## Phase 2: desktop app and real data
+## Phase 2: desktop app and real data (approved, not started)
 
-- Electron (main process with Node, the React app as the renderer). Move the mock API behind IPC first, then replace the store with SQLite (Drizzle), with the main process as the only writer.
-- The main process hosts the data and the agent. The renderer and the phone are both clients of `CdeApi`, which becomes the shared contract.
-- A local HTTP API that the agent's MCP server will call.
-- The file system: footage folders, export files, drag and drop.
+Design (approved 15 Dec 2026): `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. Stack: Electron + electron-vite, SQLite through better-sqlite3 + Drizzle, one typed IPC channel, a local HTTP API on 127.0.0.1. Started from the terminal; no `.dmg` in this phase. The main process hosts the data and the agent; the renderer and the phone are both clients of `CdeApi`, which becomes the shared contract.
+
+### P2.1. The Mac window
+- Electron with electron-vite: a native window loading today's screens, started from the terminal. `npm run dev` still runs the browser demo.
+- Done when the board opens in the app window and every Phase 1 check still passes in the browser.
+
+### P2.2. The backend moves into the app
+- The store, tools and scripted agent run in the main process; windows reach them through the preload bridge (`cde:call`, `cde:event`). Saved as one JSON file at this step.
+- Done when the Phase 1 flows work in the app, and an edit in the phone window shows in the Mac window.
+
+### P2.3. Real storage
+- SQLite tables and migrations with Drizzle; each store write is one transaction, receipts and Undo included; Reset demo data and Start empty work on the database.
+- Done when quitting and reopening keeps everything, Undo still refuses to lose your edits, and the store tests pass on SQLite.
+
+### P2.4. The local door for the agent
+- A local HTTP API (this Mac only, behind a token) running the same named tools and recording the same receipts; shown in Workspace > Setup > Advanced.
+- Done when a test client moves a post through the API and the receipt with Undo appears in the agent panel.
+
+### P2.5. Real files
+- The Mac folder picker, footage and photo folders read from disk, exports written to disk, files dropped onto a piece; folders remembered across restarts.
+- Done when choosing a real folder lists its clips, Match by name links them to shots, and an export lands on disk.
+
+### P2.6. Docs and the Phase 2 check
+- CLAUDE.md's phase rules, DOMAIN, PRODUCT and ROADMAP updated; full check in the app and in the browser demo.
+- Done when typecheck, lint, tests and both builds pass, and the full walk works in the app.
 
 ## Phase 3: the agent for real
 
@@ -102,6 +123,7 @@ Work through the milestones in order. At the end of each one: run typecheck, lin
 - `cde-mcp`: a stdio MCP server exposing the same tools as the mock (names in `docs/DOMAIN.md`), calling the local API.
 - Claude Code hooks (Stop, Notification) feed the agent's state and receipts to the UI.
 - Swap the mock agent for the real one behind the same `CdeApi`.
+- Last milestone: package CDE as an installable Mac app (`.dmg`, signed and notarised with an Apple developer account). Decided 15 Dec 2026: no packaging before this.
 
 ## Phase 4: research, media, phone
 

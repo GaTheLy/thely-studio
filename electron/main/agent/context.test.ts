@@ -47,9 +47,19 @@ describe('buildSystemPrompt (P0.4 voice, language, and craft rubrics)', () => {
     expect(prompt).toContain('Ini contoh cara aku buka video tanpa basa-basi.');
   });
 
-  it('omits creator craft standards on the general board thread', () => {
+  it('omits creator craft standards and voice reference documents on board and ideas threads', () => {
     const db = seedDb();
-    const prompt = buildSystemPrompt(db, '2026-12-15', 'board');
-    expect(prompt).not.toContain('Pre-save self-critique');
+    db.settings.voice = {
+      ...db.settings.voice,
+      references: [
+        { id: 'r1', name: 'long-ref.md', text: 'This reference should only load on piece threads.', kind: 'file' },
+      ],
+    };
+    const boardPrompt = buildSystemPrompt(db, '2026-12-15', 'board');
+    const ideasPrompt = buildSystemPrompt(db, '2026-12-15', 'ideas');
+    expect(boardPrompt).not.toContain('Pre-save self-critique');
+    expect(boardPrompt).not.toContain('long-ref.md');
+    expect(ideasPrompt).not.toContain('Pre-save self-critique');
+    expect(ideasPrompt).not.toContain('long-ref.md');
   });
 });

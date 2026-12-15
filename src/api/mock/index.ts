@@ -297,6 +297,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
         activeTurn.set(thread, turnId);
         const isCurrent = () => activeTurn.get(thread) === turnId;
         void (async () => {
+          const beforeMsgIds = new Set(Object.keys(store.read().messages));
           store.emit({ type: 'agent', thread, state: 'working' });
           store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label: 'Thinking…' } });
           try {
@@ -305,13 +306,27 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
             });
             if (isCurrent() && (reply.text || reply.changeIds.length)) {
               store.write((tx) => {
+                // If a tool posted an interactive hookPicker card during this turn, merge it onto
+                // the final reply so it stays anchored at the bottom instead of scrolling off-screen.
+                let hookPicker: ChatMessage['hookPicker'];
+                const mergedChanges = [...reply.changeIds];
+                for (const m of Object.values(tx.db.messages)) {
+                  if (!beforeMsgIds.has(m.id) && m.thread === thread && m.hookPicker) {
+                    hookPicker = m.hookPicker;
+                    for (const cid of m.changeIds) {
+                      if (!mergedChanges.includes(cid)) mergedChanges.push(cid);
+                    }
+                    tx.remove('messages', m.id);
+                  }
+                }
                 const id = newId('msg');
                 tx.put('messages', id, {
                   id,
                   thread,
                   role: 'agent',
                   text: reply.text,
-                  changeIds: reply.changeIds,
+                  changeIds: mergedChanges,
+                  ...(hookPicker ? { hookPicker } : {}),
                   ...(reply.usage ? { usage: reply.usage } : {}),
                   at: getNow(),
                 });

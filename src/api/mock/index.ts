@@ -288,7 +288,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       return announce(pieceId, `Done: ${change.detail.charAt(0).toLowerCase()}${change.detail.slice(1)}. Undo puts it all back.`, change);
     }),
 
-    sendMessage: delayed((thread: string, text: string) => {
+    sendMessage: delayed((thread: string, text: string, options?: { retryMessageId?: string }) => {
       const asleep = !!store.read().meta.macAsleep;
       store.write((tx) => {
         for (const m of Object.values(tx.db.messages)) {
@@ -296,8 +296,12 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
             tx.update('messages', m.id, { hookPicker: { ...m.hookPicker, resolved: 'dismissed' } });
           }
         }
-        const id = newId('msg');
-        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: getNow(), ...(asleep && { waiting: true as const }) });
+        if (options?.retryMessageId) {
+          tx.remove('messages', options.retryMessageId);
+        } else {
+          const id = newId('msg');
+          tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: getNow(), ...(asleep && { waiting: true as const }) });
+        }
       });
       if (asleep) return;
       const runner = opts.getRealAgentRunner?.();

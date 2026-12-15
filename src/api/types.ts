@@ -226,7 +226,7 @@ export interface CdeApi {
   sendComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;
 
   // agent
-  sendMessage(thread: string, text: string): Promise<void>; // the reply arrives via subscribe
+  sendMessage(thread: string, text: string, options?: { retryMessageId?: ID }): Promise<void>; // the reply arrives via subscribe
   /** Phone: the Mac asleep holds the agent's replies; waking answers waiting messages in order. */
   setMacAsleep(asleep: boolean): Promise<void>;
   /**

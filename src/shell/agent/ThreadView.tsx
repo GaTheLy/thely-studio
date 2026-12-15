@@ -187,7 +187,12 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                         )}
                         {retryPrompt && (
                           <div>
-                            <Button size="sm" icon={RotateCw} disabled={working} onClick={() => send.mutate({ thread, text: retryPrompt })}>
+                            <Button
+                              size="sm"
+                              icon={RotateCw}
+                              disabled={working}
+                              onClick={() => send.mutate({ thread, text: retryPrompt, retryMessageId: m.id })}
+                            >
                               Retry
                             </Button>
                           </div>

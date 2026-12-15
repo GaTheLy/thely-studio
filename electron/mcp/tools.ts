@@ -340,11 +340,11 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
   },
   fetch_video_reference: {
     description:
-      'Fetch public metadata (title, channel, view count, duration, description) and available captions/transcript for a YouTube video URL so you can break down why it worked and remix fresh, non-plagiarized angles.',
+      'Fetch public metadata (title/caption, channel, view count, duration, description) and available captions/transcript for a YouTube or TikTok video URL so you can break down why it worked and remix fresh, non-plagiarized angles.',
     inputSchema: {
       type: 'object',
       properties: {
-        url: { type: 'string', description: 'Public video URL (YouTube watch, Shorts, youtu.be, etc.).' },
+        url: { type: 'string', description: 'Public video URL (YouTube watch, Shorts, youtu.be, or TikTok).' },
       },
       required: ['url'],
     },

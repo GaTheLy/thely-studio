@@ -43,9 +43,25 @@ describe('videoRef (YouTube reference metadata & captions)', () => {
     expect(ref.transcriptStatus).toBe('ok');
     expect(ref.transcript).toContain('I paid for four AI note-takers.');
 
-    const tiktok = await fetchVideoReference('https://www.tiktok.com/@user/video/999', fetchMock);
+    const tiktokMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          title: 'Kenapa kreator sering burnout #kontenkreator #tips',
+          author_name: 'Sembilan Belas Clips',
+          author_unique_id: 'sembilanbelasclips',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    const tiktok = await fetchVideoReference('https://www.tiktok.com/@sembilanbelasclips/video/999', tiktokMock);
     expect(tiktok.platform).toBe('tiktok');
-    expect(tiktok.transcriptStatus).toBe('unsupported');
+    expect(tiktok.title).toContain('Kenapa kreator sering burnout');
+    expect(tiktok.author).toBe('@sembilanbelasclips');
+    expect(tiktok.transcriptStatus).toBe('unavailable');
+
+    const insta = await fetchVideoReference('https://www.instagram.com/reel/abc123/', fetchMock);
+    expect(insta.platform).toBe('instagram');
+    expect(insta.transcriptStatus).toBe('unsupported');
 
     await expect(fetchVideoReference('http://127.0.0.1:8080/secret', fetchMock)).rejects.toThrow();
   });

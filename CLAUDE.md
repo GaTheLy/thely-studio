@@ -6,33 +6,37 @@ It is niche-agnostic. A baker, a fitness coach and a tech reviewer should all fe
 
 ## Status (15 Dec 2026)
 
-Phase 1 is done (M0–M9 and M8b, the phone app). Phase 2, the Mac app, is approved and not started: read `docs/HANDOVER.md` first, then `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. The phase 1 rules below stay in force until Phase 2's milestones replace them; update this file in P2.1.
+Phase 1 is done (M0–M9 and M8b, the phone app). Phase 2, turning CDE into a real Mac app (started from the terminal), is in progress on branch `phase2-desktop`. Design: `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase2-desktop.md`.
 
-## Current phase: frontend with a mock backend
+## Current phase: Phase 2 — Mac desktop app and real data
 
-We are building the frontend first, running in the browser, against a fake backend that lives in memory. The goal is to get every flow right before any real backend, AI or desktop packaging exists.
+We are moving the Phase 1 backend into an Electron Mac app (Electron + electron-vite, SQLite via better-sqlite3 + Drizzle, one typed IPC bridge, local HTTP API on `127.0.0.1`, real Mac folders/exports) while keeping the browser demo (`npm run dev`) working against the in-browser mock.
 
 In this phase:
-- No Electron, no SQLite, no real Claude Code, no network calls. Everything runs in the browser.
-- The mock backend sits behind the same typed interface the real backend will implement later (see Architecture).
-- The mock agent is scripted. It calls the same named tools the real agent will call, so the UI is exercised exactly as it will be later.
+- Started from the terminal (`npm run dev:app`, `npm run start:app`). No `.dmg`, signing or notarisation (that's the last step of Phase 3).
+- The scripted mock agent stays. The real Claude Code agent is Phase 3.
+- The screens still talk only through `CdeApi` (`src/api/types.ts`).
 
 Read `docs/ROADMAP.md` for the build order. Work one milestone at a time.
 
 ## Stack
 
+- Electron + electron-vite (main process in `electron/main/`, preload in `electron/preload/`).
 - Vite, React, TypeScript (strict), React Router, TanStack Query, Tailwind CSS.
-- Vitest for unit tests of `src/domain` and the mock backend.
+- Vitest for unit tests of `src/domain`, the mock backend, and main-process modules.
 - Fonts: Geist and Geist Mono, self-hosted through Fontsource.
 - Pin exact versions in `package.json`. Choose current stable releases, not betas.
-- Add a dependency only when it clearly saves work (for example dnd-kit for drag and drop). Ask before adding anything large.
+- Add a dependency only when it clearly saves work. Ask before adding anything large.
 
 ## Commands
 
 Keep these working at all times:
-- `npm run dev`: start the app
-- `npm run build`: production build
-- `npm run typecheck`: `tsc --noEmit`
+- `npm run dev`: start the browser demo
+- `npm run dev:app`: start the Mac app in dev mode (with hot reload)
+- `npm run build`: browser production build
+- `npm run build:app`: Electron Mac app build
+- `npm run start:app`: run the built Mac app
+- `npm run typecheck`: `tsc --noEmit && tsc -p tsconfig.node.json --noEmit`
 - `npm test`: Vitest
 - `npm run lint`: ESLint
 

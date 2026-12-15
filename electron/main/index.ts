@@ -1,0 +1,136 @@
+import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from 'electron';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const currentDir = dirname(fileURLToPath(import.meta.url));
+const PRELOAD = join(currentDir, '../preload/index.cjs');
+const RENDERER_HTML = join(currentDir, '../renderer/index.html');
+
+let mainWindow: BrowserWindow | null = null;
+let phoneWindow: BrowserWindow | null = null;
+
+function rendererUrl(hashPath: string): { url?: string; file?: { path: string; hash: string } } {
+  const devUrl = process.env['ELECTRON_RENDERER_URL'];
+  if (devUrl) {
+    const base = devUrl.replace(/\/$/, '');
+    return { url: `${base}/#${hashPath}` };
+  }
+  return { file: { path: RENDERER_HTML, hash: hashPath } };
+}
+
+function loadRoute(win: BrowserWindow, hashPath: string) {
+  const target = rendererUrl(hashPath);
+  if (target.url) {
+    void win.loadURL(target.url);
+  } else if (target.file) {
+    void win.loadFile(target.file.path, { hash: target.file.hash });
+  }
+}
+
+function attachExternalLinkHandler(win: BrowserWindow) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+}
+
+function createMainWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1024,
+    minHeight: 680,
+    title: 'CDE',
+    show: false,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+
+  attachExternalLinkHandler(win);
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
+
+  loadRoute(win, '/board');
+  return win;
+}
+
+function openPhoneWindow() {
+  if (phoneWindow && !phoneWindow.isDestroyed()) {
+    phoneWindow.focus();
+    return;
+  }
+  const win = new BrowserWindow({
+    width: 390,
+    height: 844,
+    minWidth: 360,
+    minHeight: 640,
+    title: 'CDE — Phone',
+    show: false,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+
+  attachExternalLinkHandler(win);
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', () => {
+    if (phoneWindow === win) phoneWindow = null;
+  });
+
+  loadRoute(win, '/m');
+  phoneWindow = win;
+}
+
+function installMenu() {
+  const isMac = process.platform === 'darwin';
+  const template: MenuItemConstructorOptions[] = [
+    ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        { type: 'separator' },
+        {
+          label: 'Open Phone Window',
+          accelerator: 'CmdOrCtrl+Shift+M',
+          click: () => openPhoneWindow(),
+        },
+        ...(isMac ? [{ type: 'separator' as const }, { role: 'front' as const }] : [{ role: 'close' as const }]),
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+app.setName('CDE');
+
+void app.whenReady().then(() => {
+  installMenu();
+  mainWindow = createMainWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      mainWindow = createMainWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});

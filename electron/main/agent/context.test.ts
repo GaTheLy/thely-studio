@@ -27,6 +27,25 @@ describe('buildSystemPrompt (P0.4 voice, language, and craft rubrics)', () => {
     expect(prompt).toContain('Pre-save self-critique');
   });
 
+  it('injects attached voice reference documents and allows prompt-driven language switching', () => {
+    const db = seedDb();
+    db.settings.voice = {
+      ...db.settings.voice,
+      language: 'auto',
+      references: [
+        { id: 'r1', name: 'my-video-script.srt', text: 'Ini contoh cara aku buka video tanpa basa-basi.', kind: 'file' },
+      ],
+    };
+
+    const pieceId = Object.keys(db.pieces)[0] ?? 'p1';
+    const prompt = buildSystemPrompt(db, '2026-12-15', `piece:${pieceId}`);
+
+    expect(prompt).toContain('Auto (follow the creator’s prompt language)');
+    expect(prompt).toContain('Always follow the language of the creator\'s current message');
+    expect(prompt).toContain('[Reference: my-video-script.srt]');
+    expect(prompt).toContain('Ini contoh cara aku buka video tanpa basa-basi.');
+  });
+
   it('omits creator craft standards on the general board thread', () => {
     const db = seedDb();
     const prompt = buildSystemPrompt(db, '2026-12-15', 'board');

@@ -1,11 +1,36 @@
 import { app, BrowserWindow, dialog } from 'electron';
+import { execFile } from 'node:child_process';
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join } from 'node:path';
+import { promisify } from 'node:util';
 import type { Store } from '../../src/api/mock/store';
 import { brollRows } from '../../src/domain/edit';
 import { capcutManifest } from '../../src/domain/timelines';
 import type { FootageFile, ID } from '../../src/domain/types';
 import { createFolderWatcher, scanFolder, writeExportFile } from './fsHelpers';
+
+const execFileAsync = promisify(execFile);
+const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
+const MAX_REFERENCE_CHARS = 3_000;
+
+/** Strips SRT/VTT cue numbers and timestamps so only spoken words remain for voice reference. */
+export function cleanSubtitleText(raw: string): string {
+  return raw
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => {
+      if (!l) return false;
+      if (/^WEBVTT\b/i.test(l)) return false;
+      if (/^\d+$/.test(l)) return false;
+      if (/^\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}\s*-->\s*\d{1,2}:\d{2}/.test(l)) return false;
+      return true;
+    })
+    .join(' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 interface SavedBookmark {
   path: string;
@@ -32,6 +57,7 @@ function saveBookmark(filePath: string, entry: SavedBookmark) {
 export interface FileManager {
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
   chooseMediaFile(): Promise<{ name: string; path?: string } | null>;
+  chooseReferenceFile(): Promise<{ name: string; text: string } | null>;
   saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
   exportCapCutFolder(pieceId: ID): Promise<{ saved: boolean; path?: string; count: number }>;
   printHtml(title: string, html: string): Promise<void>;
@@ -104,6 +130,47 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     const filePath = result.filePaths[0];
     if (result.canceled || !filePath) return null;
     return { name: basename(filePath), path: filePath };
+  }
+
+  async function chooseReferenceFile(): Promise<{ name: string; text: string } | null> {
+    let defaultPath: string | undefined;
+    try {
+      defaultPath = app.getPath('documents');
+    } catch {
+      defaultPath = undefined;
+    }
+    const result = await dialog.showOpenDialog({
+      title: 'Attach a voice reference script or subtitle file',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Scripts & Subtitles', extensions: ['txt', 'md', 'srt', 'vtt', 'docx', 'rtf'] },
+      ],
+      ...(defaultPath ? { defaultPath } : {}),
+    });
+    const filePath = result.filePaths[0];
+    if (result.canceled || !filePath) return null;
+
+    const st = statSync(filePath);
+    if (!st.isFile()) throw new Error('Choose a file, not a folder.');
+    if (st.size > MAX_REFERENCE_BYTES) throw new Error('Reference file is too large (5 MB max).');
+
+    const ext = extname(filePath).toLowerCase();
+    let raw: string;
+    if ((ext === '.docx' || ext === '.rtf') && process.platform === 'darwin') {
+      const { stdout } = await execFileAsync('textutil', ['-convert', 'txt', '-stdout', filePath], {
+        timeout: 5_000,
+        maxBuffer: 2 * 1024 * 1024,
+      });
+      raw = stdout;
+    } else if (ext === '.txt' || ext === '.md' || ext === '.srt' || ext === '.vtt') {
+      raw = readFileSync(filePath, 'utf8');
+    } else {
+      throw new Error('Supported formats: .txt, .md, .srt, .vtt, .docx, or .rtf.');
+    }
+
+    const cleaned = (ext === '.srt' || ext === '.vtt' ? cleanSubtitleText(raw) : raw.replace(/\r\n/g, '\n').trim());
+    if (!cleaned) throw new Error('That file appears to be empty.');
+    return { name: basename(filePath), text: cleaned.slice(0, MAX_REFERENCE_CHARS) };
   }
 
   async function saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }> {
@@ -223,5 +290,5 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     stopBookmarkAccess.length = 0;
   }
 
-  return { chooseFolder, chooseMediaFile, saveExport, exportCapCutFolder, printHtml, stageScreenshot, refreshFolder: watcher.refreshFolder, close };
+  return { chooseFolder, chooseMediaFile, chooseReferenceFile, saveExport, exportCapCutFolder, printHtml, stageScreenshot, refreshFolder: watcher.refreshFolder, close };
 }

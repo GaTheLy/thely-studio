@@ -72,5 +72,25 @@ describe('P4b.2 cde-media:// secure protocol handler', () => {
     const full = await handler(new Request(`cde-media://file?path=${encodeURIComponent(exportPath)}`));
     expect(full.status).toBe(200);
     expect(await full.text()).toBe('fedcba9876543210');
+
+    // Suffix Range (bytes=-4 -> last 4 bytes for MP4 moov-at-EOF seeking)
+    const suffix = await handler(
+      new Request(`cde-media://file?path=${encodeURIComponent(clipPath)}`, { headers: { range: 'bytes=-4' } }),
+    );
+    expect(suffix.status).toBe(206);
+    expect(suffix.headers.get('content-range')).toBe('bytes 12-15/16');
+    expect(await suffix.text()).toBe('cdef');
+
+    // Empty Range (bytes=-) -> 416
+    const badRange = await handler(
+      new Request(`cde-media://file?path=${encodeURIComponent(clipPath)}`, { headers: { range: 'bytes=-' } }),
+    );
+    expect(badRange.status).toBe(416);
+
+    // HEAD request -> 200 with headers and empty body
+    const head = await handler(new Request(`cde-media://file?path=${encodeURIComponent(clipPath)}`, { method: 'HEAD' }));
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-length')).toBe('16');
+    expect(await head.text()).toBe('');
   });
 });

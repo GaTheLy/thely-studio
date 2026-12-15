@@ -1,6 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 export interface MediaMetadata {
   durationSec?: number;
@@ -11,18 +14,28 @@ export interface MediaMetadata {
 
 const probeCache = new Map<string, MediaMetadata>();
 const MAX_CACHE = 2000;
+let cachedFfprobePath: string | null | undefined;
 
-export function findFfprobeExecutable(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const pathDirs = (env['PATH'] ?? '').split(':').filter(Boolean);
+export function findFfprobeExecutable(env?: NodeJS.ProcessEnv): string | undefined {
+  if (!env && cachedFfprobePath !== undefined) {
+    return cachedFfprobePath ?? undefined;
+  }
+  const sourceEnv = env ?? process.env;
+  const pathDirs = (sourceEnv['PATH'] ?? '').split(':').filter(Boolean);
   const candidates = [
     ...pathDirs.map((d) => join(d, 'ffprobe')),
     '/opt/homebrew/bin/ffprobe',
     '/usr/local/bin/ffprobe',
   ];
+  let found: string | undefined;
   for (const p of candidates) {
-    if (existsSync(p)) return p;
+    if (existsSync(p)) {
+      found = p;
+      break;
+    }
   }
-  return undefined;
+  if (!env) cachedFfprobePath = found ?? null;
+  return found;
 }
 
 function parseFraction(raw: unknown): number | undefined {
@@ -57,7 +70,7 @@ export function parseFfprobeJson(raw: string): MediaMetadata {
   const rawDuration = obj.format?.duration ?? video?.duration;
   const dur = typeof rawDuration === 'number' ? rawDuration : typeof rawDuration === 'string' ? Number(rawDuration) : NaN;
   if (Number.isFinite(dur) && dur > 0) {
-    out.durationSec = Math.round(dur);
+    out.durationSec = Math.max(1, Math.round(dur));
   }
   if (video) {
     const fps = parseFraction(video.avg_frame_rate) ?? parseFraction(video.r_frame_rate);
@@ -74,7 +87,7 @@ export function parseMdlsOutput(raw: string): MediaMetadata {
   const durMatch = /kMDItemDurationSeconds\s*=\s*([0-9.]+)/.exec(raw);
   if (durMatch?.[1]) {
     const dur = Number(durMatch[1]);
-    if (Number.isFinite(dur) && dur > 0) out.durationSec = Math.round(dur);
+    if (Number.isFinite(dur) && dur > 0) out.durationSec = Math.max(1, Math.round(dur));
   }
   const wMatch = /kMDItemPixelWidth\s*=\s*(\d+)/.exec(raw);
   if (wMatch?.[1]) {
@@ -89,14 +102,21 @@ export function parseMdlsOutput(raw: string): MediaMetadata {
   return out;
 }
 
+export function getCachedMediaMetadata(
+  filePath: string,
+  stat: { mtimeMs: number; size: number },
+): MediaMetadata | undefined {
+  return probeCache.get(`${filePath}:${Math.round(stat.mtimeMs)}:${stat.size}`);
+}
+
 /**
- * Probes real media metadata (duration, fps, dimensions) using `ffprobe` with macOS `mdls` fallback.
- * Cached by `(filePath, mtimeMs, size)` and never throws so folder scans stay fast and resilient.
+ * Probes real media metadata (duration, fps, dimensions) asynchronously using `ffprobe`
+ * with macOS `mdls` fallback. Cached by `(filePath, mtimeMs, size)` and never blocks the event loop.
  */
-export function probeMediaFile(
+export async function probeMediaFileAsync(
   filePath: string,
   stat?: { mtimeMs: number; size: number },
-): MediaMetadata {
+): Promise<MediaMetadata> {
   const cacheKey = stat ? `${filePath}:${Math.round(stat.mtimeMs)}:${stat.size}` : undefined;
   if (cacheKey) {
     const hit = probeCache.get(cacheKey);
@@ -110,10 +130,10 @@ export function probeMediaFile(
   const ffprobe = findFfprobeExecutable();
   if (ffprobe) {
     try {
-      const stdout = execFileSync(
+      const { stdout } = await execFileAsync(
         ffprobe,
         ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', filePath],
-        { encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] },
+        { encoding: 'utf8', timeout: 2500 },
       );
       result = parseFfprobeJson(stdout);
     } catch {
@@ -128,10 +148,10 @@ export function probeMediaFile(
     existsSync('/usr/bin/mdls')
   ) {
     try {
-      const stdout = execFileSync(
+      const { stdout } = await execFileAsync(
         '/usr/bin/mdls',
         ['-name', 'kMDItemDurationSeconds', '-name', 'kMDItemPixelWidth', '-name', 'kMDItemPixelHeight', filePath],
-        { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] },
+        { encoding: 'utf8', timeout: 2000 },
       );
       result = parseMdlsOutput(stdout);
     } catch {

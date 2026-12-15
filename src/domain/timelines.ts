@@ -15,8 +15,9 @@ function slugOf(title: string): string {
 }
 
 function fileUrl(folder: string | undefined, clip: string): string {
-  const full = folder ? `${folder.replace(/\/$/, '')}/${clip}` : clip;
-  return `file://${encodeURI(full).replace(/#/g, '%23')}`;
+  const raw = folder ? `${folder.replace(/\/$/, '')}/${clip}` : `/${clip.replace(/^\/+/, '')}`;
+  const encoded = raw.split('/').map(encodeURIComponent).join('/');
+  return `file://${encoded.startsWith('/') ? encoded : `/${encoded}`}`;
 }
 
 export interface TimelineClip {
@@ -57,7 +58,7 @@ export function fcpxmlTimeline(
     .map((c, idx) => {
       const id = `r${idx + 2}`;
       const src = xmlEsc(fileUrl(piece.footageFolder, c.clip));
-      return `    <asset id="${id}" name="${xmlEsc(c.clip)}" src="${src}" start="0s" duration="${c.durationSec}s" hasVideo="1" hasAudio="1" format="r1" />`;
+      return `    <asset id="${id}" name="${xmlEsc(c.clip)}" start="0s" duration="${c.durationSec}s" hasVideo="1" hasAudio="1" format="r1">\n      <media-rep kind="original-media" src="${src}" />\n    </asset>`;
     })
     .join('\n');
 
@@ -76,7 +77,7 @@ export function fcpxmlTimeline(
     '<!DOCTYPE fcpxml>',
     '<fcpxml version="1.10">',
     '  <resources>',
-    `    <format id="r1" name="FFVideoFormat1080p${fps}" frameDuration="1/${fps}s" width="1920" height="1080" />`,
+    `    <format id="r1" frameDuration="1/${fps}s" width="1920" height="1080" />`,
     assets,
     '  </resources>',
     '  <library>',

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog } from 'electron';
-import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, extname, join } from 'node:path';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join } from 'node:path';
 import type { Store } from '../../src/api/mock/store';
 import { brollRows } from '../../src/domain/edit';
 import { capcutManifest } from '../../src/domain/timelines';
@@ -114,6 +114,7 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     let linked = 0;
     if (piece.footageFolder) {
       for (const entry of manifest.entries) {
+        if (basename(entry.sourceName) !== entry.sourceName || basename(entry.targetName) !== entry.targetName) continue;
         const src = join(piece.footageFolder, entry.sourceName);
         if (!existsSync(src)) continue;
         const dst = join(destDir, entry.targetName);
@@ -140,22 +141,34 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
   async function printHtml(title: string, html: string): Promise<void> {
     const win = new BrowserWindow({
       show: false,
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false },
     });
-    const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/</g, '&lt;')}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#111}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px}</style></head><body>${html}</body></html>`;
-    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(doc)}`);
-    await new Promise<void>((resolve) => {
-      win.webContents.print({}, () => {
-        if (!win.isDestroyed()) win.destroy();
-        resolve();
+    try {
+      const safeTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${safeTitle}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#111}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px}</style></head><body>${html}</body></html>`;
+      await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(doc)}`);
+      await new Promise<void>((resolve) => {
+        win.webContents.print({}, () => resolve());
       });
-    });
+    } finally {
+      if (!win.isDestroyed()) win.destroy();
+    }
   }
 
   async function stageScreenshot(workspaceDir: string, droppedPath?: string): Promise<string | null> {
     const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
-    let srcPath = droppedPath && existsSync(droppedPath) && IMAGE_EXTS.has(extname(droppedPath).toLowerCase()) ? droppedPath : undefined;
-    if (!srcPath) {
+    const MAX_SCREENSHOT_BYTES = 25 * 1024 * 1024;
+    let srcPath: string | undefined;
+
+    if (droppedPath) {
+      if (!isAbsolute(droppedPath) || !existsSync(droppedPath)) {
+        throw new Error('Drop a local PNG, JPG, or WebP screenshot file.');
+      }
+      if (!IMAGE_EXTS.has(extname(droppedPath).toLowerCase())) {
+        throw new Error('Choose a PNG, JPG, or WebP screenshot.');
+      }
+      srcPath = droppedPath;
+    } else {
       const result = await dialog.showOpenDialog({
         title: 'Choose an analytics screenshot',
         properties: ['openFile'],
@@ -164,10 +177,11 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
       if (result.canceled || !result.filePaths[0]) return null;
       srcPath = result.filePaths[0];
     }
-    const ext = extname(srcPath).toLowerCase();
-    if (!IMAGE_EXTS.has(ext)) {
-      throw new Error('Choose a PNG, JPG, or WebP screenshot.');
-    }
+
+    const st = statSync(srcPath);
+    if (!st.isFile()) throw new Error('Choose an image file, not a folder.');
+    if (st.size > MAX_SCREENSHOT_BYTES) throw new Error('Screenshot is too large (25 MB max).');
+
     const dir = join(workspaceDir, 'screenshots');
     mkdirSync(dir, { recursive: true });
     const safeName = basename(srcPath).replace(/[^A-Za-z0-9._-]/g, '_');

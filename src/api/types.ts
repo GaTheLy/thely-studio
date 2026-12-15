@@ -185,7 +185,18 @@ export interface CdeApi {
 
   // ideas (user writes)
   /** `fromFindId` fills the title and why now from a find; `findIds` links more finds (a follow-up). */
-  createIdea(input: { title: string; pillarId?: ID; notes?: string; fromFindId?: ID; findIds?: ID[]; suggestedFormat?: Format; fromPhone?: boolean }): Promise<ID>;
+  createIdea(input: {
+    title: string;
+    pillarId?: ID;
+    notes?: string;
+    fromFindId?: ID;
+    findIds?: ID[];
+    suggestedFormat?: Format;
+    fromPhone?: boolean;
+    referenceUrl?: string;
+    referenceSource?: string;
+    referenceMetric?: string;
+  }): Promise<ID>;
   /** Phone: a take filmed for a shot (simulated). Its clip joins the piece's footage, named for Match by name. Returns the take id. */
   recordTake(shotId: ID): Promise<ID>;
   /** Phone: a link from the share sheet, saved to Finds with your note. */

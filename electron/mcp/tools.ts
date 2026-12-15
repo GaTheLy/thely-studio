@@ -91,6 +91,9 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
               title: { type: 'string', description: 'Short, concrete idea title.' },
               angle: { type: 'string', description: 'One-sentence angle or why it is worth covering.' },
               suggestedFormat: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
+              referenceUrl: { type: 'string', description: 'Optional real URL to the original trending video/article backing this pitch (never fabricated).' },
+              referenceSource: { type: 'string', description: 'Optional short source label (e.g. "youtube.com", "@channel", "theverge.com").' },
+              referenceMetric: { type: 'string', description: 'Optional real observed metric (e.g. "420k views") — omit if unknown.' },
             },
             required: ['title', 'angle'],
           },
@@ -335,6 +338,17 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
       },
     },
   },
+  fetch_video_reference: {
+    description:
+      'Fetch public metadata (title/caption, channel, view count, duration, description) and available captions/transcript for a YouTube or TikTok video URL so you can break down why it worked and remix fresh, non-plagiarized angles.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Public video URL (YouTube watch, Shorts, youtu.be, or TikTok).' },
+      },
+      required: ['url'],
+    },
+  },
 };
 
 export const MCP_TOOLS: McpToolDef[] = AGENT_TOOLS.map((name) => ({
@@ -353,6 +367,7 @@ const IDEAS_THREAD_TOOLS = new Set<AgentToolName>([
   'get_analytics',
   'search_workspace',
   'update_strategy',
+  'fetch_video_reference',
 ]);
 
 const BOARD_THREAD_TOOLS = new Set<AgentToolName>([
@@ -366,6 +381,7 @@ const BOARD_THREAD_TOOLS = new Set<AgentToolName>([
   'get_analytics',
   'search_workspace',
   'update_strategy',
+  'fetch_video_reference',
 ]);
 
 const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
@@ -383,6 +399,7 @@ const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
   'enter_results',
   'get_analytics',
   'search_workspace',
+  'fetch_video_reference',
 ]);
 
 /**

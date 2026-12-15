@@ -19,15 +19,67 @@ const keyOf = (row: Tables[TableName]): ID => ('id' in row ? row.id : 'outputId'
 export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
   const w = <R>(fn: (tx: Tx) => R) => store.write(fn).result;
   return {
-    createIdea: ({ title, pillarId, notes = '', fromFindId, findIds = [], suggestedFormat, fromPhone }: { title: string; pillarId?: ID; notes?: string; fromFindId?: ID; findIds?: ID[]; suggestedFormat?: Format; fromPhone?: boolean }): ID =>
+    createIdea: ({
+      title,
+      pillarId,
+      notes = '',
+      fromFindId,
+      findIds = [],
+      suggestedFormat,
+      fromPhone,
+      referenceUrl,
+      referenceSource,
+      referenceMetric,
+    }: {
+      title: string;
+      pillarId?: ID;
+      notes?: string;
+      fromFindId?: ID;
+      findIds?: ID[];
+      suggestedFormat?: Format;
+      fromPhone?: boolean;
+      referenceUrl?: string;
+      referenceSource?: string;
+      referenceMetric?: string;
+    }): ID =>
       w((tx) => {
         const id = newId('idea');
         const find = fromFindId ? tx.get('finds', fromFindId) : undefined;
+        const cleanUrl = referenceUrl && /^https?:\/\//i.test(referenceUrl.trim()) ? referenceUrl.trim() : undefined;
+        let refHost = '';
+        if (cleanUrl) {
+          try {
+            refHost = new URL(cleanUrl).hostname.replace(/^www\./, '');
+          } catch {
+            refHost = '';
+          }
+        }
+        const sourceLabel = referenceSource?.trim() || refHost || undefined;
+        const now = mockNow();
+        const brief = emptyBrief();
+        if (cleanUrl) {
+          brief.sources.push({
+            id: newId('src'),
+            title: sourceLabel ?? 'Reference link',
+            url: cleanUrl,
+            ...(referenceMetric?.trim() ? { note: referenceMetric.trim() } : {}),
+          });
+        }
+        const whyNow = find
+          ? { text: find.why, source: find.source, at: find.savedAt, findIds: [find.id] }
+          : cleanUrl
+            ? {
+                text: notes.trim() || 'Inspired by reference post',
+                source: [sourceLabel, referenceMetric?.trim()].filter(Boolean).join(' · ') || 'Reference',
+                at: now,
+                findIds: [],
+              }
+            : undefined;
         tx.put('ideas', id, {
           id, title: title.trim() || find?.title || 'Untitled idea', notes, suggestedFormat, pillarId, ...(fromPhone ? { fromPhone } : {}),
-          whyNow: find ? { text: find.why, source: find.source, at: find.savedAt, findIds: [find.id] } : undefined,
+          whyNow,
           listIds: [], findIds: [...new Set([...(find ? [find.id] : []), ...findIds])],
-          brief: emptyBrief(), createdBy: 'user', createdAt: mockNow(),
+          brief, createdBy: 'user', createdAt: now,
         });
         return id;
       }),

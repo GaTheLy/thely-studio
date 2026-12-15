@@ -3,7 +3,7 @@ import type { Store } from '../../../src/api/mock/store';
 import type { AgentProviderId } from '../../../src/domain/types';
 import { mcpToolsForThread, type McpToolDef } from '../../mcp/tools';
 import { serviceToday } from '../clock';
-import { runNamedTool } from '../httpTools';
+import { runNamedToolAsync } from '../httpTools';
 import { buildSystemPrompt } from './context';
 import type { ApiKeyStore } from './keyStore';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult, AgentTurnUsage } from './provider';
@@ -41,6 +41,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_analytics: 'Checking analytics…',
   search_workspace: 'Searching workspace…',
   update_strategy: 'Updating strategy…',
+  fetch_video_reference: 'Inspecting reference video…',
 };
 
 type FetchLike = typeof fetch;
@@ -51,20 +52,20 @@ function providerDisplayName(id: AgentProviderId): string {
   return 'Gemini';
 }
 
-function executeTool(
+async function executeTool(
   store: Store,
   thread: string,
   name: string,
   args: Record<string, unknown>,
   changeIds: string[],
   onActivity?: AgentTurnRequest['onActivity'],
-): { ok: boolean; result: unknown } {
+): Promise<{ ok: boolean; result: unknown }> {
   if (name === 'make_pieces') {
     return { ok: false, result: 'make_pieces requires creator approval via propose_plan.' };
   }
   onActivity?.({ phase: 'tool', label: TOOL_LABELS[name] ?? `Running ${name}…` });
   try {
-    const res = runNamedTool(store, name, { ...args, thread, silent: true });
+    const res = await runNamedToolAsync(store, name, { ...args, thread, silent: true });
     if (res.change?.id) changeIds.push(res.change.id);
     return {
       ok: true,
@@ -165,15 +166,17 @@ async function runAnthropicTurn(
     if (toolUses.length === 0) break;
 
     messages.push({ role: 'assistant', content: blocks });
-    const results: AnthropicBlock[] = toolUses.map((tu) => {
-      const exec = executeTool(store, req.thread, tu.name, tu.input ?? {}, changeIds, req.onActivity);
-      return {
-        type: 'tool_result',
-        tool_use_id: tu.id,
-        content: JSON.stringify(exec.result),
-        ...(exec.ok ? {} : { is_error: true }),
-      };
-    });
+    const results: AnthropicBlock[] = await Promise.all(
+      toolUses.map(async (tu) => {
+        const exec = await executeTool(store, req.thread, tu.name, tu.input ?? {}, changeIds, req.onActivity);
+        return {
+          type: 'tool_result' as const,
+          tool_use_id: tu.id,
+          content: JSON.stringify(exec.result),
+          ...(exec.ok ? {} : { is_error: true }),
+        };
+      }),
+    );
     messages.push({ role: 'user', content: results });
   }
 
@@ -259,7 +262,7 @@ async function runOpenAiTurn(
       } catch {
         args = {};
       }
-      const exec = executeTool(store, req.thread, tc.function.name, args, changeIds, req.onActivity);
+      const exec = await executeTool(store, req.thread, tc.function.name, args, changeIds, req.onActivity);
       messages.push({
         role: 'tool',
         tool_call_id: tc.id,
@@ -348,15 +351,17 @@ async function runGeminiTurn(
     if (calls.length === 0) break;
 
     contents.push({ role: 'model', parts });
-    const responseParts: GeminiPart[] = calls.map((c) => {
-      const exec = executeTool(store, req.thread, c.functionCall.name, c.functionCall.args ?? {}, changeIds, req.onActivity);
-      return {
-        functionResponse: {
-          name: c.functionCall.name,
-          response: { result: exec.result },
-        },
-      };
-    });
+    const responseParts: GeminiPart[] = await Promise.all(
+      calls.map(async (c) => {
+        const exec = await executeTool(store, req.thread, c.functionCall.name, c.functionCall.args ?? {}, changeIds, req.onActivity);
+        return {
+          functionResponse: {
+            name: c.functionCall.name,
+            response: { result: exec.result },
+          },
+        };
+      }),
+    );
     contents.push({ role: 'user', parts: responseParts });
   }
 

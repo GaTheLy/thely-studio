@@ -371,3 +371,22 @@ test("the agent's ideas can be undone while you haven't touched them", async () 
   expect(ids.length).toBeGreaterThan(0);
   expect(ids.some((id) => db.ideas[id])).toBe(false);
 });
+
+test('saving a proof-backed pitch populates brief.sources and whyNow', async () => {
+  const api = fast();
+  const id = await api.createIdea({
+    title: 'My take on AI note-takers',
+    notes: 'Focus on Bahasa Indonesia meeting accuracy',
+    suggestedFormat: 'long-video',
+    referenceUrl: 'https://www.youtube.com/watch?v=abc12345678',
+    referenceSource: '@gadgetlab',
+    referenceMetric: '420k views',
+  });
+  const db = await api.getSnapshot();
+  const idea = db.ideas[id];
+  expect(idea?.brief.sources).toHaveLength(1);
+  expect(idea?.brief.sources[0]?.url).toBe('https://www.youtube.com/watch?v=abc12345678');
+  expect(idea?.brief.sources[0]?.title).toBe('@gadgetlab');
+  expect(idea?.brief.sources[0]?.note).toBe('420k views');
+  expect(idea?.whyNow?.source).toBe('@gadgetlab · 420k views');
+});

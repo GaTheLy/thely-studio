@@ -1,4 +1,4 @@
-import type { AgentChange, ISODate } from '../../domain/types';
+import type { AgentChange, ISODate, ISODateTime } from '../../domain/types';
 import { AGENT_TOOLS } from '../../domain/workspace';
 import type { AgentStatus, CdeApi, LocalApiStatus } from '../types';
 import { createAgent } from './agent';
@@ -19,6 +19,7 @@ export interface MockOptions {
   /** ms range before the agent replies. */
   agentDelay?: [number, number];
   today?: ISODate | (() => ISODate);
+  now?: () => ISODateTime;
   /** Optional pre-built store (e.g. SQLite in Electron's main process). */
   store?: Store;
   /** What a brand-new empty storage starts with. Browser demo: 'seed'; Mac app: 'empty'. */
@@ -27,8 +28,8 @@ export interface MockOptions {
   getLocalApiStatus?: () => LocalApiStatus;
   /** Optional status provider for the real agent (Mac app only). */
   getAgentStatus?: () => Promise<AgentStatus>;
-  /** Optional real agent turn runner (Mac app only; replaces scripted agent when set). */
-  runAgentTurn?: (thread: string, text: string) => Promise<{ text: string; changeIds: string[] }>;
+  /** Optional real agent turn runner (Mac app only; returns undefined to fall back to scripted mock). */
+  getRealAgentRunner?: () => ((thread: string, text: string) => Promise<{ text: string; changeIds: string[] }>) | undefined;
   /** Optional real agent stop handler. */
   stopRealAgent?: (thread: string) => void;
   /** Optional native folder picker override (Electron main process). */
@@ -43,6 +44,7 @@ const between = ([lo, hi]: [number, number]) => () => sleep(lo + Math.random() *
 export function createMockApi(opts: MockOptions = {}): CdeApi {
   const todayOpt = opts.today;
   const getToday: () => ISODate = typeof todayOpt === 'function' ? todayOpt : () => todayOpt ?? MOCK_TODAY;
+  const getNow: () => ISODateTime = opts.now ?? mockNow;
   const store = opts.store ?? createStore(opts.storage, opts.initial);
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
@@ -82,7 +84,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     if (!pieceId) return change;
     store.write((tx) => {
       const id = newId('msg');
-      tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'agent', text, changeIds: [change.id], at: mockNow() });
+      tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'agent', text, changeIds: [change.id], at: getNow() });
     });
     return change;
   };
@@ -110,7 +112,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       store.write((tx) => {
         tx.put('scripts', pieceId, { ...(tx.must('scripts', pieceId)), blocks: tx.must('scripts', pieceId).blocks.map((b) => (b.id === blockId ? { ...b, comments: b.comments?.map((c) => (c.id === commentId ? { ...c, sentToAgent: true } : c)) } : b)) });
         const id = newId('msg');
-        tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'user', text: `On "${block.audio}": ${comment.text}`, changeIds: [], at: mockNow() });
+        tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'user', text: `On "${block.audio}": ${comment.text}`, changeIds: [], at: getNow() });
       });
       void agent.comment(pieceId, blockId, commentId);
     }),
@@ -150,11 +152,11 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       const asleep = !!store.read().meta.macAsleep;
       store.write((tx) => {
         const id = newId('msg');
-        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: mockNow(), ...(asleep && { waiting: true as const }) });
+        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: getNow(), ...(asleep && { waiting: true as const }) });
       });
       if (asleep) return;
-      if (opts.runAgentTurn) {
-        const runner = opts.runAgentTurn;
+      const runner = opts.getRealAgentRunner?.();
+      if (runner) {
         void (async () => {
           store.emit({ type: 'agent', thread, state: 'working' });
           try {
@@ -162,14 +164,14 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
             if (reply.text || reply.changeIds.length) {
               store.write((tx) => {
                 const id = newId('msg');
-                tx.put('messages', id, { id, thread, role: 'agent', text: reply.text, changeIds: reply.changeIds, at: mockNow() });
+                tx.put('messages', id, { id, thread, role: 'agent', text: reply.text, changeIds: reply.changeIds, at: getNow() });
               });
             }
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             store.write((tx) => {
               const id = newId('msg');
-              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], at: mockNow() });
+              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], at: getNow() });
             });
           } finally {
             store.emit({ type: 'agent', thread, state: 'idle' });

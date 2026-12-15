@@ -10,12 +10,14 @@ import { buildSystemPrompt } from './context';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
 export const CLAUDE_ALLOWED_TOOLS: string[] = [
-  ...AGENT_TOOLS.map((t) => `mcp__cde__${t}`),
+  // Product rule 4: make_pieces is NEVER auto-approved for autonomous calls; users approve via Proposal card.
+  ...AGENT_TOOLS.filter((t) => t !== 'make_pieces').map((t) => `mcp__cde__${t}`),
   'WebSearch',
   'WebFetch',
 ];
 
 export const CLAUDE_DISALLOWED_TOOLS: string[] = [
+  'mcp__cde__make_pieces',
   'Bash',
   'Edit',
   'Write',
@@ -170,7 +172,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       executablePath: claudePath,
       detail: signedIn
         ? 'You signed in through Claude Code itself. CDE never sees your login.'
-        : 'Signed out. Open Terminal, run `claude` to sign in, then press Check sign-in.',
+        : 'Signed out. Open Terminal, run `claude` to sign in, then press Check again.',
     };
   }
 
@@ -183,46 +185,78 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       throw new Error(translateClaudeError(new Error('Missing API key'), req.mode));
     }
 
+    // Abort any earlier in-flight turn in the same thread so turns never race.
+    const prev = running.get(req.thread);
+    if (prev) prev.abort();
+
     const abortController = new AbortController();
     running.set(req.thread, abortController);
 
     const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
-    const resumeSessionId = opts.store.getAgentSession(req.thread, 'claude');
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
 
-    const options = buildClaudeQueryOptions({
-      thread: req.thread,
-      mode: req.mode,
-      systemPrompt,
-      apiInfoPath: opts.apiInfoPath,
-      mcpScriptPath: opts.mcpScriptPath,
-      resumeSessionId,
-      claudePath,
-      abortController,
-    });
+    const execute = async (resumeSessionId: string | undefined): Promise<string> => {
+      const options = buildClaudeQueryOptions({
+        thread: req.thread,
+        mode: req.mode,
+        systemPrompt,
+        apiInfoPath: opts.apiInfoPath,
+        mcpScriptPath: opts.mcpScriptPath,
+        resumeSessionId,
+        claudePath,
+        abortController,
+      });
 
-    let finalText = '';
-    try {
+      let text = '';
       const stream = query({ prompt: req.prompt, options });
       for await (const msg of stream) {
         if ('session_id' in msg && typeof msg.session_id === 'string' && msg.session_id) {
           opts.store.setAgentSession(req.thread, 'claude', msg.session_id);
         }
-        if (msg.type === 'result' && 'result' in msg && typeof msg.result === 'string') {
-          finalText = msg.result.trim();
+        if (msg.type === 'result') {
+          if ('is_error' in msg && msg.is_error) {
+            const errMsg =
+              'errors' in msg && Array.isArray(msg.errors) && msg.errors.length
+                ? String(msg.errors[0])
+                : 'result' in msg && typeof msg.result === 'string'
+                  ? msg.result
+                  : 'Claude Code returned an error.';
+            throw new Error(errMsg);
+          }
+          if ('result' in msg && typeof msg.result === 'string') {
+            text = msg.result.trim();
+          }
         } else if (msg.type === 'assistant' && 'message' in msg) {
           const content = (msg.message as { content?: unknown[] })?.content;
           if (Array.isArray(content)) {
             const parts = content
               .filter((b): b is { type: 'text'; text: string } => !!b && typeof b === 'object' && (b as { type?: unknown }).type === 'text' && typeof (b as { text?: unknown }).text === 'string')
               .map((b) => b.text);
-            if (parts.length) finalText = parts.join('\n').trim();
+            if (parts.length) text = parts.join('\n').trim();
           }
+        }
+      }
+      return text;
+    };
+
+    const resumeSessionId = opts.store.getAgentSession(req.thread, 'claude');
+    let finalText: string;
+    try {
+      try {
+        finalText = await execute(resumeSessionId);
+      } catch (err) {
+        // If resuming a stale/invalid session failed, clear it and retry once fresh.
+        if (resumeSessionId && !abortController.signal.aborted) {
+          opts.store.clearAgentSession(req.thread);
+          finalText = await execute(undefined);
+        } else {
+          throw err;
         }
       }
     } catch (err) {
       if (abortController.signal.aborted) {
-        return { text: '', changeIds: [] };
+        const createdBeforeAbort = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+        return { text: createdBeforeAbort.length ? 'Stopped.' : '', changeIds: createdBeforeAbort };
       }
       throw new Error(translateClaudeError(err, req.mode), { cause: err });
     } finally {

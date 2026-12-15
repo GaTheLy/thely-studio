@@ -1,4 +1,3 @@
-import { mockNow } from '../../src/api/mock/clock';
 import { newId, type Store } from '../../src/api/mock/store';
 import { makePiecesTool, reschedule } from '../../src/api/mock/tools';
 import { addIdea, researchTopic, suggestIdeas, writeBrief } from '../../src/api/mock/toolsIdeas';
@@ -21,7 +20,7 @@ import type {
   Shot,
 } from '../../src/domain/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
-import { serviceToday } from './clock';
+import { serviceNow, serviceToday } from './clock';
 
 export type AgentToolName = (typeof AGENT_TOOLS)[number];
 
@@ -51,6 +50,17 @@ function isFraming(v: unknown): v is Shot['framing'] {
   return typeof v === 'string' && FRAMINGS.has(v as Shot['framing']);
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+function isIsoDate(v: unknown): v is ISODate {
+  return typeof v === 'string' && ISO_DATE_RE.test(v);
+}
+
+function isIsoDateTime(v: unknown): v is ISODateTime {
+  return typeof v === 'string' && ISO_DATETIME_RE.test(v);
+}
+
 function postReceiptMessage(store: Store, thread: string, text: string, change?: AgentChange) {
   store.write((tx) => {
     const id = newId('msg');
@@ -60,7 +70,7 @@ function postReceiptMessage(store: Store, thread: string, text: string, change?:
       role: 'agent',
       text,
       changeIds: change ? [change.id] : [],
-      at: mockNow(),
+      at: serviceNow(store),
     });
   });
 }
@@ -120,7 +130,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
             why,
             ...(url ? { url } : {}),
             ...(topicId ? { topicId } : {}),
-            savedAt: mockNow(),
+            savedAt: serviceNow(store),
           }),
         { tool: 'save_find', summary: title, detail: source, target: { kind: 'find', id } },
       );
@@ -172,7 +182,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
           text: `Proposed ${rows.length} ${rows.length === 1 ? 'piece' : 'pieces'} for the week of ${fmtDay(weekStart, true)} (${proposal.planned} h of ${proposal.available} h left). Edit or untick anything, then Make.`,
           changeIds: [],
           choice: { kind: 'proposal', weekStart, notes: proposal.weekNotes, rows },
-          at: mockNow(),
+          at: serviceNow(store),
         });
       });
       return { data: { messageId: msgId, weekStart, rowCount: rows.length, plannedHours: proposal.planned, availableHours: proposal.available } };
@@ -190,7 +200,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
         if (!idea) throw new Error(`Couldn't find idea ${ideaId}.`);
         const format = isFormat(o.format) ? o.format : idea.suggestedFormat ?? 'short';
         const platforms = Array.isArray(o.platforms) ? o.platforms.filter(isPlatform) : defaultPlatforms(db, format);
-        const publishDate = typeof o.publishDate === 'string' ? (o.publishDate as ISODate) : today;
+        const publishDate = isIsoDate(o.publishDate) ? o.publishDate : today;
         return {
           ideaId,
           title: typeof o.title === 'string' ? o.title : idea.title,
@@ -264,9 +274,17 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       }
       const blocks: ScriptBlock[] = rawBlocks.map((b) => {
         const o = typeof b === 'string' ? { audio: b } : (b as Record<string, unknown>);
+        const sectionText =
+          typeof o.section === 'string' && o.section.trim()
+            ? o.section.trim()
+            : o.kind === 'heading' && typeof o.audio === 'string' && o.audio.trim()
+              ? o.audio.trim()
+              : undefined;
+        if (sectionText) {
+          return { id: newId('sb'), section: sectionText, audio: '', author: 'agent', userEdited: false };
+        }
         return {
           id: newId('sb'),
-          ...(o.kind === 'heading' ? { kind: 'heading' as const } : {}),
           audio: typeof o.audio === 'string' ? o.audio : '',
           ...(typeof o.visual === 'string' ? { visual: o.visual } : {}),
           author: 'agent',
@@ -280,7 +298,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
             pieceId,
             version,
             blocks,
-            versions: existing ? [...(existing.versions ?? []), { version: existing.version, at: mockNow(), blocks: existing.blocks }] : [],
+            versions: existing ? [...(existing.versions ?? []), { version: existing.version, at: serviceNow(store), blocks: existing.blocks }] : [],
           });
         },
         { tool: 'create_content', summary: piece.title, detail: `Drafted ${blocks.length} script lines`, target: { kind: 'script', id: pieceId } },
@@ -300,7 +318,10 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       const piece = store.read().pieces[pieceId];
       if (!piece) throw new Error("Couldn't find that piece.");
       const label = typeof body.label === 'string' && body.label.trim() ? body.label.trim() : `${platform} ${kind}`;
-      const scheduledAt = typeof body.scheduledAt === 'string' ? (body.scheduledAt as ISODateTime) : undefined;
+      if (body.scheduledAt !== undefined && !isIsoDateTime(body.scheduledAt)) {
+        throw new Error('scheduledAt must be YYYY-MM-DDTHH:MM.');
+      }
+      const scheduledAt = isIsoDateTime(body.scheduledAt) ? body.scheduledAt : undefined;
       const id = newId('out');
       const { change } = store.write(
         (tx) =>
@@ -327,6 +348,8 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       if ((kind !== 'output' && kind !== 'block') || typeof id !== 'string' || typeof to !== 'string') {
         throw new Error('reschedule requires { kind: "output" | "block", id, to }.');
       }
+      if (kind === 'output' && !isIsoDateTime(to)) throw new Error('reschedule output `to` must be YYYY-MM-DDTHH:MM.');
+      if (kind === 'block' && !isIsoDate(to)) throw new Error('reschedule block `to` must be YYYY-MM-DD.');
       const allowDayOff = body.allowDayOff === true;
       const change = reschedule(
         store,
@@ -415,14 +438,16 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
         const db = store.read();
         const piece = db.pieces[pieceId];
         if (!piece) throw new Error("Couldn't find that piece.");
+        const validShots = rawShots
+          .map((item) => (typeof item === 'string' ? { description: item } : (item as Record<string, unknown>)))
+          .filter((o) => typeof o.description === 'string' && o.description.trim().length > 0);
+        if (validShots.length === 0) throw new Error('set_shot_list requires at least one shot with a description.');
         const existing = Object.values(db.shots).filter((s) => s.pieceId === pieceId);
         let order = Math.max(0, ...existing.map((s) => s.order));
         const { change } = store.write(
           (tx) => {
-            for (const item of rawShots) {
-              const o = typeof item === 'string' ? { description: item } : (item as Record<string, unknown>);
-              const description = typeof o.description === 'string' ? o.description.trim() : '';
-              if (!description) continue;
+            for (const o of validShots) {
+              const description = (o.description as string).trim();
               const id = newId('shot');
               tx.put('shots', id, {
                 id,
@@ -439,10 +464,10 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
             }
             if (!piece.hasShotList) tx.update('pieces', pieceId, { hasShotList: true });
           },
-          { tool: 'set_shot_list', summary: piece.title, detail: `${rawShots.length} shots`, target: { kind: 'piece', id: pieceId } },
+          { tool: 'set_shot_list', summary: piece.title, detail: `${validShots.length} shots`, target: { kind: 'piece', id: pieceId } },
         );
         if (!change) throw new Error('Nothing changed.');
-        announce(`piece:${pieceId}`, `Added ${rawShots.length} shots to ${piece.title}.`, change);
+        announce(`piece:${pieceId}`, `Added ${validShots.length} shots to ${piece.title}.`, change);
         return { change };
       }
       const { change } = setShotList(store, pieceId);
@@ -458,16 +483,15 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       const db = store.read();
       const piece = db.pieces[pieceId];
       if (!piece) throw new Error("Couldn't find that piece.");
+      const matchingIds = rawOrder.filter((shotId) => db.shots[shotId]?.pieceId === pieceId);
+      if (matchingIds.length === 0) throw new Error('None of those shots belong to this piece.');
       const { change } = store.write(
         (tx) => {
-          rawOrder.forEach((shotId, i) => {
-            const shot = tx.get('shots', shotId);
-            if (shot && shot.pieceId === pieceId) {
-              tx.update('shots', shotId, { order: i + 1 });
-            }
+          matchingIds.forEach((shotId, i) => {
+            tx.update('shots', shotId, { order: i + 1 });
           });
         },
-        { tool: 'set_cut_list', summary: piece.title, detail: `Ordered ${rawOrder.length} shots for edit`, target: { kind: 'piece', id: pieceId } },
+        { tool: 'set_cut_list', summary: piece.title, detail: `Ordered ${matchingIds.length} shots for edit`, target: { kind: 'piece', id: pieceId } },
       );
       if (!change) throw new Error('Nothing changed.');
       announce(`piece:${pieceId}`, `Updated the cut order for ${piece.title}.`, change);
@@ -500,16 +524,28 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
         const output = store.read().outputs[body.outputId];
         const piece = output && store.read().pieces[output.pieceId];
         if (!output || !piece) throw new Error("Couldn't find that post.");
-        const num = (k: string) => (typeof body[k] === 'number' ? (body[k] as number) : undefined);
+        const num = (k: string) => {
+          const v = body[k];
+          return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+        };
         const resultRow = {
           outputId: output.id,
-          enteredAt: mockNow(),
+          enteredAt: serviceNow(store),
           views: num('views'),
           likes: num('likes'),
           saves: num('saves'),
           comments: num('comments'),
           follows: num('follows'),
         };
+        if (
+          resultRow.views === undefined &&
+          resultRow.likes === undefined &&
+          resultRow.saves === undefined &&
+          resultRow.comments === undefined &&
+          resultRow.follows === undefined
+        ) {
+          throw new Error('enter_results requires at least one non-negative number.');
+        }
         const { change } = store.write(
           (tx) => tx.put('results', output.id, resultRow),
           { tool: 'enter_results', summary: piece.title, detail: `Entered results for ${output.label}`, target: { kind: 'output', id: output.id } },

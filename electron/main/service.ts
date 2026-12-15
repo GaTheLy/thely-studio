@@ -3,7 +3,7 @@ import { createMockApi } from '../../src/api/mock';
 import type { AgentStatus, CdeApi, LocalApiStatus } from '../../src/api/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import type { AgentProvider } from './agent/provider';
-import { serviceToday } from './clock';
+import { serviceNow, serviceToday } from './clock';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
 
 export interface CdeServiceOptions {
@@ -39,6 +39,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     agentDelay: opts.agentDelay,
     initial: opts.initial ?? 'empty',
     today: () => serviceToday(store),
+    now: () => serviceNow(store),
     getLocalApiStatus: () => statusProvider?.() ?? { running: false, toolCount: AGENT_TOOLS.length },
     getAgentStatus: async (): Promise<AgentStatus> => {
       const mode = store.read().settings.agent.mode;
@@ -51,10 +52,10 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
         detail: 'Running the scripted offline agent (CDE_AGENT=mock).',
       };
     },
-    runAgentTurn: async (thread, text) => {
-      if (!provider) throw new Error('No real agent provider configured.');
-      const mode = store.read().settings.agent.mode;
-      return provider.runTurn({ thread, prompt: text, mode });
+    getRealAgentRunner: () => {
+      if (!provider) return undefined;
+      const active = provider;
+      return (thread, text) => active.runTurn({ thread, prompt: text, mode: store.read().settings.agent.mode });
     },
     stopRealAgent: (thread) => provider?.stop(thread),
     chooseFolder: (kind) => {
@@ -67,27 +68,12 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     },
   });
 
-  // Note: when no real provider is attached, restore scripted mock `sendMessage` behaviour.
-  const mockApiForFallback = createMockApi({
-    store,
-    latency: [0, 0],
-    agentDelay: opts.agentDelay,
-    initial: opts.initial ?? 'empty',
-    today: () => serviceToday(store),
-  });
-
-  const activeApi: CdeApi = {
-    ...api,
-    sendMessage: (thread, text) => (provider ? api.sendMessage(thread, text) : mockApiForFallback.sendMessage(thread, text)),
-    stopAgent: (thread) => (provider ? api.stopAgent(thread) : mockApiForFallback.stopAgent(thread)),
-  };
-
   async function dispatch(method: string, args: unknown[]): Promise<IpcCallResult> {
     if (!isCdeCallMethod(method)) {
       return { ok: false, error: `Unknown method: ${method}` };
     }
     try {
-      const fn = activeApi[method] as (...a: unknown[]) => Promise<unknown>;
+      const fn = api[method] as (...a: unknown[]) => Promise<unknown>;
       const value = await fn(...args);
       return { ok: true, value };
     } catch (err) {
@@ -97,7 +83,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   }
 
   return {
-    api: activeApi,
+    api,
     store,
     dispatch,
     setLocalApiStatusProvider(fn: () => LocalApiStatus) {

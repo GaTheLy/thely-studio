@@ -7,7 +7,7 @@ files:
   - electron/main/db/migrations/**/*
   - package.json
 asarUnpack:
-  - out/main/mcp.js
+  - out/main/mcp.mjs
   - out/main/chunks/**/*
   - electron/main/db/migrations/**/*
   - node_modules/better-sqlite3/**/*

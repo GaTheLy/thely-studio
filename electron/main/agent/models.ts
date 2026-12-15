@@ -26,23 +26,25 @@ function shortLabelFromDisplay(label: string): string {
 }
 
 export function parseAgyModelsOutput(stdout: string): ModelOption[] {
-  const seen = new Set<string>();
-  const out: ModelOption[] = [
-    { id: 'default', label: 'Default (CLI auto)', shortLabel: 'Auto', note: 'Uses your Antigravity CLI default' },
-  ];
+  const seenFamilies = new Set<string>();
+  const out: ModelOption[] = [];
   for (const rawLine of stdout.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || /^fetching/i.test(line)) continue;
     const parts = line.split(/\t+|\s{2,}/);
     const id = parts[0]?.trim();
-    if (!id || seen.has(id)) continue;
-    const display = parts[1]?.trim() || id;
-    seen.add(id);
+    if (!id) continue;
+    const rawDisplay = parts[1]?.trim() || id;
+    const cleanLabel = rawDisplay.replace(/\s*\((Low|Medium|High|XHigh|Max)\)$/i, '').trim();
+    const familyKey = cleanLabel.toLowerCase();
+    // Deduplicate effort variants (e.g. gemini-4-neon-low/medium/high) so the effort slider controls effort cleanly.
+    if (seenFamilies.has(familyKey)) continue;
+    seenFamilies.add(familyKey);
     out.push({
       id,
-      label: display,
-      shortLabel: shortLabelFromDisplay(display),
-      note: 'Live from Antigravity CLI',
+      label: cleanLabel,
+      shortLabel: shortLabelFromDisplay(cleanLabel),
+      note: id,
     });
   }
   return out;

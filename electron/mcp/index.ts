@@ -1,9 +1,9 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MCP_TOOLS } from './tools';
 
@@ -87,8 +87,17 @@ export function createCdeMcpServer(opts: CreateCdeMcpOptions = {}): Server {
   return server;
 }
 
-const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (isMain) {
+function isMainEntry(): boolean {
+  const arg = process.argv[1];
+  if (!arg) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(resolve(arg));
+  } catch {
+    return fileURLToPath(import.meta.url) === resolve(arg);
+  }
+}
+
+if (isMainEntry()) {
   const server = createCdeMcpServer();
   const transport = new StdioServerTransport();
   void server.connect(transport);

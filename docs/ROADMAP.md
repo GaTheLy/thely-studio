@@ -111,27 +111,27 @@ Design (approved 15 Dec 2026): `docs/superpowers/specs/2026-12-15-phase2-desktop
 ### P2.6. Docs and the Phase 2 check (done)
 - `CLAUDE.md`, `DOMAIN.md`, `PRODUCT.md`, `ROADMAP.md`, and `HANDOVER.md` updated; typecheck, lint, 171 tests, both builds, and full Mac app + browser walkthrough verified.
 
-## Phase 3: the agent for real (approved 15 Dec 2026, in progress)
+## Phase 3: the agent for real (done, 15 Dec 2026)
 
-Design: `docs/superpowers/specs/2026-12-15-phase3-real-agent-design.md`. Uses T3 Code's multi-provider architecture (`AgentProvider` interface + universal `cde-mcp` over our Local HTTP API), starting with Claude Code via `@anthropic-ai/claude-agent-sdk` (no `node-pty`), strict tool guardrails (`cde-mcp` + web search/fetch only), and a free local `.dmg` with optional Apple signing/notarisation.
+Design: `docs/superpowers/specs/2026-12-15-phase3-real-agent-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase3-real-agent.md`. Uses T3 Code's multi-provider architecture (`AgentProvider` interface + universal `cde-mcp` over our Local HTTP API), starting with Claude Code via `@anthropic-ai/claude-agent-sdk` (no `node-pty`), strict tool guardrails (`cde-mcp` + web search/fetch only), and a free local `.dmg` with optional Apple signing/notarisation.
 
-### P3.1. Complete Local HTTP API (all 17 tools) and real date
-- Expose all 17 `AGENT_TOOLS` over `127.0.0.1` with Product Rules 1–14, receipts, and Undo; real Mac date for user workspaces (fixed `2026-12-12` only on demo data).
+### P3.1. Complete Local HTTP API (all 17 tools) and real date (done)
+- Exposed all 17 `AGENT_TOOLS` over `127.0.0.1` (`httpTools.ts`) with Product Rules 1–14, receipts, and Undo; real Mac date for user workspaces (fixed `2026-12-12` only on demo data).
 
-### P3.2. `cde-mcp` stdio MCP server
-- Build `cde-mcp` (`@modelcontextprotocol/sdk`) reading `api.json` and exposing all 17 tools to any MCP-compatible CLI.
+### P3.2. `cde-mcp` stdio MCP server (done)
+- Built `cde-mcp` (`electron/mcp/`, compiled to `out/main/mcp.mjs`) using `@modelcontextprotocol/sdk`, reading `api.json` and exposing all 17 tools to any MCP-compatible CLI.
 
-### P3.3. `AgentProvider` + `ClaudeProvider` (your Claude plan)
-- Per-thread Claude Code sessions persisted in SQLite (`--resume`), streaming replies, `Stop`, strict tool allowlist, sign-in detection in Setup, live structured tool log in Advanced › Terminal, and `CDE_AGENT=mock` fallback.
+### P3.3. `AgentProvider` + `ClaudeProvider` (your Claude plan) (done)
+- Multi-provider `AgentProvider` interface, `agent_sessions` SQLite table + migration for per-thread `--resume`, `ClaudeProvider` via `@anthropic-ai/claude-agent-sdk` with strict tool allowlist (`mcp__cde__*`, `WebSearch`, `WebFetch`; `Bash`/`Edit`/`Write` disabled), `Stop`, and `CDE_AGENT=mock` fallback.
 
-### P3.4. API-key mode
-- Pay-per-use mode in Setup through the same `ClaudeProvider` (reading `ANTHROPIC_API_KEY` from environment/Claude Code, never stored by CDE).
+### P3.4. API-key mode (done)
+- Live plan / API-key status in Workspace › Setup and Status Bar via `getAgentStatus()` with **Check again**; `ANTHROPIC_API_KEY` read from environment only, never stored by CDE.
 
-### P3.5. Installable Mac `.dmg`
-- Package CDE with `electron-builder` (free local `.dmg`, with optional Apple Developer signing & notarisation wired via env vars; `asarUnpack` for `cde-mcp` and migrations; macOS GUI `PATH` resolution).
+### P3.5. Installable Mac `.dmg` (done)
+- Configured `electron-builder.yml` + `npm run dist:mac` building `release/CDE-0.1.0-arm64.dmg` with `asarUnpack` for `out/main/mcp.js` and Drizzle migrations, macOS GUI `PATH` lookup for `claude`, and optional Apple signing/notarisation via env vars.
 
-### P3.6. Docs and the Phase 3 check
-- Update docs, verify installed `.dmg` app + browser demo, run one fresh branch review.
+### P3.6. Docs and the Phase 3 check (done)
+- Updated `CLAUDE.md`, `DOMAIN.md`, `PRODUCT.md`, `ROADMAP.md`, and `HANDOVER.md`; verified packaged `CDE.app`, browser demo, 182 tests, and fresh branch review.
 
 ## Phase 3b: more AI providers (GPT / Codex, Gemini / Antigravity)
 

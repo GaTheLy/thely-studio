@@ -109,11 +109,10 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
           items: {
             type: 'object',
             properties: {
-              kind: { type: 'string', enum: ['heading'] },
+              section: { type: 'string', description: 'Section heading text (leave audio empty for headings).' },
               audio: { type: 'string' },
               visual: { type: 'string' },
             },
-            required: ['audio'],
           },
         },
       },

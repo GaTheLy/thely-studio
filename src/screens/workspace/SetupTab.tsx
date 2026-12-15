@@ -79,7 +79,7 @@ export function SetupTab({ settings }: { settings: Settings }) {
                 {localApi.data?.running && localApi.data.port ? (
                   <>
                     <Text variant="small" mono>127.0.0.1:{localApi.data.port} · {localApi.data.toolCount} tools · token protected</Text>
-                    <Text variant="caption" tone="muted">Local API on your Mac only. Phase 3's cde-mcp connects here so Claude Code can run tools with Undo.</Text>
+                    <Text variant="caption" tone="muted">Local API on your Mac only. cde-mcp connects here so Claude Code can run tools with Undo.</Text>
                   </>
                 ) : (
                   <>

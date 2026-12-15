@@ -40,7 +40,13 @@ describe('P3.3 AgentProvider and ClaudeProvider', () => {
 
   it('enforces strict creator tool guardrails and wires cde-mcp cleanly', () => {
     for (const tool of AGENT_TOOLS) {
-      expect(CLAUDE_ALLOWED_TOOLS).toContain(`mcp__cde__${tool}`);
+      if (tool === 'make_pieces') {
+        // Product rule 4: Claude cannot auto-approve make_pieces directly.
+        expect(CLAUDE_ALLOWED_TOOLS).not.toContain('mcp__cde__make_pieces');
+        expect(CLAUDE_DISALLOWED_TOOLS).toContain('mcp__cde__make_pieces');
+      } else {
+        expect(CLAUDE_ALLOWED_TOOLS).toContain(`mcp__cde__${tool}`);
+      }
     }
     expect(CLAUDE_ALLOWED_TOOLS).toContain('WebSearch');
     expect(CLAUDE_ALLOWED_TOOLS).toContain('WebFetch');

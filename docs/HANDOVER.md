@@ -4,22 +4,23 @@ For the next agent (or person) picking up CDE. Read this first, then `CLAUDE.md`
 
 ## Where things stand
 
-- **Phase 1 is done** and merged to `main`.
-- **Phase 2 is done** on branch `phase2-desktop` (P2.1–P2.6): Electron + electron-vite Mac app, SQLite via `better-sqlite3` + Drizzle migrations, single typed IPC bridge (`cde:call` / `cde:event`), token-protected local HTTP API on `127.0.0.1` (`api.json`), and real Mac folder picker, live watcher, file drop, and disk exports. 171 tests; typecheck, lint, test, browser build, and Electron build all pass.
-- **Next up: Phase 3** (design first, then plan, then build): running the creator's own Claude Code CLI via `node-pty`, `cde-mcp` calling the local HTTP API, and packaging as a signed/notarised `.dmg` at the end of Phase 3.
+- **Phase 1 & Phase 2 are done** and merged to `main`.
+- **Phase 3 is done** on branch `phase3-real-agent` (P3.1–P3.6): 17-tool Local HTTP API + real Mac date, `cde-mcp` stdio MCP server (`out/main/mcp.js`), multi-provider `AgentProvider` + `ClaudeProvider` (`@anthropic-ai/claude-agent-sdk`, per-thread SQLite sessions, strict MCP-only write guardrails, plan + API-key modes, `CDE_AGENT=mock` offline fallback), and installable Mac `.dmg` (`npm run dist:mac` → `release/CDE-0.1.0-arm64.dmg`). 182 tests; typecheck, lint, test, browser build, Electron build, and `.dmg` build all pass.
+- **Next up: Phase 3b** — adding **GPT / Codex** (`CodexProvider`) and **Gemini / Antigravity** (`GeminiProvider`) behind Phase 3's `AgentProvider` interface + `cde-mcp`, plus a provider picker in Workspace › Setup.
 
 ## Your next step
 
-1. Merge `phase2-desktop` to `main` once the product owner approves.
-2. Design Phase 3 (`docs/superpowers/specs/`), get approval, write its plan (`docs/superpowers/plans/`), and build one milestone at a time.
+1. Merge `phase3-real-agent` to `main` once the product owner approves.
+2. Design Phase 3b (`docs/superpowers/specs/`), get approval, plan, and build one milestone at a time.
 
 ## Run it
 
 ```bash
 npm install
-npm run dev:app    # the Mac app with hot reload
-npm run start:app  # the built Mac app
-npm run dev        # the browser demo, at http://localhost:5173
+npm run dev:app    # Mac app with hot reload (CDE_AGENT=mock for offline scripted agent)
+npm run start:app  # Built Mac app
+npm run dist:mac   # Installable Mac .dmg in release/
+npm run dev        # Browser demo, at http://localhost:5173
 npm run typecheck && npm run lint && npm test && npm run build && npm run build:app
 ```
 

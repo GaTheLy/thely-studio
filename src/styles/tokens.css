@@ -110,6 +110,7 @@
   --spacing-agent: 360px;
   --spacing-statusbar: 30px;
   --spacing-phone: 390px;
+  --spacing-popover: 380px;
   --spacing-modal: 540px;
   /* The smallest tap target on the phone (`touch:min-h-touch`, the `tap` utility). */
   --spacing-touch: 44px;

@@ -1,6 +1,5 @@
 import { Moon, Sun } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useMemo, useState } from 'react';
 import { changesToday } from '../domain/changes';
 import { timePart } from '../domain/dates';
 import type { AgentProviderId } from '../domain/types';
@@ -8,6 +7,7 @@ import { AGENT_TOOLS, providerLabel } from '../domain/workspace';
 import { useAgentStatus, useDb, useToday, useUndoChange } from '../hooks/useDb';
 import { useTheme } from '../hooks/useTheme';
 import { AgentCaret, Banner, EmptyState, ProviderIcon, Receipt, ReceiptList, Sheet } from '../ui';
+import { aggregateProviderUsage, formatTokens, UsagePopover } from './UsagePopover';
 import { useChangeLink } from './useChangeLink';
 
 export function StatusBar() {
@@ -37,20 +37,31 @@ export function StatusBar() {
         ? 'CLI plan'
         : 'ready';
 
+  const usageSummary = useMemo(() => (db.data ? aggregateProviderUsage(db.data, today) : null), [db.data, today]);
+
   return (
     <footer className="flex h-statusbar shrink-0 items-center gap-3 overflow-hidden border-t border-line bg-raised px-3 font-mono text-micro tabular-nums text-ink-3">
       {!db.data ? (
         <span aria-label="Loading">…</span>
       ) : (
         <>
-          <Link
-            to="/workspace/setup"
-            className="flex shrink-0 items-center gap-1.5 rounded-tag px-1.5 py-0.5 text-ink transition-colors hover:bg-hover"
-          >
-            <ProviderIcon provider={activeProvider} size={12} />
-            <span className={`size-1.5 rounded-full ${!signedIn ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
-            <span>{!signedIn ? `${providerName} · setup` : `${providerName} · ${modeLabel}`}</span>
-          </Link>
+          <UsagePopover
+            db={db.data}
+            today={today}
+            trigger={
+              <button
+                type="button"
+                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-tag px-1.5 py-0.5 text-ink transition-colors hover:bg-hover"
+              >
+                <ProviderIcon provider={activeProvider} size={12} />
+                <span className={`size-1.5 rounded-full ${!signedIn ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
+                <span>{!signedIn ? `${providerName} · setup` : `${providerName} · ${modeLabel}`}</span>
+                {usageSummary && usageSummary.totalToday > 0 && (
+                  <span className="hidden text-ink-3 sm:inline">· {formatTokens(usageSummary.totalToday)} today</span>
+                )}
+              </button>
+            }
+          />
 
           {lastResearch && <span className="hidden truncate md:inline">Research {timePart(lastResearch)}</span>}
           {db.data?.settings.advanced.showToolCount && <span className="hidden sm:inline">{AGENT_TOOLS.length} tools</span>}

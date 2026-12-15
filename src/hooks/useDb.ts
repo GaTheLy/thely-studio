@@ -24,6 +24,10 @@ export function useThread(thread: string) {
   return useQuery({ queryKey: keys.thread(thread), queryFn: () => api.getThread(thread) });
 }
 
+export function useLocalApiStatus() {
+  return useQuery({ queryKey: [...keys.all, 'local-api'], queryFn: () => api.getLocalApiStatus(), staleTime: 30_000 });
+}
+
 /** "idle" or "working" for a thread, pushed by the agent. */
 export function useAgentState(thread: string) {
   return useQuery({ queryKey: keys.agentState(thread), queryFn: () => 'idle' as 'idle' | 'working', initialData: 'idle', staleTime: Infinity });

@@ -1,6 +1,8 @@
 import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { startLocalHttpApi, type LocalHttpApi } from './httpApi';
 import { registerIpc } from './ipc';
 import { createCdeService } from './service';
 
@@ -120,12 +122,24 @@ function installMenu() {
 
 app.setName('CDE');
 
-void app.whenReady().then(() => {
-  const dbPath = join(app.getPath('userData'), 'cde.sqlite');
+void app.whenReady().then(async () => {
+  const userData = app.getPath('userData');
+  const dbPath = join(userData, 'cde.sqlite');
   const service = createCdeService({ dbPath, initial: 'empty' });
   const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
+
+  let httpApi: LocalHttpApi | null = null;
+  try {
+    httpApi = await startLocalHttpApi(service.store, { apiInfoPath: join(userData, 'api.json') });
+    const port = httpApi.port;
+    service.setLocalApiStatusProvider(() => ({ running: true, port, toolCount: AGENT_TOOLS.length }));
+  } catch (err) {
+    console.error('Failed to start local HTTP API:', err);
+  }
+
   app.on('will-quit', () => {
     disposeIpc();
+    void httpApi?.close();
     service.close();
   });
 

@@ -60,6 +60,9 @@ describe('P4a.1 Research source resolver and safe feed parser', () => {
     });
     expect(items[1]?.url).toBeUndefined();
     expect(safeHttpUrl('javascript:alert(1)')).toBeUndefined();
+    expect(safeHttpUrl('http://127.0.0.1:8080/tools/reschedule')).toBeUndefined();
+    expect(safeHttpUrl('http://localhost:5173/')).toBeUndefined();
+    expect(safeHttpUrl('http://169.254.169.254/latest/meta-data')).toBeUndefined();
   });
 
   it('parses Atom feeds', () => {

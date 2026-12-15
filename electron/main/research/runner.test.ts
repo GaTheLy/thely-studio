@@ -61,7 +61,7 @@ describe('P4a.2 Research runner', () => {
       });
     });
 
-    const first = await checkTopicsNow(store, { timeoutMs: 2000 });
+    const first = await checkTopicsNow(store, { timeoutMs: 2000, allowPrivateHosts: true });
     expect(first.added).toBe(2);
     expect(first.checkedTopics).toBe(1);
     expect(first.errors).toHaveLength(1);
@@ -76,7 +76,7 @@ describe('P4a.2 Research runner', () => {
     ]);
 
     // Running a second time deduplicates cleanly (0 new finds added)
-    const second = await checkTopicsNow(store, { timeoutMs: 2000 });
+    const second = await checkTopicsNow(store, { timeoutMs: 2000, allowPrivateHosts: true });
     expect(second.added).toBe(0);
     expect(Object.keys(store.read().finds)).toHaveLength(2);
   });

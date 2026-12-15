@@ -17,15 +17,19 @@ const MAX_WHY = 280;
 export function decodeEntities(input: string): string {
   return input
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 && code < 0x10ffff ? String.fromCodePoint(code) : '';
+    })
     .replace(/&#(\d+);/g, (_m, n) => {
       const code = Number(n);
       return Number.isFinite(code) && code > 0 && code < 0x10ffff ? String.fromCodePoint(code) : '';
-    });
+    })
+    .replace(/&amp;/gi, '&');
 }
 
 export function stripHtml(input: string): string {
@@ -42,11 +46,28 @@ export function clipText(input: string, max: number): string {
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
 }
 
-export function safeHttpUrl(raw: string | undefined, base?: string): string | undefined {
+function isPrivateOrLocalHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (h === '::1' || h === '0:0:0:0:0:0:0:1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) return true;
+  const ipv4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (a === 127 || a === 10 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+  }
+  return false;
+}
+
+export function safeHttpUrl(raw: string | undefined, base?: string, opts: { allowPrivateHosts?: boolean } = {}): string | undefined {
   if (!raw) return undefined;
   try {
     const u = base ? new URL(raw.trim(), base) : new URL(raw.trim());
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return undefined;
+    if (!opts.allowPrivateHosts && isPrivateOrLocalHost(u.hostname)) return undefined;
     return u.toString();
   } catch {
     return undefined;
@@ -57,7 +78,11 @@ export function safeHttpUrl(raw: string | undefined, base?: string): string | un
  * Resolves a creator's plain-English source string (e.g. "r/Breadit", "Hacker News",
  * "Google News: sourdough", or a blog/RSS URL) into a concrete feed target.
  */
-export function resolveSourceTarget(rawSource: string, topicName = ''): SourceTarget | null {
+export function resolveSourceTarget(
+  rawSource: string,
+  topicName = '',
+  opts: { allowPrivateHosts?: boolean } = {},
+): SourceTarget | null {
   const s = rawSource.trim();
   if (!s) return null;
 
@@ -93,7 +118,7 @@ export function resolveSourceTarget(rawSource: string, topicName = ''): SourceTa
   }
 
   // Direct http(s) URL (RSS/Atom feed or website with <link rel="alternate">)
-  const direct = safeHttpUrl(s);
+  const direct = safeHttpUrl(s, undefined, opts);
   if (direct) {
     let label = s;
     try {
@@ -117,7 +142,7 @@ export function resolveSourceTarget(rawSource: string, topicName = ''): SourceTa
 }
 
 /** Finds an RSS/Atom <link rel="alternate" ...> URL inside an HTML page. */
-export function discoverFeedUrl(html: string, baseUrl: string): string | undefined {
+export function discoverFeedUrl(html: string, baseUrl: string, opts: { allowPrivateHosts?: boolean } = {}): string | undefined {
   const linkRe = /<link\b[^>]*>/gi;
   let match: RegExpExecArray | null;
   while ((match = linkRe.exec(html)) !== null) {
@@ -125,7 +150,7 @@ export function discoverFeedUrl(html: string, baseUrl: string): string | undefin
     if (!/\brel\s*=\s*["']?alternate["']?/i.test(tag)) continue;
     if (!/\btype\s*=\s*["']application\/(rss|atom)\+xml["']/i.test(tag)) continue;
     const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
-    const resolved = safeHttpUrl(href, baseUrl);
+    const resolved = safeHttpUrl(href, baseUrl, opts);
     if (resolved) return resolved;
   }
   return undefined;

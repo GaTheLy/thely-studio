@@ -7,53 +7,83 @@ import {
   parseRedditJson,
   parseRssOrAtom,
   resolveSourceTarget,
+  safeHttpUrl,
   type FeedItem,
 } from './feeds';
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const MAX_NEW_PER_SOURCE = 5;
+const MAX_REDIRECTS = 3;
 
-async function fetchTextSafe(url: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<{ text: string; contentType: string }> {
+const inFlight = new WeakMap<Store, Promise<ResearchCheckResult>>();
+
+async function fetchTextSafe(
+  initialUrl: string,
+  opts: { timeoutMs: number; allowPrivateHosts?: boolean },
+): Promise<{ text: string; contentType: string; finalUrl: string }> {
+  let currentUrl = safeHttpUrl(initialUrl, undefined, { allowPrivateHosts: opts.allowPrivateHosts });
+  if (!currentUrl) throw new Error('Blocked non-public URL.');
+
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  const timer = setTimeout(() => ac.abort(), opts.timeoutMs);
   try {
-    const res = await fetch(url, {
-      signal: ac.signal,
-      headers: {
-        'user-agent': 'CDE-Desktop/0.1 (Content Development Environment)',
-        accept: 'application/rss+xml, application/atom+xml, application/json, text/xml, text/html;q=0.8, */*;q=0.5',
-      },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    let res: Response | undefined;
+    for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+      res = await fetch(currentUrl, {
+        signal: ac.signal,
+        redirect: 'manual',
+        headers: {
+          'user-agent': 'CDE-Desktop/0.1 (Content Development Environment)',
+          accept: 'application/rss+xml, application/atom+xml, application/json, text/xml, text/html;q=0.8, */*;q=0.5',
+        },
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location');
+        if (!loc || redirects === MAX_REDIRECTS) throw new Error('Too many redirects.');
+        const nextUrl = safeHttpUrl(loc, currentUrl, { allowPrivateHosts: opts.allowPrivateHosts });
+        if (!nextUrl) throw new Error('Blocked redirect to non-public URL.');
+        currentUrl = nextUrl;
+        continue;
+      }
+      break;
+    }
+
+    if (!res || !res.ok) throw new Error(`HTTP ${res?.status ?? 'error'}`);
     const contentType = res.headers.get('content-type') ?? '';
     const reader = res.body?.getReader();
-    if (!reader) return { text: await res.text(), contentType };
+    if (!reader) return { text: await res.text(), contentType, finalUrl: currentUrl };
 
     const chunks: Uint8Array[] = [];
     let total = 0;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      total += value.byteLength;
-      if (total > MAX_RESPONSE_BYTES) {
+      if (total + value.byteLength > MAX_RESPONSE_BYTES) {
+        const remaining = MAX_RESPONSE_BYTES - total;
+        if (remaining > 0) chunks.push(value.subarray(0, remaining));
         await reader.cancel();
         break;
       }
+      total += value.byteLength;
       chunks.push(value);
     }
     const text = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
-    return { text, contentType };
+    return { text, contentType, finalUrl: currentUrl };
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function fetchSourceItems(source: string, topicName: string, timeoutMs: number): Promise<FeedItem[]> {
-  const target = resolveSourceTarget(source, topicName);
+async function fetchSourceItems(
+  source: string,
+  topicName: string,
+  opts: { timeoutMs: number; allowPrivateHosts?: boolean },
+): Promise<FeedItem[]> {
+  const target = resolveSourceTarget(source, topicName, { allowPrivateHosts: opts.allowPrivateHosts });
   if (!target) return [];
 
-  const { text } = await fetchTextSafe(target.url, timeoutMs);
+  const { text, finalUrl } = await fetchTextSafe(target.url, opts);
 
   if (target.kind === 'reddit') {
     return parseRedditJson(JSON.parse(text) as unknown, target.label);
@@ -62,16 +92,15 @@ async function fetchSourceItems(source: string, topicName: string, timeoutMs: nu
     return parseHnJson(JSON.parse(text) as unknown);
   }
 
-  // Feed or website with RSS/Atom autodiscovery
   const looksLikeFeed = /<(rss|feed|rdf:RDF)\b/i.test(text);
   if (looksLikeFeed) {
-    return parseRssOrAtom(text, target.label, target.url);
+    return parseRssOrAtom(text, target.label, finalUrl);
   }
   if (target.discoverable) {
-    const discovered = discoverFeedUrl(text, target.url);
+    const discovered = discoverFeedUrl(text, finalUrl, { allowPrivateHosts: opts.allowPrivateHosts });
     if (discovered) {
-      const feedRes = await fetchTextSafe(discovered, timeoutMs);
-      return parseRssOrAtom(feedRes.text, target.label, discovered);
+      const feedRes = await fetchTextSafe(discovered, opts);
+      return parseRssOrAtom(feedRes.text, target.label, feedRes.finalUrl);
     }
   }
   return [];
@@ -81,91 +110,120 @@ const normUrl = (u: string) => u.trim().replace(/\/+$/, '').toLowerCase();
 const normTitle = (topicId: string, t: string) => `${topicId}:${t.trim().toLowerCase()}`;
 
 /**
- * Checks all research topics' sources over HTTP (zero AI tokens), deduplicates against
- * existing Finds, and writes any new finds + topic counts atomically into SQLite.
+ * Checks all research topics' sources over HTTP (zero AI tokens), coalesces concurrent runs,
+ * deduplicates against existing Finds, and writes new finds + topic counts atomically into SQLite.
  */
-export async function checkTopicsNow(
+export function checkTopicsNow(
   store: Store,
-  opts: { timeoutMs?: number } = {},
+  opts: { timeoutMs?: number; allowPrivateHosts?: boolean } = {},
 ): Promise<ResearchCheckResult> {
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const existing = inFlight.get(store);
+  if (existing) return existing;
+
+  const promise = runCheck(store, opts).finally(() => {
+    if (inFlight.get(store) === promise) inFlight.delete(store);
+  });
+  inFlight.set(store, promise);
+  return promise;
+}
+
+async function runCheck(
+  store: Store,
+  opts: { timeoutMs?: number; allowPrivateHosts?: boolean },
+): Promise<ResearchCheckResult> {
+  const fetchOpts = { timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, allowPrivateHosts: opts.allowPrivateHosts };
   const db = store.read();
   const topics = Object.values(db.topics);
   if (topics.length === 0) {
     return { added: 0, checkedTopics: 0, errors: [] };
   }
 
-  const seenUrls = new Set<string>();
-  const seenTitles = new Set<string>();
-  for (const f of Object.values(db.finds)) {
-    if (f.url) seenUrls.add(normUrl(f.url));
-    if (f.topicId) seenTitles.add(normTitle(f.topicId, f.title));
-  }
-
   const pendingFinds: { topicId: string; item: FeedItem }[] = [];
+  const succeededTopics = new Set<string>();
   const errors: string[] = [];
+  let anySourceSucceeded = false;
 
   for (const topic of topics) {
     const sources = topic.sources.filter((s) => s.trim().length > 0);
+    if (sources.length === 0) {
+      succeededTopics.add(topic.id);
+      continue;
+    }
+
     const settled = await Promise.allSettled(
       sources.map(async (source) => {
-        const items = await fetchSourceItems(source, topic.name, timeoutMs);
+        const items = await fetchSourceItems(source, topic.name, fetchOpts);
         return { source, items };
       }),
     );
 
+    let topicOk = false;
     for (const res of settled) {
       if (res.status === 'rejected') {
         const msg = res.reason instanceof Error ? res.reason.message : String(res.reason);
         errors.push(`${topic.name}: ${msg}`);
         continue;
       }
-      let addedForSource = 0;
-      for (const item of res.value.items) {
-        if (addedForSource >= MAX_NEW_PER_SOURCE) break;
-        const uKey = item.url ? normUrl(item.url) : undefined;
-        const tKey = normTitle(topic.id, item.title);
-        if ((uKey && seenUrls.has(uKey)) || seenTitles.has(tKey)) continue;
-        if (uKey) seenUrls.add(uKey);
-        seenTitles.add(tKey);
+      topicOk = true;
+      anySourceSucceeded = true;
+      for (const item of res.value.items.slice(0, MAX_NEW_PER_SOURCE)) {
         pendingFinds.push({ topicId: topic.id, item });
-        addedForSource++;
       }
     }
+    if (topicOk) succeededTopics.add(topic.id);
   }
 
   const now = serviceNow(store);
   const today = serviceToday(store);
+  let added = 0;
 
-  store.write((tx) => {
-    for (const { topicId, item } of pendingFinds) {
-      const id = newId('find');
-      tx.put('finds', id, {
-        id,
-        kind: 'find',
-        topicId,
-        source: item.source,
-        title: item.title,
-        why: item.why,
-        ...(item.url ? { url: item.url } : {}),
-        savedAt: now,
-      });
-    }
+  if (anySourceSucceeded || succeededTopics.size > 0) {
+    store.write((tx) => {
+      // Re-read current finds inside the transaction so concurrent edits never cause duplicates.
+      const seenUrls = new Set<string>();
+      const seenTitles = new Set<string>();
+      for (const f of Object.values(tx.db.finds)) {
+        if (f.url) seenUrls.add(normUrl(f.url));
+        if (f.topicId) seenTitles.add(normTitle(f.topicId, f.title));
+      }
 
-    // Recompute accurate newToday counts and stamp lastCheckedAt on every topic.
-    for (const topic of topics) {
-      if (!tx.get('topics', topic.id)) continue;
-      const newToday = Object.values(tx.db.finds).filter(
-        (f) => f.kind === 'find' && f.topicId === topic.id && f.savedAt.startsWith(today),
-      ).length;
-      tx.update('topics', topic.id, { newToday, lastCheckedAt: now });
-    }
+      for (const { topicId, item } of pendingFinds) {
+        if (!tx.get('topics', topicId)) continue;
+        const uKey = item.url ? normUrl(item.url) : undefined;
+        const tKey = normTitle(topicId, item.title);
+        if ((uKey && seenUrls.has(uKey)) || seenTitles.has(tKey)) continue;
+        if (uKey) seenUrls.add(uKey);
+        seenTitles.add(tKey);
+        const id = newId('find');
+        tx.put('finds', id, {
+          id,
+          kind: 'find',
+          topicId,
+          source: item.source,
+          title: item.title,
+          why: item.why,
+          ...(item.url ? { url: item.url } : {}),
+          savedAt: now,
+        });
+        added++;
+      }
 
-    tx.db.meta = { ...tx.db.meta, lastResearchCheck: now };
-  });
+      for (const topicId of succeededTopics) {
+        if (!tx.get('topics', topicId)) continue;
+        const newToday = Object.values(tx.db.finds).filter(
+          (f) => f.kind === 'find' && f.topicId === topicId && f.savedAt.startsWith(today),
+        ).length;
+        tx.update('topics', topicId, { newToday, lastCheckedAt: now });
+      }
+
+      if (anySourceSucceeded) {
+        tx.db.meta = { ...tx.db.meta, lastResearchCheck: now };
+      }
+    });
+  }
 
   return {
-    added: pendingFinds.length,
+    added,
     checkedTopics: topics.length,
     errors,
   };
@@ -176,10 +234,7 @@ export async function checkTopicsNow(
  * on a real creator workspace (skipped when Mira's demo data is loaded).
  */
 export function startMorningResearchScheduler(store: Store): { close(): void } {
-  let running = false;
-
   const maybeRun = () => {
-    if (running) return;
     const db = store.read();
     if (db.meta.demoClock) return;
     const hasSources = Object.values(db.topics).some((t) => t.sources.length > 0);
@@ -187,14 +242,9 @@ export function startMorningResearchScheduler(store: Store): { close(): void } {
     const today = serviceToday(store);
     if (db.meta.lastResearchCheck?.startsWith(today)) return;
 
-    running = true;
-    void checkTopicsNow(store)
-      .catch(() => {
-        // Silent background retry on next tick if offline
-      })
-      .finally(() => {
-        running = false;
-      });
+    void checkTopicsNow(store).catch(() => {
+      // Silent background retry on next hourly tick if offline
+    });
   };
 
   const bootTimer = setTimeout(maybeRun, 5_000);

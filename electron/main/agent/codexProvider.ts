@@ -41,6 +41,13 @@ export interface BuildCodexArgsParams {
   resumeSessionId?: string;
 }
 
+export function buildCodexEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const home = homedir();
+  const extra = [join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', join(home, '.npm-global', 'bin')];
+  const current = (baseEnv['PATH'] ?? '').split(':').filter(Boolean);
+  return { ...baseEnv, PATH: [...new Set([...current, ...extra])].join(':') };
+}
+
 /** Pure CLI argument builder for `codex exec --json` (unit-tested for isolation and MCP wiring). */
 export function buildCodexArgs(params: BuildCodexArgsParams): string[] {
   const mcpConfig = [
@@ -56,7 +63,7 @@ export function buildCodexArgs(params: BuildCodexArgsParams): string[] {
   const baseFlags = ['--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...mcpConfig];
 
   if (params.resumeSessionId) {
-    return ['exec', 'resume', params.resumeSessionId, ...baseFlags, params.prompt];
+    return ['exec', 'resume', ...baseFlags, params.resumeSessionId, params.prompt];
   }
   return ['exec', ...baseFlags, params.prompt];
 }
@@ -195,7 +202,7 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
         const child = spawn(codexPath, args, {
           cwd: opts.workspaceDir,
           stdio: ['ignore', 'pipe', 'pipe'],
-          env: process.env,
+          env: buildCodexEnv(),
         });
 
         const onAbort = () => child.kill('SIGTERM');
@@ -281,6 +288,9 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
     }
 
     const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+    if (abortController.signal.aborted) {
+      return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
+    }
     return {
       text: finalText || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
       changeIds: afterChangeIds,

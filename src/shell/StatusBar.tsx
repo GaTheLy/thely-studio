@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { changesToday } from '../domain/changes';
 import { timePart } from '../domain/dates';
-import { AGENT_TOOLS } from '../domain/workspace';
+import { AGENT_TOOLS, providerLabel } from '../domain/workspace';
 import { useAgentStatus, useDb, useToday, useUndoChange } from '../hooks/useDb';
 import { AgentCaret, Banner, EmptyState, Receipt, ReceiptList, Sheet } from '../ui';
 import { useChangeLink } from './useChangeLink';
@@ -19,15 +19,23 @@ export function StatusBar() {
   const lastResearch = db.data && Object.values(db.data.finds).filter((f) => f.kind === 'find').map((f) => f.savedAt).filter((t) => t.startsWith(today)).sort().pop();
   const sync = db.data?.settings.phone.lastSync;
 
-  const signedIn = agentStatus.data?.provider === 'claude' ? agentStatus.data.signedIn : db.data?.settings.agent.signedIn !== false;
-  const mode = db.data?.settings.agent.mode === 'api-key' ? 'API key' : 'your plan';
+  const activeProvider = db.data?.settings.agent.provider ?? 'claude';
+  const realStatus = agentStatus.data && agentStatus.data.provider === activeProvider ? agentStatus.data : undefined;
+  const signedIn = realStatus ? realStatus.signedIn : db.data?.settings.agent.signedIn !== false;
+  const providerName = providerLabel(activeProvider);
+  const modeLabel =
+    activeProvider === 'claude'
+      ? db.data?.settings.agent.mode === 'api-key'
+        ? 'API key'
+        : 'your plan'
+      : 'ready';
 
   return (
     <footer className="flex h-statusbar shrink-0 items-center gap-4 border-t border-line bg-raised px-3 font-mono text-caption text-ink-3">
       {!db.data ? <span aria-label="Loading">…</span> : (<>
       <span className="flex items-center gap-1.5 text-ink">
         <span className={`size-1.5 rounded-full ${!signedIn ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
-        {!signedIn ? 'Claude Code · signed out' : `Claude Code · ${mode}`}
+        {!signedIn ? `${providerName} · signed out` : `${providerName} · ${modeLabel}`}
       </span>
       {lastResearch && <span>Research checked {timePart(lastResearch)}</span>}
       {db.data?.settings.advanced.showToolCount && <span>{AGENT_TOOLS.length} tools</span>}

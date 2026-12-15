@@ -1,8 +1,8 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { AGENT_TOOLS } from '../../domain/workspace';
-import type { Settings } from '../../domain/types';
+import { AGENT_PROVIDERS, AGENT_TOOLS } from '../../domain/workspace';
+import type { AgentProviderId, Settings } from '../../domain/types';
 import { useAgentStatus, useLocalApiStatus, useResetDemo, useUpdateSettings } from '../../hooks/useDb';
 import { FootageSection, PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
@@ -21,7 +21,11 @@ export function SetupTab({ settings }: { settings: Settings }) {
   const toast = useToast();
   const [advanced, setAdvanced] = useState(false);
   const { agent, advanced: adv } = settings;
-  const realAgent = agentStatus.data?.provider === 'claude';
+  const activeProvider: AgentProviderId = agent.provider ?? 'claude';
+  const realAgent = agentStatus.data != null && agentStatus.data.provider !== 'mock';
+
+  const switchProvider = (provider: AgentProviderId) =>
+    update.mutate({ agent: { ...agent, provider } }, { onSuccess: () => void agentStatus.refetch() });
 
   const switchMode = (mode: 'plan' | 'api-key') =>
     update.mutate({ agent: { ...agent, mode } }, { onSuccess: () => void agentStatus.refetch() });
@@ -36,10 +40,25 @@ export function SetupTab({ settings }: { settings: Settings }) {
   return (
     <div className="flex max-w-ideas flex-col gap-10">
       <Section title="How the agent runs">
-        <DecisionGroup legend="CDE runs your own Claude Code. Which way do you pay for it?">
-          <DecisionCard name="agent-mode" value="plan" checked={agent.mode === 'plan'} onChange={() => switchMode('plan')} title="Your Claude plan" consequence="Uses the Claude subscription you already have. Nothing extra to set up." />
-          <DecisionCard name="agent-mode" value="api-key" checked={agent.mode === 'api-key'} onChange={() => switchMode('api-key')} title="API key" consequence="Pay per use. You set ANTHROPIC_API_KEY in your shell or Claude Code; CDE never stores it." />
+        <DecisionGroup legend="Which AI provider runs your agent? Every provider uses the same tools, receipts and Undo.">
+          {AGENT_PROVIDERS.map((p) => (
+            <DecisionCard
+              key={p.id}
+              name="agent-provider"
+              value={p.id}
+              checked={activeProvider === p.id}
+              onChange={() => switchProvider(p.id)}
+              title={p.label}
+              consequence={p.summary}
+            />
+          ))}
         </DecisionGroup>
+        {activeProvider === 'claude' && (
+          <DecisionGroup legend="CDE runs your own Claude Code. Which way do you pay for it?">
+            <DecisionCard name="agent-mode" value="plan" checked={agent.mode === 'plan'} onChange={() => switchMode('plan')} title="Your Claude plan" consequence="Uses the Claude subscription you already have. Nothing extra to set up." />
+            <DecisionCard name="agent-mode" value="api-key" checked={agent.mode === 'api-key'} onChange={() => switchMode('api-key')} title="API key" consequence="Pay per use. You set ANTHROPIC_API_KEY in your shell or Claude Code; CDE never stores it." />
+          </DecisionGroup>
+        )}
         <ListGroup>
           <div className="flex items-center justify-between gap-4">
             <Text variant="small" tone="secondary">
@@ -79,7 +98,7 @@ export function SetupTab({ settings }: { settings: Settings }) {
                 {localApi.data?.running && localApi.data.port ? (
                   <>
                     <Text variant="small" mono>127.0.0.1:{localApi.data.port} · {localApi.data.toolCount} tools · token protected</Text>
-                    <Text variant="caption" tone="muted">Local API on your Mac only. cde-mcp connects here so Claude Code can run tools with Undo.</Text>
+                    <Text variant="caption" tone="muted">Local API on your Mac only. cde-mcp connects here so your agent can run tools with Undo.</Text>
                   </>
                 ) : (
                   <>

@@ -1,6 +1,6 @@
 // Workspace and first-run rules: template defaults from one answer, scripted source
 // suggestions, a brand voice from three questions, and the agent's tool list.
-import type { BrandVoice, Settings } from './types';
+import type { AgentProviderId, BrandVoice, Settings } from './types';
 
 export type ScriptChoice = 'doc' | 'two-column' | 'timed' | 'none';
 
@@ -62,6 +62,15 @@ export function voiceFromAnswers(audience: string, words: string[], sample = '')
   }
   return { audience: audience.trim(), rules, avoid: [], author: 'user', basedOn: null };
 }
+
+export const AGENT_PROVIDERS: { id: AgentProviderId; label: string; shortLabel: string; summary: string }[] = [
+  { id: 'claude', label: 'Claude Code', shortLabel: 'Claude Code', summary: 'Uses your Claude plan or ANTHROPIC_API_KEY through Claude Code CLI.' },
+  { id: 'codex', label: 'OpenAI Codex', shortLabel: 'Codex', summary: 'Uses your OpenAI / Codex CLI login or OPENAI_API_KEY.' },
+  { id: 'antigravity', label: 'Google Antigravity', shortLabel: 'Antigravity', summary: 'Uses your Antigravity CLI login (Gemini models).' },
+];
+
+export const providerLabel = (id: AgentProviderId | undefined): string =>
+  AGENT_PROVIDERS.find((p) => p.id === (id ?? 'claude'))?.shortLabel ?? 'Claude Code';
 
 /** The agent's tools (docs/DOMAIN.md). The real cde-mcp will expose the same names. */
 export const AGENT_TOOLS = [

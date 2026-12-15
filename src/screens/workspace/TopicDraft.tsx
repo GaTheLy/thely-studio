@@ -8,15 +8,16 @@ export interface Draft { name: string; sources: string[] }
 /** A topic in plain words, then "Suggest sources" with Add or Skip for each. */
 export function TopicDraft({ value, onChange, label = 'What do you want to keep up with?' }: { value: Draft; onChange: (d: Draft) => void; label?: string }) {
   const [suggested, setSuggested] = useState<string[]>([]);
+  const visibleSuggested = value.name.trim() ? suggested : [];
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-end gap-2">
-        <div className="flex-1"><Field label={label}><Input value={value.name} placeholder="Sourdough for beginners" onChange={(e) => onChange({ ...value, name: e.target.value })} /></Field></div>
+        <div className="flex-1"><Field label={label}><Input value={value.name} placeholder="Sourdough for beginners" onChange={(e) => { if (!e.target.value.trim()) setSuggested([]); onChange({ ...value, name: e.target.value }); }} /></Field></div>
         <Button icon={Sparkles} disabled={!value.name.trim()} onClick={() => setSuggested(suggestSources(value.name))}>Suggest sources</Button>
       </div>
-      {suggested.length > 0 && (
+      {visibleSuggested.length > 0 && (
         <ListGroup>
-          {suggested.map((s) => {
+          {visibleSuggested.map((s) => {
             const added = value.sources.includes(s);
             return (
               <div key={s} className="flex items-center justify-between gap-3">

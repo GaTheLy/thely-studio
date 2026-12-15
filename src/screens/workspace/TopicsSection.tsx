@@ -54,7 +54,7 @@ export function TopicsSection({ db }: { db: Db }) {
                   {editing === t.id ? (
                     <TagEditor items={t.sources} label={`Add a source to ${t.name}`} addLabel="Add" placeholder="r/Breadit, a blog, a newsletter" onChange={(sources) => upsert.mutate({ id: t.id, name: t.name, sources })} />
                   ) : (
-                    <div className="flex flex-wrap gap-1.5">{t.sources.length ? t.sources.map((s) => <Chip key={s}>{s}</Chip>) : <Text as="span" variant="caption" tone="faint">No sources yet</Text>}</div>
+                    <div className="flex flex-wrap gap-1.5">{t.sources.length ? t.sources.map((s) => <Chip key={s}>{s}</Chip>) : <Text as="span" variant="caption" tone="faint">Checks topic name</Text>}</div>
                   )}
                 </Td>
                 <Td mono={Boolean(t.lastCheckedAt) || t.newToday > 0}>

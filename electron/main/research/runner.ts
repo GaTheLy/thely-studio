@@ -144,11 +144,9 @@ async function runCheck(
   let anySourceSucceeded = false;
 
   for (const topic of topics) {
-    const sources = topic.sources.filter((s) => s.trim().length > 0);
-    if (sources.length === 0) {
-      succeededTopics.add(topic.id);
-      continue;
-    }
+    const explicit = topic.sources.filter((s) => s.trim().length > 0);
+    const sources = explicit.length > 0 ? explicit : (topic.name.trim() ? [topic.name.trim()] : []);
+    if (sources.length === 0) continue;
 
     const settled = await Promise.allSettled(
       sources.map(async (source) => {
@@ -224,7 +222,7 @@ async function runCheck(
 
   return {
     added,
-    checkedTopics: topics.length,
+    checkedTopics: succeededTopics.size,
     errors,
   };
 }

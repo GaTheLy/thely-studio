@@ -17,6 +17,7 @@ const COOKIE_NAME = 'cde_phone';
 export const PHONE_BLOCKED_METHODS = new Set<string>([
   'chooseFolder',
   'chooseMediaFile',
+  'chooseReferenceFile',
   'saveExport',
   'exportCapCutFolder',
   'printHtml',

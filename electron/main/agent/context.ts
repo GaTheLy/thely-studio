@@ -20,24 +20,27 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
     ? 'Bahasa Indonesia (id)'
     : langCode?.toLowerCase().startsWith('en')
       ? 'English (en)'
-      : langCode || 'match the creator’s prompt language';
+      : 'Auto (follow the creator’s prompt language)';
 
   const lines: string[] = [
     `You are the creator's assistant inside CDE (Content Development Environment).`,
     `Today's date is ${today}. Studio: "${settings.studioName || 'Untitled studio'}".`,
     `Weekly budget: ${settings.weeklyHours} h. Days off: ${settings.daysOff.join(', ') || 'none'}. Speaking pace: ${settings.readingWordsPerSecond} words/sec.`,
     `Content pillars: ${pillars}.`,
-    `Content language: ${languageDesc}.${v.register ? ` Register: ${v.register}.` : ''}`,
+    `Default content language: ${languageDesc}. Always follow the language of the creator's current message or explicit request (e.g. if they write in Bahasa Indonesia or ask for English, switch immediately without asking them to change settings).${v.register ? ` Register: ${v.register}.` : ''}`,
     `Target audience: ${v.audience || 'not set yet'}.`,
     `Brand voice rules: ${voiceRules}.`,
     ...(v.avoid.length > 0 ? [`Words/phrases to NEVER use in scripts or captions: ${v.avoid.join(', ')}.`] : []),
     '',
   ];
 
-  if (v.samples && v.samples.length > 0) {
-    lines.push('Creator voice samples (match this cadence, vocabulary, and rhythm in creative drafts):');
-    for (const sample of v.samples.slice(0, 3)) {
-      lines.push(`"""\n${clip(sample, 800)}\n"""`);
+  const refs = v.references ?? [];
+  const legacySamples = (v.samples ?? []).map((text, idx) => ({ name: `Sample ${idx + 1}`, text }));
+  const allRefs = [...refs.map((r) => ({ name: r.name, text: r.text })), ...legacySamples].slice(0, 3);
+  if (allRefs.length > 0) {
+    lines.push('Creator voice reference documents (match this cadence, vocabulary, and rhythm in creative drafts):');
+    for (const ref of allRefs) {
+      lines.push(`[Reference: ${clip(ref.name, 80)}]\n"""\n${clip(ref.text, 1500)}\n"""`);
     }
     lines.push('');
   }

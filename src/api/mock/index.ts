@@ -36,6 +36,8 @@ export interface MockOptions {
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native media file picker override (Electron main process). */
   chooseMediaFile?: CdeApi['chooseMediaFile'];
+  /** Optional native voice reference document picker override (Electron main process). */
+  chooseReferenceFile?: CdeApi['chooseReferenceFile'];
   /** Optional native save-export override (Electron main process). */
   saveExport?: CdeApi['saveExport'];
   /** Optional CapCut ordered folder exporter (Electron main process). */
@@ -148,6 +150,27 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
         input.onchange = () => {
           const f = input.files?.[0];
           resolve(f ? { name: f.name } : null);
+        };
+        input.oncancel = () => resolve(null);
+        input.click();
+      });
+    },
+    chooseReferenceFile: () => {
+      if (opts.chooseReferenceFile) return opts.chooseReferenceFile();
+      return new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.txt,.md,.srt,.vtt,text/plain,text/markdown';
+        input.onchange = () => {
+          const f = input.files?.[0];
+          if (!f) {
+            resolve(null);
+            return;
+          }
+          void f.text().then(
+            (raw) => resolve({ name: f.name, text: raw.trim().slice(0, 3000) }),
+            () => resolve(null),
+          );
         };
         input.oncancel = () => resolve(null);
         input.click();

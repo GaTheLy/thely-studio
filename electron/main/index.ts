@@ -154,6 +154,7 @@ void app.whenReady().then(async () => {
   service.setFileHandlers({
     chooseFolder: files.chooseFolder,
     chooseMediaFile: files.chooseMediaFile,
+    chooseReferenceFile: files.chooseReferenceFile,
     saveExport: files.saveExport,
     exportCapCutFolder: files.exportCapCutFolder,
     printHtml: files.printHtml,

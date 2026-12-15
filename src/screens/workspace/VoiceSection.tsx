@@ -1,23 +1,77 @@
-import { Plus, Trash2 } from 'lucide-react';
-import type { BrandVoice, Settings } from '../../domain/types';
+import { FileText, Plus, Trash2, Upload } from 'lucide-react';
+import { useState } from 'react';
+import type { BrandVoice, Settings, VoiceReference } from '../../domain/types';
 import { defaultWpsForLanguage, isIndonesianLanguage } from '../../domain/workspace';
-import { useUpdateSettings } from '../../hooks/useDb';
+import { useChooseReferenceFile, useUpdateSettings } from '../../hooks/useDb';
+import { useToast } from '../../shell/Toasts';
 import { AgentCaret, Button, EditableText, ListGroup, Section, Text } from '../../ui';
 import { TagEditor } from './TagEditor';
 
-/** Who it's for, how you sound, language & register, samples, and words you never use. */
+const MAX_REFERENCES = 3;
+
+/** Who it's for, how you sound, default language & register, up to 3 reference docs, and words you never use. */
 export function VoiceSection({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
+  const pickFile = useChooseReferenceFile();
+  const toast = useToast();
+  const [pasting, setPasting] = useState(false);
+  const [pasteText, setPasteText] = useState('');
   const v = settings.voice;
   const save = (patch: Partial<BrandVoice>) => update.mutate({ voice: { ...v, ...patch, author: 'user' } });
-  const isId = isIndonesianLanguage(v.language);
-  const samples = v.samples ?? [];
 
-  const setLanguage = (language: 'id' | 'en') => {
+  const lang = v.language ?? 'auto';
+  const isId = isIndonesianLanguage(lang);
+  const isEn = lang === 'en';
+  const isAuto = !isId && !isEn;
+
+  // Combine attached references with any legacy pasted samples for display.
+  const refs: VoiceReference[] = v.references ?? (v.samples ?? []).map((text, i) => ({
+    id: `sample-${i}`,
+    name: `Pasted sample ${i + 1}`,
+    text,
+    kind: 'paste' as const,
+  }));
+
+  const saveRefs = (next: VoiceReference[]) => save({ references: next.slice(0, MAX_REFERENCES), samples: undefined });
+
+  const setLanguage = (language: 'auto' | 'id' | 'en') => {
     update.mutate({
       voice: { ...v, language, author: 'user' },
-      readingWordsPerSecond: defaultWpsForLanguage(language),
+      ...(language === 'auto' ? {} : { readingWordsPerSecond: defaultWpsForLanguage(language) }),
     });
+  };
+
+  const attachFile = () => {
+    pickFile.mutate(undefined, {
+      onSuccess: (file) => {
+        if (!file) return;
+        const entry: VoiceReference = {
+          id: `ref-${Date.now()}`,
+          name: file.name,
+          text: file.text,
+          kind: 'file',
+        };
+        saveRefs([...refs, entry]);
+        toast({ text: `Attached "${file.name}" as a voice reference.` });
+      },
+      onError: (err) => {
+        toast({ text: err instanceof Error ? err.message : "Couldn't read that file." });
+      },
+    });
+  };
+
+  const addPasted = () => {
+    const clean = pasteText.trim();
+    if (!clean) return;
+    const entry: VoiceReference = {
+      id: `ref-${Date.now()}`,
+      name: `Pasted sample ${refs.length + 1}`,
+      text: clean.slice(0, 3000),
+      kind: 'paste',
+    };
+    saveRefs([...refs, entry]);
+    setPasteText('');
+    setPasting(false);
   };
 
   return (
@@ -29,12 +83,15 @@ export function VoiceSection({ settings }: { settings: Settings }) {
         </div>
       )}
 
-      <Section title="Content language">
+      <Section title="Default language">
         <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant={isAuto ? 'primary' : 'default'} onClick={() => setLanguage('auto')}>
+            Auto (match my prompt)
+          </Button>
           <Button size="sm" variant={isId ? 'primary' : 'default'} onClick={() => setLanguage('id')}>
             Bahasa Indonesia
           </Button>
-          <Button size="sm" variant={!isId ? 'primary' : 'default'} onClick={() => setLanguage('en')}>
+          <Button size="sm" variant={isEn ? 'primary' : 'default'} onClick={() => setLanguage('en')}>
             English
           </Button>
           <Text variant="caption" tone="muted" mono>
@@ -42,7 +99,7 @@ export function VoiceSection({ settings }: { settings: Settings }) {
           </Text>
         </div>
         <Text variant="caption" tone="muted">
-          Sets the default script language, speaking pace ({isId ? '2.1 wps for Indonesian' : '2.6 wps for English'}), and local research feeds.
+          You never need to change this to switch languages — just ask the agent in English or Bahasa Indonesia anytime and it switches automatically.
         </Text>
       </Section>
 
@@ -75,40 +132,61 @@ export function VoiceSection({ settings }: { settings: Settings }) {
         <div><Button size="sm" icon={Plus} onClick={() => save({ rules: [...v.rules, 'New rule, edit me'] })}>Add a rule</Button></div>
       </Section>
 
-      <Section title="Writing samples">
+      <Section title={`Voice references (${refs.length}/${MAX_REFERENCES})`}>
         <Text variant="caption" tone="muted">
-          Paste a short script intro or caption you actually wrote. The agent uses these to match your rhythm.
+          Attach 1–3 past scripts, captions, or YouTube/CapCut subtitle files (.txt, .md, .srt, .vtt, .docx, .rtf). CDE extracts your spoken words so the agent matches your real cadence.
         </Text>
-        {samples.length > 0 && (
+        {refs.length > 0 && (
           <ListGroup>
-            {samples.map((sample, i) => (
-              <div key={`sample-${i}`} className="flex items-start gap-3">
-                <Text as="span" variant="small" tone="muted" mono>{i + 1}</Text>
-                <div className="flex-1">
-                  <EditableText
-                    label={`Sample ${i + 1}`}
-                    size="reading"
-                    multiline
-                    value={sample}
-                    onCommit={(t) =>
-                      save({
-                        samples: t.trim()
-                          ? samples.map((x, j) => (j === i ? t.trim().slice(0, 2000) : x))
-                          : samples.filter((_, j) => j !== i),
-                      })
-                    }
-                  />
+            {refs.map((ref) => (
+              <div key={ref.id} className="flex items-start gap-3">
+                <FileText className="mt-0.5 size-4 shrink-0 text-ink-muted" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <Text as="span" variant="small">{ref.name}</Text>
+                    <Text as="span" variant="caption" tone="faint" mono>{ref.text.length} chars</Text>
+                  </div>
+                  <div className="line-clamp-2"><Text variant="caption" tone="muted">{ref.text}</Text></div>
                 </div>
-                <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Remove sample ${i + 1}`} onClick={() => save({ samples: samples.filter((_, j) => j !== i) })} />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={Trash2}
+                  aria-label={`Remove ${ref.name}`}
+                  onClick={() => saveRefs(refs.filter((x) => x.id !== ref.id))}
+                />
               </div>
             ))}
           </ListGroup>
         )}
-        <div>
-          <Button size="sm" icon={Plus} onClick={() => save({ samples: [...samples, 'Paste a short script intro or caption here'] })}>
-            Add a sample
-          </Button>
-        </div>
+        {refs.length < MAX_REFERENCES && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" icon={Upload} disabled={pickFile.isPending} onClick={attachFile}>
+              {pickFile.isPending ? 'Reading…' : 'Attach reference file'}
+            </Button>
+            {!pasting && (
+              <Button size="sm" variant="ghost" icon={Plus} onClick={() => setPasting(true)}>
+                Or paste text
+              </Button>
+            )}
+          </div>
+        )}
+        {pasting && refs.length < MAX_REFERENCES && (
+          <div className="flex flex-col gap-2">
+            <textarea
+              rows={4}
+              aria-label="Paste a voice reference"
+              placeholder="Paste a script intro, newsletter excerpt, or caption you wrote..."
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              className="w-full rounded-sm border border-line bg-surface p-2 text-small text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none"
+            />
+            <div className="flex gap-2">
+              <Button size="sm" variant="primary" disabled={!pasteText.trim()} onClick={addPasted}>Save reference</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setPasting(false); setPasteText(''); }}>Cancel</Button>
+            </div>
+          </div>
+        )}
       </Section>
 
       <Section title="Words you never use">

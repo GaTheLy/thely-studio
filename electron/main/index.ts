@@ -2,7 +2,10 @@ import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptio
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { createAntigravityProvider } from './agent/antigravityProvider';
 import { createClaudeProvider } from './agent/claudeProvider';
+import { createCodexProvider } from './agent/codexProvider';
+import { createProviderRegistry } from './agent/registry';
 import { createFileManager } from './files';
 import { startLocalHttpApi, type LocalHttpApi } from './httpApi';
 import { registerIpc } from './ipc';
@@ -152,11 +155,18 @@ void app.whenReady().then(async () => {
     console.error('Failed to start local HTTP API:', err);
   }
 
-  // Use real ClaudeProvider unless offline testing with CDE_AGENT=mock.
+  // Register Claude Code, OpenAI Codex, and Google Antigravity unless offline testing with CDE_AGENT=mock.
   if (process.env['CDE_AGENT'] !== 'mock') {
     const mcpScriptPath = join(currentDir, 'mcp.mjs').replace('app.asar', 'app.asar.unpacked');
     const workspaceDir = join(userData, 'agent-workspace');
-    service.setAgentProvider(createClaudeProvider({ store: service.store, workspaceDir, apiInfoPath, mcpScriptPath }));
+    const sharedOpts = { store: service.store, workspaceDir, apiInfoPath, mcpScriptPath };
+    service.setProviderRegistry(
+      createProviderRegistry({
+        claude: createClaudeProvider(sharedOpts),
+        codex: createCodexProvider(sharedOpts),
+        antigravity: createAntigravityProvider(sharedOpts),
+      }),
+    );
   }
 
   app.on('will-quit', () => {

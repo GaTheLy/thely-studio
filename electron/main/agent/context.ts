@@ -1,3 +1,4 @@
+import { openTabs, pieceTabs } from '../../../src/domain/board';
 import type { Db, ISODate } from '../../../src/domain/types';
 
 function clip(text: string | undefined, max = 600): string {
@@ -55,13 +56,14 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
     '6. For your CHAT COMMENTARY ONLY: keep replies concise, plain, and free of filler or hype. Creative outputs (scripts, hooks, titles, captions, descriptions) are NOT bound by this—always write creative outputs in the creator’s content language, register, and energy.',
     '7. When the creator asks to find, brainstorm, or explore ideas on a topic, search the web if available and pitch 5–8 concrete angles in one call to `suggest_ideas({ pitches: [{ title, angle, suggestedFormat }] })` so they can talk through or selectively save them. NEVER dump unvetted ideas straight into the Ideas bank; only call `suggest_ideas({ title })` when the creator explicitly asks to save a specific idea.',
     '8. Reply directly in chat text; never call interactive question-dialog tools.',
+    '9. Strictly scope edits to what the creator asked for, and respect stage locks: NEVER write or modify Shot list, Edit cuts, or Publish kit fields (titles, thumbnails, captions, descriptions, tags) when those tabs are locked for the piece’s current stage, or when the creator only asked for a script/draft.',
     '',
   );
 
   if (thread.startsWith('piece:') || thread.startsWith('idea:')) {
     lines.push(
-      'Creator craft standards (apply when drafting scripts, hooks, titles, thumbnails, or captions):',
-      '- Packaging first: YouTube titles and thumbnail concepts must work as a pair (complementary curiosity, never repeating the exact same words).',
+      'Creator craft standards (apply only to the specific artifact you are asked to draft):',
+      '- When drafting Publish kit packaging (only when Publish kit is open or explicitly requested): YouTube titles and thumbnail concepts must work as a pair (complementary curiosity, never repeating the exact same words).',
       '- YouTube long-form: open with an immediate tension/payoff hook in the first 15–30 seconds (no generic "halo guys balik lagi" or "hey everyone welcome back" throat-clearing); place a pattern interrupt or proof beat every 60–90 seconds.',
       '- Short-form (TikTok / Reels / Shorts): visual + spoken hook in the first 2 seconds; one sharp idea per short; pace lines to the studio speaking pace; end with a clean payoff or loop.',
       '- Pre-save self-critique: before calling `save_draft` or `propose_variations`, silently check (a) does line 1 earn attention, (b) does it sound like the creator’s language/register/samples rather than stiff AI translation, and (c) are all avoided words removed? Tighten once before saving.',
@@ -80,8 +82,11 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
         .sort((a, b) => a.order - b.order);
       const tasks = Object.values(db.tasks).filter((t) => t.pieceId === pieceId && !t.done);
 
+      const open = openTabs(piece);
+      const locked = pieceTabs(piece).filter((t) => !open.includes(t));
       lines.push(
         `Current piece: "${piece.title}" (id: ${piece.id}, format: ${piece.format}, stage: ${piece.stage}, targetDate: ${piece.targetDate ?? 'none'}).`,
+        `Open tabs: ${open.join(', ')}.${locked.length > 0 ? ` Locked tabs (do NOT edit): ${locked.join(', ')}.` : ''}`,
       );
 
       if (outputs.length > 0) {

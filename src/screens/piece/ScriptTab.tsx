@@ -154,7 +154,17 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
             <div className="flex flex-wrap gap-2">
               <Button icon={Plus} onClick={() => ops.addAfter(null)}>Start writing</Button>
               {/* The same request as typing it in the panel: the draft arrives with a receipt and Undo. */}
-              <Button variant="ghost" icon={Sparkles} disabled={send.isPending || agentWorking} onClick={() => send.mutate({ thread: `piece:${piece.id}`, text: 'Write a first draft' })}>
+              <Button
+                variant="ghost"
+                icon={Sparkles}
+                disabled={send.isPending || agentWorking}
+                onClick={() =>
+                  send.mutate({
+                    thread: `piece:${piece.id}`,
+                    text: piece.format === 'article' ? 'Write a first draft of the article.' : 'Write a first draft of the script.',
+                  })
+                }
+              >
                 {agentWorking ? 'Writing a draft…' : 'Write a first draft'}
               </Button>
             </div>

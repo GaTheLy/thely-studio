@@ -65,23 +65,12 @@ export function canMoveStage(piece: Piece, to: Stage): boolean {
   return rank(to) < rank(piece.stage) || to === nextStage(piece);
 }
 
-/**
- * Packaging-first (P0.3): creation and packaging tabs (including Publish kit) are open from
- * Queued so creators can draft titles, thumbnails, and hooks before scripting; Results stays
- * locked until the piece is Published.
- */
-export const tabOpen = (piece: Piece, tab: PieceTab): boolean =>
-  pieceTabs(piece).includes(tab) && (tab !== 'results' || piece.stage === 'published');
+export const tabOpen = (piece: Piece, tab: PieceTab) => rank(TAB_OPENS[tab]) <= rank(piece.stage);
+export const openTabs = (piece: Piece) => pieceTabs(piece).filter((t) => tabOpen(piece, t));
 
-export const openTabs = (piece: Piece): PieceTab[] => pieceTabs(piece).filter((t) => tabOpen(piece, t));
-
-/** "I posted it" only enables once the piece has reached Editing, Scheduled, or Published. */
-export const canMarkPosted = (piece: Piece): boolean =>
-  piece.stage === 'editing' || piece.stage === 'scheduled' || piece.stage === 'published';
-
-/** The tab a board card opens on: the stage's primary tab so creators land where their work is. */
+/** The tab a board card opens on: the newest one its stage opened. */
 export function defaultTab(piece: Piece): PieceTab {
-  return pieceTabs(piece).filter((t) => rank(TAB_OPENS[t]) <= rank(piece.stage)).at(-1) ?? 'research';
+  return openTabs(piece).at(-1) ?? 'research';
 }
 
 export const PLATFORM_NAMES: Record<Platform, string> = {

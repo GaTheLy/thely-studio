@@ -1,13 +1,15 @@
-import { Download, Printer } from 'lucide-react';
+import { Download, Play, Printer } from 'lucide-react';
+import { useState } from 'react';
 import { fmtDay } from '../../../domain/dates';
-import { brollCsv, brollRows, exportSlots, type BrollRow } from '../../../domain/edit';
+import { brollCsv, brollRows, exportSlots, fmtDuration, roughCutSec, type BrollRow } from '../../../domain/edit';
 import { slipFor } from '../../../domain/slips';
 import type { Db, Piece } from '../../../domain/types';
 import { useSaveExport, useToday, useUpdatePiece } from '../../../hooks/useDb';
 import { useToast } from '../../../shell/Toasts';
 import { Button, EmptyState, FileDrop, Input, LinkButton, Section, Table, Td, Text, Th, Tr } from '../../../ui';
-import { SlipPanel } from './SlipPanel';
 import { FolderBar } from '../FolderBar';
+import { guessMediaKind, MediaPreview, type PreviewItem } from './MediaPreview';
+import { SlipPanel } from './SlipPanel';
 
 /** Prints just the B-roll list, in a plain page of its own. */
 const printList = (title: string, rows: BrollRow[]) => {
@@ -21,72 +23,150 @@ const printList = (title: string, rows: BrollRow[]) => {
   w.print();
 };
 
-/** Editing prep for a video: the slip if there is one, the B-roll list, the hand-off and exports. */
+/** Editing prep for a video: the slip if there is one, the B-roll list, the hand-off, exports, and live preview. */
 export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   const today = useToday();
   const update = useUpdatePiece();
   const saveExport = useSaveExport();
   const toast = useToast();
+  const [selectedPreview, setSelectedPreview] = useState<string>();
   const slip = slipFor(db, today, piece.id);
   const rows = brollRows(db, piece.id);
+  const totalSec = roughCutSec(rows);
+  const slots = exportSlots(db, piece.id);
+  const footageByName = new Map((piece.footage ?? []).map((f) => [f.name, f]));
+
+  const previewItems: PreviewItem[] = [];
+  for (const { slot, label } of slots) {
+    const file = piece.exports?.[slot];
+    if (!file) continue;
+    const diskPath = file.path ?? (file.name.startsWith('/') ? file.name : undefined);
+    previewItems.push({
+      id: `export:${slot}`,
+      label,
+      name: file.name.split('/').pop() ?? file.name,
+      path: diskPath,
+      kind: guessMediaKind(diskPath ?? file.name),
+    });
+  }
+  for (const r of rows) {
+    if (!r.clip) continue;
+    const f = footageByName.get(r.clip);
+    const diskPath = piece.footageFolder ? `${piece.footageFolder.replace(/\/$/, '')}/${r.clip}` : undefined;
+    previewItems.push({
+      id: `shot:${r.shotId}`,
+      label: `Shot ${String(r.n).padStart(2, '0')}`,
+      name: r.clip,
+      path: diskPath,
+      kind: f?.kind ?? guessMediaKind(r.clip),
+      durationSec: r.durationSec,
+      width: f?.width,
+      height: f?.height,
+    });
+  }
 
   return (
-    <div className="flex max-w-doc flex-col gap-10">
-      {slip && <SlipPanel key={slip.id} slip={slip} />}
+    <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+      <div className="flex max-w-doc flex-col gap-10">
+        {slip && <SlipPanel key={slip.id} slip={slip} />}
 
-      <Section title="B-roll">
-        {rows.length === 0 ? <EmptyState action={<LinkButton size="sm" to={`/pieces/${piece.id}/shots`}>Open the shot list</LinkButton>}>No shots yet. B-roll comes from the shot list.</EmptyState> : (
-          <Table label="B-roll" head={<><Th>#</Th><Th>Shot</Th><Th>Where it goes</Th><Th>Clip</Th></>}>
-            {rows.map((r) => (
-              <Tr key={r.shotId}>
-                <Td mono>{String(r.n).padStart(2, '0')}</Td>
-                <Td><Text variant="small">{r.description}</Text></Td>
-                <Td mono>{r.at ?? '–'}</Td>
-                <Td>{r.clip ? <Text variant="small"><Text as="span" variant="caption" mono>{r.clip}</Text> · {r.take}</Text> : <Text variant="caption" tone="faint">Not shot yet</Text>}</Td>
-              </Tr>
-            ))}
-          </Table>
-        )}
-      </Section>
+        <Section title="B-roll">
+          {totalSec > 0 && (
+            <Text variant="caption" tone="muted" mono>
+              Rough cut · {fmtDuration(totalSec)}
+            </Text>
+          )}
+          {rows.length === 0 ? <EmptyState action={<LinkButton size="sm" to={`/pieces/${piece.id}/shots`}>Open the shot list</LinkButton>}>No shots yet. B-roll comes from the shot list.</EmptyState> : (
+            <Table label="B-roll" head={<><Th>#</Th><Th>Shot</Th><Th>Where it goes</Th><Th>Clip</Th></>}>
+              {rows.map((r) => (
+                <Tr key={r.shotId}>
+                  <Td mono>{String(r.n).padStart(2, '0')}</Td>
+                  <Td><Text variant="small">{r.description}</Text></Td>
+                  <Td mono>{r.at ?? '–'}</Td>
+                  <Td>
+                    {r.clip ? (
+                      <div className="flex items-center gap-1.5">
+                        <Text variant="small">
+                          <Text as="span" variant="caption" mono>{r.clip}</Text>
+                          {r.durationSec ? <Text as="span" variant="caption" tone="muted" mono> · {fmtDuration(r.durationSec)}</Text> : null}
+                          {r.take ? ` · ${r.take}` : ''}
+                        </Text>
+                        {piece.footageFolder && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon={Play}
+                            aria-label={`Preview ${r.clip}`}
+                            onClick={() => setSelectedPreview(`shot:${r.shotId}`)}
+                          />
+                        )}
+                      </div>
+                    ) : <Text variant="caption" tone="faint">Not shot yet</Text>}
+                  </Td>
+                </Tr>
+              ))}
+            </Table>
+          )}
+        </Section>
 
-      <Section title="Hand-off">
-        <Text variant="small" tone="muted">The B-roll list for whoever edits: each shot, where it goes and which take to use.</Text>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            icon={Download}
-            disabled={rows.length === 0 || saveExport.isPending}
-            onClick={() =>
-              saveExport.mutate(brollCsv(piece, rows), {
-                onSuccess: (res) => {
-                  if (res.saved && res.path) {
-                    const name = res.path.split('/').pop() ?? res.path;
-                    toast({ text: `Saved ${name}.` });
-                  }
-                },
-              })
-            }
-          >
-            Download the B-roll list
-          </Button>
-          <Button icon={Printer} disabled={rows.length === 0} onClick={() => printList(piece.title, rows)}>Print</Button>
-        </div>
-        <Text variant="caption" tone="muted">Timelines for CapCut, Premiere, Final Cut and Resolve come once CDE can read your footage.</Text>
-      </Section>
+        <Section title="Hand-off">
+          <Text variant="small" tone="muted">The B-roll list for whoever edits: each shot, where it goes and which take to use.</Text>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              icon={Download}
+              disabled={rows.length === 0 || saveExport.isPending}
+              onClick={() =>
+                saveExport.mutate(brollCsv(piece, rows), {
+                  onSuccess: (res) => {
+                    if (res.saved && res.path) {
+                      const name = res.path.split('/').pop() ?? res.path;
+                      toast({ text: `Saved ${name}.` });
+                    }
+                  },
+                })
+              }
+            >
+              Download the B-roll list
+            </Button>
+            <Button icon={Printer} disabled={rows.length === 0} onClick={() => printList(piece.title, rows)}>Print</Button>
+          </div>
+          <Text variant="caption" tone="muted">Timelines for CapCut, Premiere, Final Cut and Resolve come once CDE can read your footage.</Text>
+        </Section>
 
-      <Section title="Exports">
-        <div className="flex flex-col gap-3">
-          {exportSlots(db, piece.id).map(({ slot, label }) => {
-            const file = piece.exports?.[slot];
-            const set = (name: string) => update.mutate({ id: piece.id, patch: { exports: { ...piece.exports, [slot]: { name, at: `${today}T08:30` } } } });
-            return (
-              <FileDrop key={slot} label={label} hint="Drop a file to link it, or paste where it is" value={file && `${file.name} · ${fmtDay(file.at.slice(0, 10))}`} onFile={set}>
-                <Input aria-label={`Link the ${label}`} placeholder="Or paste a link or a path" onBlur={(e) => e.target.value.trim() && set(e.target.value.trim())} />
-              </FileDrop>
-            );
-          })}
-        </div>
-        <FolderBar db={db} piece={piece} />
-      </Section>
+        <Section title="Exports">
+          <div className="flex flex-col gap-3">
+            {slots.map(({ slot, label }) => {
+              const file = piece.exports?.[slot];
+              const set = (raw: string) => {
+                const trimmed = raw.trim();
+                if (!trimmed) return;
+                const isPath = trimmed.startsWith('/');
+                const displayName = isPath ? (trimmed.split('/').pop() ?? trimmed) : trimmed;
+                update.mutate({
+                  id: piece.id,
+                  patch: {
+                    exports: {
+                      ...piece.exports,
+                      [slot]: { name: displayName, ...(isPath ? { path: trimmed } : {}), at: `${today}T08:30` },
+                    },
+                  },
+                });
+                setSelectedPreview(`export:${slot}`);
+              };
+              return (
+                <FileDrop key={slot} label={label} hint="Drop a file to link and preview it, or paste where it is" value={file && `${file.name} · ${fmtDay(file.at.slice(0, 10))}`} onFile={set}>
+                  <Input aria-label={`Link the ${label}`} placeholder="Or paste a link or a path" onBlur={(e) => e.target.value.trim() && set(e.target.value.trim())} />
+                </FileDrop>
+              );
+            })}
+          </div>
+          <FolderBar db={db} piece={piece} />
+        </Section>
+      </div>
+
+      <div className="xl:sticky xl:top-6">
+        <MediaPreview items={previewItems} selectedId={selectedPreview} onSelect={setSelectedPreview} />
+      </div>
     </div>
   );
 }

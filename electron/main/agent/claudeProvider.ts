@@ -8,6 +8,7 @@ import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
 import { activityForTool } from './activity';
 import { buildSystemPrompt } from './context';
+import { cacheClaudeCliModels } from './models';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
 export const CLAUDE_ALLOWED_TOOLS: string[] = [
@@ -223,6 +224,9 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       let inputTokens = 0;
       let outputTokens = 0;
       const stream = query({ prompt: req.prompt, options });
+      if (req.mode === 'plan') {
+        void stream.supportedModels().then(cacheClaudeCliModels).catch(() => {});
+      }
       for await (const msg of stream) {
         if ('session_id' in msg && typeof msg.session_id === 'string' && msg.session_id) {
           opts.store.setAgentSession(req.thread, 'claude', msg.session_id);

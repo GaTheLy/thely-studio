@@ -188,7 +188,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
             const msg = err instanceof Error ? err.message : String(err);
             store.write((tx) => {
               const id = newId('msg');
-              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], at: getNow() });
+              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: text, at: getNow() });
             });
           } finally {
             store.emit({ type: 'activity', thread, activity: null });

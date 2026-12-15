@@ -105,7 +105,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         if (!intent.ok) return await say(thread, MOVE_HELP[intent.reason]);
         await move(thread, intent.outputId, intent.to);
       } catch (err) {
-        await say(thread, failed(err));
+        await say(thread, failed(err), [], { failedPrompt: text });
       } finally {
         store.emit({ type: 'agent', thread, state: 'idle' });
       }

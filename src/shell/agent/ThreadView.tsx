@@ -7,6 +7,7 @@ import { Banner, Button, Composer, EmptyState, Message, MessageTime, Receipt, Re
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
 import { OverloadChoice } from './OverloadChoice';
+import { PitchCard } from './PitchCard';
 import { ProposalCard } from './ProposalCard';
 import { ResearchCard } from './ResearchCard';
 
@@ -67,7 +68,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                 <Message
                   role={m.role}
                   after={
-                    (changes.length > 0 || briefs.length > 0 || m.choice || retryPrompt) && (
+                    (changes.length > 0 || briefs.length > 0 || m.choice || (m.pitches && m.pitches.length > 0) || retryPrompt) && (
                       <>
                         {retryPrompt && (
                           <div>
@@ -79,6 +80,19 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                         {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Fill my week around this brief' }) : undefined} />)}
                         {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {m.choice?.kind === 'proposal' && <ProposalCard thread={thread} messageId={m.id} db={data} choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
+                        {m.pitches && m.pitches.length > 0 && (
+                          <PitchCard
+                            items={m.pitches}
+                            db={data}
+                            busy={working}
+                            onTalk={(pitch) =>
+                              send.mutate({
+                                thread,
+                                text: `Tell me more about "${pitch.title}" — what's the core angle and what should I research before deciding?`,
+                              })
+                            }
+                          />
+                        )}
                         {changes.length > 0 && (
                           <ReceiptList>
                             {changes.map((c) => (

@@ -310,6 +310,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
     req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
 
     const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
+    const beforeMessageIds = new Set(Object.keys(opts.store.read().messages));
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
     const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
 
@@ -384,7 +385,9 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             reject(new Error(stderr.trim() || `Antigravity exited with code ${code ?? 'unknown'}.`));
             return;
           }
-          const createdNow = Object.keys(opts.store.read().changes).some((id) => !beforeChangeIds.has(id));
+          const createdNow =
+            Object.keys(opts.store.read().changes).some((id) => !beforeChangeIds.has(id)) ||
+            Object.keys(opts.store.read().messages).some((id) => !beforeMessageIds.has(id));
           if (!finalText.trim() && !createdNow) {
             reject(new Error(stderr.trim() || "Antigravity didn't return a reply. Press Retry to try again."));
             return;
@@ -419,11 +422,12 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
     }
 
     const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+    const postedCard = Object.keys(opts.store.read().messages).some((id) => !beforeMessageIds.has(id));
     if (abortController.signal.aborted) {
       return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
     }
     return {
-      text: finalText.trim() || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
+      text: finalText.trim() || (afterChangeIds.length ? 'Done.' : postedCard ? '' : 'No reply received.'),
       changeIds: afterChangeIds,
     };
   }

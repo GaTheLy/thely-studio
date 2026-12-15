@@ -1,4 +1,5 @@
 import type { ResearchCheckResult } from '../../../src/api/types';
+import { addDays } from '../../../src/domain/dates';
 import { newId, type Store } from '../../../src/api/mock/store';
 import { serviceNow, serviceToday } from '../clock';
 import {
@@ -216,6 +217,17 @@ async function runCheck(
 
       if (anySourceSucceeded) {
         tx.db.meta = { ...tx.db.meta, lastResearchCheck: now };
+        // Auto-prune unused finds older than 7 days so Finds never piles up.
+        const cutoff = addDays(today, -7);
+        const used = new Set([
+          ...Object.values(tx.db.ideas).flatMap((i) => i.findIds),
+          ...Object.values(tx.db.pieces).flatMap((p) => p.findIds),
+        ]);
+        for (const f of Object.values(tx.db.finds)) {
+          if (f.kind === 'find' && !used.has(f.id) && f.savedAt.slice(0, 10) < cutoff) {
+            tx.remove('finds', f.id);
+          }
+        }
       }
     });
   }

@@ -77,11 +77,25 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   suggest_ideas: {
-    description: 'Add a new idea to the Ideas bank (or turn today’s finds into a suggested idea list).',
+    description:
+      'Pitch brainstormed ideas as an interactive card in chat (`pitches` — nothing is saved until the creator clicks Save), OR save one specific idea to the Ideas bank (`title` — only when the creator explicitly asks to save it).',
     inputSchema: {
       type: 'object',
       properties: {
-        title: { type: 'string', description: 'Title of the idea to add. Omit to generate ideas from today’s finds.' },
+        pitches: {
+          type: 'array',
+          description: 'Preferred for brainstorming/exploring: list of ideas to pitch in chat so the creator can Talk or Save the ones they like.',
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', description: 'Short, concrete idea title.' },
+              angle: { type: 'string', description: 'One-sentence angle or why it is worth covering.' },
+              suggestedFormat: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
+            },
+            required: ['title', 'angle'],
+          },
+        },
+        title: { type: 'string', description: 'Only when the creator explicitly asks to save one idea directly to the Ideas bank.' },
         suggestedFormat: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
       },
     },

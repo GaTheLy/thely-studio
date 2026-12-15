@@ -89,7 +89,8 @@ describe('P2.5 Real files (folder scan, watch, Match by name, disk export)', () 
     const watcher = createFolderWatcher(store, { debounceMs: 30 });
     watchers.push(watcher);
 
-    // Add a new clip to the folder on disk
+    // Give macOS FSEvents a moment to attach before writing the new clip.
+    await new Promise((r) => setTimeout(r, 50));
     writeFileSync(join(dir, 'SC03_T2.mp4'), 'clip3');
 
     for (let i = 0; i < 30; i++) {

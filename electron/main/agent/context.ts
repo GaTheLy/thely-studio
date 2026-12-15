@@ -1,8 +1,14 @@
 import type { Db, ISODate } from '../../../src/domain/types';
 
+function clip(text: string | undefined, max = 600): string {
+  if (!text) return '';
+  const trimmed = text.trim();
+  return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
+}
+
 /**
- * Builds a concise system prompt giving the real agent grounded context about
- * the creator's studio, active thread, and CDE's product rules.
+ * Builds a grounded system prompt giving the real agent full live visibility into
+ * the creator's studio, active piece/idea (captions, script, shots, notes), and CDE's product rules.
  */
 export function buildSystemPrompt(db: Db, today: ISODate, thread: string): string {
   const { settings } = db;
@@ -28,39 +34,91 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
     const pieceId = thread.slice('piece:'.length);
     const piece = db.pieces[pieceId];
     if (piece) {
-      const outputs = Object.values(db.outputs)
-        .filter((o) => o.pieceId === pieceId)
-        .map((o) => `${o.id} (${o.platform} ${o.kind}, ${o.status}${o.scheduledAt ? `, ${o.scheduledAt}` : ''})`)
-        .join('; ');
+      const outputs = Object.values(db.outputs).filter((o) => o.pieceId === pieceId);
       const script = db.scripts[pieceId];
+      const shots = Object.values(db.shots)
+        .filter((s) => s.pieceId === pieceId)
+        .sort((a, b) => a.order - b.order);
+      const tasks = Object.values(db.tasks).filter((t) => t.pieceId === pieceId && !t.done);
+
       lines.push(
-        `Current thread: piece "${piece.title}" (id: ${piece.id}, format: ${piece.format}, stage: ${piece.stage}, targetDate: ${piece.targetDate ?? 'none'}).`,
-        `Outputs on this piece: ${outputs || 'none'}.`,
-        `Script lines: ${script ? script.blocks.length : 0}.`,
+        `Current piece: "${piece.title}" (id: ${piece.id}, format: ${piece.format}, stage: ${piece.stage}, targetDate: ${piece.targetDate ?? 'none'}).`,
       );
+
+      if (outputs.length > 0) {
+        lines.push('', 'Posts (outputs) on this piece:');
+        for (const o of outputs) {
+          const edited = o.userEdited?.length ? ` [userEdited: ${o.userEdited.join(', ')}]` : '';
+          lines.push(`- outputId=${o.id} | ${o.platform} ${o.kind} (${o.status}${o.scheduledAt ? `, ${o.scheduledAt}` : ''})${edited}`);
+          if (o.title) lines.push(`  title: ${clip(o.title, 200)}`);
+          lines.push(`  caption: ${o.caption ? JSON.stringify(clip(o.caption, 800)) : '(empty)'}`);
+          if (o.hashtags?.length) lines.push(`  hashtags: ${o.hashtags.join(' ')}`);
+        }
+      }
+
+      if (script && script.blocks.length > 0) {
+        lines.push('', `Script (v${script.version}, ${script.blocks.length} blocks):`);
+        for (const b of script.blocks.slice(0, 60)) {
+          if (b.section && !b.audio.trim()) {
+            lines.push(`- [heading ${b.id}] ${b.section}`);
+          } else {
+            const flag = b.userEdited ? ' [userEdited]' : '';
+            lines.push(`- [${b.id}${flag}] ${clip(b.audio, 220)}${b.visual ? ` (visual: ${clip(b.visual, 120)})` : ''}`);
+          }
+        }
+      }
+
+      if (shots.length > 0) {
+        lines.push('', `Shots (${shots.length}):`);
+        for (const s of shots.slice(0, 30)) {
+          lines.push(`- shotId=${s.id} #${s.order} (${s.framing}): ${clip(s.description, 140)}`);
+        }
+      }
+
+      if (tasks.length > 0) {
+        lines.push('', 'Open tasks:');
+        for (const t of tasks.slice(0, 15)) {
+          lines.push(`- ${t.title}${t.due ? ` (due ${t.due})` : ''}`);
+        }
+      }
     }
   } else if (thread.startsWith('idea:')) {
     const ideaId = thread.slice('idea:'.length);
     const idea = db.ideas[ideaId];
     if (idea) {
       lines.push(
-        `Current thread: idea "${idea.title}" (id: ${idea.id}, format: ${idea.suggestedFormat ?? 'unset'}).`,
-        `Notes: ${idea.notes || '(empty)'}`,
+        `Current idea: "${idea.title}" (id: ${idea.id}, format: ${idea.suggestedFormat ?? 'unset'}).`,
+        `Notes: ${clip(idea.notes, 1000) || '(empty)'}`,
       );
+      if (idea.brief.sources.length > 0) {
+        lines.push('Sources: ' + idea.brief.sources.map((s) => s.title).join('; '));
+      }
+      if (idea.brief.prep.length > 0) {
+        lines.push('Prep: ' + idea.brief.prep.map((p) => `${p.done ? '[x]' : '[ ]'} ${p.text}`).join('; '));
+      }
     }
   } else if (thread === 'board') {
-    const active = Object.values(db.pieces)
-      .filter((p) => p.stage !== 'published')
-      .slice(0, 12)
-      .map((p) => `${p.id}: "${p.title}" (${p.stage}, target ${p.targetDate ?? 'none'})`)
-      .join('; ');
-    lines.push(`Current thread: Board & Calendar. Active pieces: ${active || 'none'}.`);
+    const active = Object.values(db.pieces).filter((p) => p.stage !== 'published').slice(0, 15);
+    lines.push('Current thread: Board & Calendar.');
+    if (active.length > 0) {
+      lines.push('Active pieces and scheduled posts:');
+      for (const p of active) {
+        const outs = Object.values(db.outputs)
+          .filter((o) => o.pieceId === p.id)
+          .map((o) => `${o.id} (${o.platform}, ${o.scheduledAt ?? 'unscheduled'}, ${o.status})`)
+          .join('; ');
+        lines.push(`- pieceId=${p.id} "${p.title}" (${p.stage}, ${p.format}) -> ${outs || 'no posts'}`);
+      }
+    }
   } else {
-    const unmade = Object.values(db.ideas)
-      .slice(0, 12)
-      .map((i) => `${i.id}: "${i.title}" (${i.suggestedFormat ?? 'short'})`)
-      .join('; ');
-    lines.push(`Current thread: Ideas. Recent ideas: ${unmade || 'none'}.`);
+    const recentIdeas = Object.values(db.ideas).slice(0, 15);
+    lines.push('Current thread: Ideas.');
+    if (recentIdeas.length > 0) {
+      lines.push('Ideas in bank:');
+      for (const i of recentIdeas) {
+        lines.push(`- ideaId=${i.id} "${i.title}" (${i.suggestedFormat ?? 'short'})${i.notes ? `: ${clip(i.notes, 120)}` : ''}`);
+      }
+    }
   }
 
   return lines.join('\n');

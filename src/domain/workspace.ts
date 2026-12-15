@@ -124,8 +124,16 @@ export const AGENT_EFFORTS: { id: AgentEffort; label: string; shortLabel: string
 
 export function modelsForProvider(provider: AgentProviderId, mode: 'plan' | 'api-key'): ModelOption[] {
   if (provider === 'claude') {
+    if (mode === 'plan') {
+      return [
+        { id: 'default', label: 'Default (Latest CLI)', shortLabel: 'Latest', note: 'Auto-tracks your Claude Code CLI default' },
+        { id: 'sonnet', label: 'Claude Sonnet (Latest)', shortLabel: 'Sonnet', note: 'Always uses the newest Claude Sonnet' },
+        { id: 'opus', label: 'Claude Opus (Latest)', shortLabel: 'Opus', note: 'Always uses the newest Claude Opus' },
+        { id: 'haiku', label: 'Claude Haiku (Latest)', shortLabel: 'Haiku', note: 'Always uses the newest Claude Haiku' },
+      ];
+    }
     return [
-      { id: 'default', label: 'Default (Sonnet 4.5)', shortLabel: 'Sonnet 4.5', note: 'Recommended balance of speed and craft' },
+      { id: 'default', label: 'Default (Latest)', shortLabel: 'Latest', note: 'Recommended Anthropic default' },
       { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', shortLabel: 'Sonnet 4.5', note: 'Fast, sharp creator writing' },
       { id: 'claude-opus-4-1', label: 'Claude Opus 4.1', shortLabel: 'Opus 4.1', note: 'Deepest reasoning & long-form essays' },
       { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', shortLabel: 'Haiku 4.5', note: 'Quickest & lowest token cost' },
@@ -133,10 +141,11 @@ export function modelsForProvider(provider: AgentProviderId, mode: 'plan' | 'api
   }
   if (provider === 'codex') {
     return [
-      { id: 'default', label: 'Default (GPT-4.1)', shortLabel: 'GPT-4.1', note: 'Recommended OpenAI default' },
-      { id: 'gpt-4.1', label: 'GPT-4.1', shortLabel: 'GPT-4.1', note: 'Crisp, fast, reliable tool use' },
-      { id: 'o4-mini', label: 'o4-mini', shortLabel: 'o4-mini', note: 'Fast reasoning model' },
-      { id: 'o3', label: 'o3', shortLabel: 'o3', note: 'Deepest reasoning' },
+      { id: 'default', label: 'Default (Latest CLI)', shortLabel: 'Latest', note: 'Auto-tracks the newest Codex / OpenAI default' },
+      { id: 'gpt-5.3-codex', label: 'GPT-5.3 Codex', shortLabel: 'GPT-5.3 Codex', note: 'Latest Codex flagship' },
+      { id: 'gpt-5.2-codex', label: 'GPT-5.2 Codex', shortLabel: 'GPT-5.2 Codex', note: 'Fast & reliable' },
+      { id: 'gpt-5', label: 'GPT-5', shortLabel: 'GPT-5', note: 'General flagship' },
+      { id: 'o3', label: 'o3', shortLabel: 'o3', note: 'Deep reasoning' },
     ];
   }
   if (mode === 'api-key') {

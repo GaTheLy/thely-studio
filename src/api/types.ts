@@ -2,7 +2,7 @@ import type {
   AgentChange, AgentProviderId, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaList, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic, VoiceReference,
 } from '../domain/types';
 import type { ItemOp, ResearchChange } from '../domain/items';
-import type { ScriptChoice } from '../domain/workspace';
+import type { ModelOption, ScriptChoice } from '../domain/workspace';
 
 /** What the first-run page collects. */
 export interface FirstRunAnswers {
@@ -246,6 +246,7 @@ export interface CdeApi {
   saveProviderApiKey(provider: AgentProviderId, apiKey: string): Promise<ProviderKeyStatus>;
   clearProviderApiKey(provider: AgentProviderId): Promise<void>;
   testProviderConnection(provider: AgentProviderId): Promise<ConnectionTestResult>;
+  listProviderModels(provider: AgentProviderId, force?: boolean): Promise<ModelOption[]>;
   getPhoneSyncStatus(): Promise<PhoneSyncStatus>;
   startPhonePairing(): Promise<PhonePairingInfo>;
   unpairPhone(): Promise<void>;

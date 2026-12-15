@@ -52,6 +52,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   const fastAgent = opts.agentDelay?.[1] === 0;
   const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today: getToday() });
   const writes = { ...userWrites(store), ...ideaWrites(store, getToday()), ...phoneWrites(store) };
+  /** Tracks the active turn generation per thread so an aborted earlier turn never clobbers a newer turn's live working state. */
+  const activeTurn = new Map<string, number>();
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
     async (...a: A): Promise<Awaited<R>> => {
@@ -171,28 +173,35 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (asleep) return;
       const runner = opts.getRealAgentRunner?.();
       if (runner) {
+        const turnId = (activeTurn.get(thread) ?? 0) + 1;
+        activeTurn.set(thread, turnId);
+        const isCurrent = () => activeTurn.get(thread) === turnId;
         void (async () => {
           store.emit({ type: 'agent', thread, state: 'working' });
           store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label: 'Thinking…' } });
           try {
             const reply = await runner(thread, text, (activity) => {
-              store.emit({ type: 'activity', thread, activity });
+              if (isCurrent()) store.emit({ type: 'activity', thread, activity });
             });
-            if (reply.text || reply.changeIds.length) {
+            if (isCurrent() && (reply.text || reply.changeIds.length)) {
               store.write((tx) => {
                 const id = newId('msg');
                 tx.put('messages', id, { id, thread, role: 'agent', text: reply.text, changeIds: reply.changeIds, at: getNow() });
               });
             }
           } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            store.write((tx) => {
-              const id = newId('msg');
-              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: text, at: getNow() });
-            });
+            if (isCurrent()) {
+              const msg = err instanceof Error ? err.message : String(err);
+              store.write((tx) => {
+                const id = newId('msg');
+                tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: text, at: getNow() });
+              });
+            }
           } finally {
-            store.emit({ type: 'activity', thread, activity: null });
-            store.emit({ type: 'agent', thread, state: 'idle' });
+            if (isCurrent()) {
+              store.emit({ type: 'activity', thread, activity: null });
+              store.emit({ type: 'agent', thread, state: 'idle' });
+            }
           }
         })();
         return;

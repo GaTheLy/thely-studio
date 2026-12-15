@@ -8,6 +8,7 @@ import {
   useClearProviderApiKey,
   useLocalApiStatus,
   useProviderKeyStatus,
+  useProviderModels,
   useResetDemo,
   useSaveProviderApiKey,
   useTestProviderConnection,
@@ -41,7 +42,8 @@ export function SetupTab({ settings }: { settings: Settings }) {
   const activeProvider: AgentProviderId = agent.provider ?? 'claude';
   const activeModel = agent.models?.[activeProvider] ?? 'default';
   const activeEffort: AgentEffort = agent.effort ?? 'medium';
-  const modelOptions = modelsForProvider(activeProvider, agent.mode);
+  const liveModels = useProviderModels(activeProvider, agent.mode);
+  const modelOptions = liveModels.data && liveModels.data.length > 0 ? liveModels.data : modelsForProvider(activeProvider, agent.mode);
   const [customModel, setCustomModel] = useState('');
   const keyStatus = useProviderKeyStatus(activeProvider);
   const saveKey = useSaveProviderApiKey();

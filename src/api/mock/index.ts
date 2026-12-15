@@ -1,5 +1,5 @@
 import type { AgentChange, AgentProviderId, ChatMessage, ISODate, ISODateTime } from '../../domain/types';
-import { AGENT_TOOLS } from '../../domain/workspace';
+import { AGENT_TOOLS, modelsForProvider, type ModelOption } from '../../domain/workspace';
 import type { AgentActivity, AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderKeyStatus, ResearchCheckResult } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
@@ -37,6 +37,7 @@ export interface MockOptions {
   saveProviderApiKey?: (provider: AgentProviderId, apiKey: string) => Promise<ProviderKeyStatus>;
   clearProviderApiKey?: (provider: AgentProviderId) => Promise<void>;
   testProviderConnection?: (provider: AgentProviderId) => Promise<ConnectionTestResult>;
+  listProviderModels?: (provider: AgentProviderId, force?: boolean) => Promise<ModelOption[]>;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native media file picker override (Electron main process). */
@@ -403,6 +404,10 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     testProviderConnection: delayed(async (provider: AgentProviderId): Promise<ConnectionTestResult> => {
       if (opts.testProviderConnection) return opts.testProviderConnection(provider);
       return { ok: true, detail: `Demo mode connected (${provider}).` };
+    }),
+    listProviderModels: delayed(async (provider: AgentProviderId, force?: boolean): Promise<ModelOption[]> => {
+      if (opts.listProviderModels) return opts.listProviderModels(provider, force);
+      return modelsForProvider(provider, store.read().settings.agent.mode);
     }),
     getPhoneSyncStatus: delayed(async (): Promise<PhoneSyncStatus> => {
       if (opts.getPhoneSyncStatus) return opts.getPhoneSyncStatus();

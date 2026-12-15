@@ -301,3 +301,9 @@ export const useClearProviderApiKey = () => {
 };
 export const useTestProviderConnection = () =>
   useMutation({ mutationFn: (provider: AgentProviderId) => api.testProviderConnection(provider) });
+export const useProviderModels = (provider: AgentProviderId, mode: 'plan' | 'api-key') =>
+  useQuery({
+    queryKey: ['provider-models', provider, mode],
+    queryFn: () => api.listProviderModels(provider),
+    staleTime: 10 * 60 * 1000,
+  });

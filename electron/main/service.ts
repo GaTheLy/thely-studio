@@ -5,6 +5,7 @@ import type { AgentProviderId } from '../../src/domain/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { testDirectApiConnection } from './agent/directApiProvider';
 import type { ApiKeyStore } from './agent/keyStore';
+import { listLiveProviderModels } from './agent/models';
 import type { AgentProvider } from './agent/provider';
 import { createProviderRegistry, type ProviderRegistry } from './agent/registry';
 import { serviceNow, serviceToday } from './clock';
@@ -121,6 +122,10 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       if (!registry) return { ok: true, detail: 'Mock agent ready.' };
       const st = await registry.checkStatus(provider, mode);
       return { ok: st.installed && st.signedIn, detail: st.detail };
+    },
+    listProviderModels: (provider: AgentProviderId, force?: boolean) => {
+      const { mode } = store.read().settings.agent;
+      return listLiveProviderModels(provider, mode, keyStore, { force });
     },
     chooseFolder: (kind) => {
       if (!folderPicker) throw new Error('Folder picker is not available.');

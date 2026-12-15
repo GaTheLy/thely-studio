@@ -1,4 +1,4 @@
-import { Clapperboard, MoreHorizontal, Plus, Printer, Smartphone } from 'lucide-react';
+import { Clapperboard, MoreHorizontal, Plus, Printer, Smartphone, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { changedToday } from '../../domain/changes';
 import { fmtDay } from '../../domain/dates';
@@ -8,7 +8,7 @@ import { FolderBar } from './FolderBar';
 import type { Db, ID, Piece, Shot, Task } from '../../domain/types';
 import { useMakeShotList, useMoveBlock, useReorderShots, useToday, useUpdatePiece, useUpsertShot } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
-import { Button, DateField, EditableText, EmptyState, LinkButton, ListGroup, Popover, ReviewBar, Table, Td, Text, Th, Tr } from '../../ui';
+import { Button, DateField, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EditableText, EmptyState, LinkButton, ListGroup, ReviewBar, Table, Td, Text, Th, Tr } from '../../ui';
 import { SHOT_COLS, ShotRow } from './ShotRow';
 
 const list = (n: number[]) => (n.length < 2 ? `${n[0] ?? ''}` : `${n.slice(0, -1).join(', ')} and ${n.at(-1) ?? ''}`);
@@ -22,7 +22,6 @@ export function ShotListTab({ db, piece }: { db: Db; piece: Piece }) {
   const moveBlock = useMoveBlock();
   const makeShots = useMakeShotList();
   const toast = useToast();
-  const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [error, setError] = useState<string>();
 
   const shots = Object.values(db.shots).filter((s) => s.pieceId === piece.id).sort((a, b) => a.order - b.order);
@@ -48,7 +47,6 @@ export function ShotListTab({ db, piece }: { db: Db; piece: Piece }) {
   const add = (group: string) => upsert.mutate({ pieceId: piece.id, group });
   const rename = (from: string, to: string) => shots.filter((s) => (s.group ?? 'Shots') === from).forEach((s) => upsert.mutate({ id: s.id, pieceId: piece.id, group: to }));
   const removeList = () => {
-    setMenu(null);
     update.mutate({ id: piece.id, patch: { hasShotList: false } });
     toast({ text: 'Shot list removed. Its shots are kept, so you can bring it back.', undo: () => update.mutate({ id: piece.id, patch: { hasShotList: true } }) });
   };
@@ -62,12 +60,16 @@ export function ShotListTab({ db, piece }: { db: Db; piece: Piece }) {
         {fromNotes > 0 && <Button size="sm" icon={Clapperboard} disabled={makeShots.isPending} onClick={() => makeShots.mutate(piece.id, { onError })}>Make shots from notes</Button>}
         <LinkButton size="sm" variant="ghost" icon={Smartphone} to={`/m/shoot/${piece.id}`}>Open on your phone</LinkButton>
         <Button size="sm" variant="ghost" icon={Printer} onClick={() => window.print()}>Print</Button>
-        <Button size="sm" variant="ghost" icon={MoreHorizontal} aria-label="More shot list actions" onClick={(e) => setMenu(e.currentTarget)} />
-        {menu && (
-          <Popover anchor={menu} title="Shot list" onClose={() => setMenu(null)}>
-            <Button size="sm" variant="ghost" onClick={removeList}>Delete shot list</Button>
-          </Popover>
-        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="ghost" icon={MoreHorizontal} aria-label="More shot list actions" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem icon={Trash2} destructive onSelect={removeList}>
+              Delete shot list
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {error && <Text variant="small" tone="secondary">{error}</Text>}
 

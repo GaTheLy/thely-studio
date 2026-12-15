@@ -129,13 +129,22 @@ export function userWrites(store: Store) {
       w((tx) => {
         const s = script(tx, pieceId);
         const option = s.hookOptions?.find((o) => o.id === optionId);
+        if (!option) throw new Error('That hook option is gone.');
         const hook = hookBlock(s.blocks);
-        if (!option || !hook) throw new Error('That hook option is gone.');
+        const nextBlocks = hook
+          ? s.blocks.map((b) => (b.id === hook.id ? { ...b, audio: option.text, author: 'user' as const, userEdited: true } : b))
+          : [{ id: newId('sb'), audio: option.text, author: 'user' as const, userEdited: true }, ...s.blocks];
         tx.put('scripts', pieceId, {
           ...s,
           hookOptions: s.hookOptions?.map((o) => ({ ...o, selected: o.id === optionId })),
-          blocks: s.blocks.map((b) => (b.id === hook.id ? { ...b, audio: option.text, author: 'user', userEdited: true } : b)),
+          blocks: nextBlocks,
         });
+        // Mark any pending askUser hook prompt on this piece's thread as resolved.
+        for (const m of Object.values(tx.db.messages)) {
+          if (m.thread === `piece:${pieceId}` && m.hookPicker && !m.hookPicker.resolved) {
+            tx.update('messages', m.id, { hookPicker: { ...m.hookPicker, resolved: optionId } });
+          }
+        }
       }),
     setScriptStyle: (pieceId: ID, style: Piece['scriptStyle']) => w((tx) => tx.update('pieces', pieceId, { scriptStyle: style })),
 

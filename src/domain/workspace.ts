@@ -1,6 +1,6 @@
 // Workspace and first-run rules: template defaults from one answer, scripted source
 // suggestions, a brand voice from three questions, and the agent's tool list.
-import type { AgentProviderId, BrandVoice, Settings } from './types';
+import type { AgentEffort, AgentProviderId, BrandVoice, Settings } from './types';
 
 export type ScriptChoice = 'doc' | 'two-column' | 'timed' | 'none';
 
@@ -108,6 +108,63 @@ export const AGENT_PROVIDERS: { id: AgentProviderId; label: string; shortLabel: 
 
 export const providerLabel = (id: AgentProviderId | undefined): string =>
   AGENT_PROVIDERS.find((p) => p.id === (id ?? 'claude'))?.shortLabel ?? 'Claude Code';
+
+export interface ModelOption {
+  id: string;
+  label: string;
+  shortLabel: string;
+  note: string;
+}
+
+export const AGENT_EFFORTS: { id: AgentEffort; label: string; shortLabel: string; note: string }[] = [
+  { id: 'low', label: 'Low', shortLabel: 'Low', note: 'Fastest replies, minimal thinking' },
+  { id: 'medium', label: 'Medium', shortLabel: 'Med', note: 'Balanced speed and writing depth' },
+  { id: 'high', label: 'High', shortLabel: 'High', note: 'Deepest reasoning for complex scripts' },
+];
+
+export function modelsForProvider(provider: AgentProviderId, mode: 'plan' | 'api-key'): ModelOption[] {
+  if (provider === 'claude') {
+    return [
+      { id: 'default', label: 'Default (CLI / Auto)', shortLabel: 'Auto', note: 'Uses your Claude Code default' },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', shortLabel: 'Sonnet 5.5', note: 'claude-sonnet-5-5 · Best speed & intelligence' },
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', shortLabel: 'Opus 5.5', note: 'claude-opus-5-5 · Long-form & deep writing' },
+      { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', shortLabel: 'Fable 5.2', note: 'claude-fable-5-2 · Heavy reasoning & agentic' },
+      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', shortLabel: 'Haiku 5.5', note: 'claude-haiku-5-5 · Fastest & lowest cost' },
+    ];
+  }
+  if (provider === 'codex') {
+    return [
+      { id: 'default', label: 'Default (CLI / Auto)', shortLabel: 'Auto', note: 'Uses your Codex CLI default' },
+      { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', shortLabel: 'GPT-6.2 Sol', note: 'gpt-6.2-sol · Recommended everyday flagship' },
+      { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', shortLabel: 'GPT-6.3 Astra', note: 'gpt-6.3-astra · Deepest complex reasoning' },
+      { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', shortLabel: 'GPT-6.1 Terra', note: 'gpt-6.1-terra · Fast writing & vision' },
+      { id: 'gpt-6-luna', label: 'GPT-6 Luna', shortLabel: 'GPT-6 Luna', note: 'gpt-6-luna · Ultra-efficient & low cost' },
+    ];
+  }
+  if (mode === 'api-key') {
+    return [
+      { id: 'default', label: 'Default (Auto)', shortLabel: 'Auto', note: 'Recommended Gemini API default' },
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', shortLabel: '2.5 Pro', note: 'gemini-2.5-pro · Strongest long-form writing' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', shortLabel: '2.5 Flash', note: 'gemini-2.5-flash · Fast + thinking budget' },
+      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', shortLabel: '2.0 Flash', note: 'gemini-2.0-flash · Lightweight & instant' },
+    ];
+  }
+  return [
+    { id: 'default', label: 'Default (CLI / Auto)', shortLabel: 'Auto', note: 'Uses your Antigravity CLI default' },
+    { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon', shortLabel: 'Gemini 4 Neon', note: 'gemini-4-neon-medium · Flagship Gemini' },
+    { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon', shortLabel: 'Gemini 4 Carbon', note: 'gemini-4-carbon-medium · Balanced daily driver' },
+    { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen', shortLabel: 'Gemini 4 Hydro', note: 'gemini-4-hydrogen-medium · Lightweight & fast' },
+    { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5', shortLabel: 'Sonnet 5.5', note: 'claude-sonnet-5-5-medium · Via Antigravity' },
+    { id: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5', shortLabel: 'Opus 5.5', note: 'claude-opus-5-5-medium · Via Antigravity' },
+  ];
+}
+
+export function activeModelLabel(provider: AgentProviderId, mode: 'plan' | 'api-key', modelId?: string): string {
+  const list = modelsForProvider(provider, mode);
+  const found = list.find((m) => m.id === (modelId || 'default'));
+  if (found) return found.shortLabel;
+  return modelId || list[0]?.shortLabel || 'Default';
+}
 
 /** The agent's tools (docs/DOMAIN.md). The real cde-mcp exposes the same names. */
 export const AGENT_TOOLS = [

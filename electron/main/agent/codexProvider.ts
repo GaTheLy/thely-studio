@@ -1,7 +1,8 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import type { AgentActivity, AgentStatus } from '../../../src/api/types';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
@@ -26,11 +27,28 @@ export function findCodexExecutable(env: NodeJS.ProcessEnv = process.env): strin
   return undefined;
 }
 
+const execFileAsync = promisify(execFile);
+
 export function hasCodexCredentials(home: string = homedir(), env: NodeJS.ProcessEnv = process.env): boolean {
   return (
     Boolean(env['OPENAI_API_KEY']?.trim()) ||
     existsSync(join(home, '.codex', 'auth.json'))
   );
+}
+
+/** Runs official `codex login status` to verify live CLI login state. */
+async function checkCodexCliLoggedIn(codexPath: string): Promise<boolean> {
+  try {
+    const { stdout, stderr } = await execFileAsync(codexPath, ['login', 'status'], {
+      env: buildCodexEnv(),
+      timeout: 4_000,
+    });
+    const combined = `${stdout}\n${stderr}`;
+    if (/not logged in|logged out/i.test(combined)) return false;
+    return /logged in/i.test(combined);
+  } catch {
+    return false;
+  }
 }
 
 export interface BuildCodexArgsParams {
@@ -39,6 +57,8 @@ export interface BuildCodexArgsParams {
   apiInfoPath: string;
   mcpScriptPath: string;
   resumeSessionId?: string;
+  model?: string;
+  effort?: string;
 }
 
 export function buildCodexEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -60,7 +80,11 @@ export function buildCodexArgs(params: BuildCodexArgsParams): string[] {
     '-c', 'mcp_servers.cde.env.CDE_SILENT_RECEIPTS="1"',
   ];
 
-  const baseFlags = ['--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...mcpConfig];
+  const modelFlags = [
+    ...(params.model && params.model !== 'default' ? ['-m', params.model] : []),
+    ...(params.effort ? ['-c', `model_reasoning_effort=${JSON.stringify(params.effort)}`] : []),
+  ];
+  const baseFlags = ['--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...modelFlags, ...mcpConfig];
 
   if (params.resumeSessionId) {
     return ['exec', 'resume', ...baseFlags, params.resumeSessionId, params.prompt];
@@ -73,6 +97,7 @@ export interface ParsedCodexEvent {
   activity?: AgentActivity;
   text?: string;
   error?: string;
+  usage?: { inputTokens: number; outputTokens: number };
 }
 
 /** Parses one JSONL line emitted by `codex exec --json`. */
@@ -113,6 +138,13 @@ export function parseCodexEventLine(line: string): ParsedCodexEvent | null {
       out.text = item.text.trim();
       out.activity = { phase: 'writing', label: 'Writing a reply…' };
     }
+  }
+
+  if (obj.type === 'turn.completed' && obj.usage && typeof obj.usage === 'object') {
+    const u = obj.usage as { input_tokens?: unknown; output_tokens?: unknown; cached_input_tokens?: unknown };
+    const inTok = (typeof u.input_tokens === 'number' ? u.input_tokens : 0) + (typeof u.cached_input_tokens === 'number' ? u.cached_input_tokens : 0);
+    const outTok = typeof u.output_tokens === 'number' ? u.output_tokens : 0;
+    out.usage = { inputTokens: inTok, outputTokens: outTok };
   }
 
   return Object.keys(out).length > 0 ? out : null;
@@ -158,7 +190,7 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
         detail: 'OpenAI Codex CLI not found on this Mac. Install it, then press Check again.',
       };
     }
-    const signedIn = hasCodexCredentials();
+    const signedIn = await checkCodexCliLoggedIn(codexPath);
     return {
       provider: 'codex',
       installed: true,
@@ -166,8 +198,8 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
       mode,
       executablePath: codexPath,
       detail: signedIn
-        ? 'You signed in through Codex itself. CDE never sees your login.'
-        : 'Signed out. Open Terminal, run `codex login`, then press Check again.',
+        ? 'You signed in through Codex itself. TheLy never sees your login.'
+        : 'Signed out. Open Terminal, run `codex login`, then press Recheck.',
     };
   }
 
@@ -189,7 +221,7 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
     const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
 
-    const execute = (resumeSessionId: string | undefined): Promise<string> =>
+    const execute = (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number }> =>
       new Promise((resolve, reject) => {
         const args = buildCodexArgs({
           thread: req.thread,
@@ -197,6 +229,8 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
           apiInfoPath: opts.apiInfoPath,
           mcpScriptPath: opts.mcpScriptPath,
           resumeSessionId,
+          model: req.model,
+          effort: req.effort,
         });
 
         const child = spawn(codexPath, args, {
@@ -211,6 +245,8 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
         let buf = '';
         let stderr = '';
         let finalText = '';
+        let inputTokens = 0;
+        let outputTokens = 0;
         let streamError: string | undefined;
 
         child.stdout.setEncoding('utf8');
@@ -224,6 +260,10 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
             if (ev.sessionId) opts.store.setAgentSession(req.thread, 'codex', ev.sessionId);
             if (ev.activity) req.onActivity?.(ev.activity);
             if (ev.text) finalText = ev.text;
+            if (ev.usage) {
+              inputTokens += ev.usage.inputTokens;
+              outputTokens += ev.usage.outputTokens;
+            }
             if (ev.error) streamError = ev.error;
           }
         });
@@ -244,10 +284,14 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
             const ev = parseCodexEventLine(buf);
             if (ev?.sessionId) opts.store.setAgentSession(req.thread, 'codex', ev.sessionId);
             if (ev?.text) finalText = ev.text;
+            if (ev?.usage) {
+              inputTokens += ev.usage.inputTokens;
+              outputTokens += ev.usage.outputTokens;
+            }
             if (ev?.error) streamError = ev.error;
           }
           if (abortController.signal.aborted) {
-            resolve('');
+            resolve({ text: '', inputTokens, outputTokens });
             return;
           }
           if (streamError) {
@@ -258,19 +302,19 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
             reject(new Error(stderr.trim() || `Codex exited with code ${code ?? 'unknown'}.`));
             return;
           }
-          resolve(finalText);
+          resolve({ text: finalText, inputTokens, outputTokens });
         });
       });
 
     const resumeSessionId = opts.store.getAgentSession(req.thread, 'codex');
-    let finalText: string;
+    let runResult: { text: string; inputTokens: number; outputTokens: number };
     try {
       try {
-        finalText = await execute(resumeSessionId);
+        runResult = await execute(resumeSessionId);
       } catch (err) {
         if (resumeSessionId && !abortController.signal.aborted) {
           opts.store.clearAgentSession(req.thread);
-          finalText = await execute(undefined);
+          runResult = await execute(undefined);
         } else {
           throw err;
         }
@@ -292,8 +336,14 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
       return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
     }
     return {
-      text: finalText || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
+      text: runResult.text || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
       changeIds: afterChangeIds,
+      usage: {
+        inputTokens: runResult.inputTokens,
+        outputTokens: runResult.outputTokens,
+        provider: 'codex',
+        mode: req.mode,
+      },
     };
   }
 

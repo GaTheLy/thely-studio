@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { fmtDay } from '../../domain/dates';
-import { FORMAT_NAMES } from '../../domain/format';
+import { familyOf, FORMAT_NAMES } from '../../domain/format';
 import { filterIdeas, isMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
@@ -10,7 +10,7 @@ import type { Db, Idea } from '../../domain/types';
 import { useDb, useRestoreRows, useToday } from '../../hooks/useDb';
 import { useRemoveIdea, useRemoveList, useRestoreList } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
-import { Button, EmptyState, ListGroup, LoadError, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
+import { Button, EmptyState, FormatDot, ListGroup, LoadError, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
 import { MakeItSheet } from './MakeItSheet';
 import { WorkingSheet } from './WorkingSheet';
@@ -119,7 +119,7 @@ export function IdeaBankScreen() {
                       <Button size="sm" aria-label={`Make it: "${i.title}"`} onClick={(e) => { e.stopPropagation(); setMaking(i.id); }}>Make it</Button>
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="destructive-ghost"
                         icon={Trash2}
                         aria-label={`Remove "${i.title}"`}
                         onClick={(e) => {
@@ -134,7 +134,12 @@ export function IdeaBankScreen() {
                         }}
                       />
                     </div>
-                    {i.suggestedFormat && <Text as="span" variant="caption" tone="muted">{FORMAT_NAMES[i.suggestedFormat]} suggested</Text>}
+                    {i.suggestedFormat && (
+                      <span className="inline-flex items-center gap-1.5 text-caption text-ink-3">
+                        <FormatDot family={familyOf(i.suggestedFormat)} />
+                        <span>{FORMAT_NAMES[i.suggestedFormat]} suggested</span>
+                      </span>
+                    )}
                   </div>
                 </Td>
               </Tr>

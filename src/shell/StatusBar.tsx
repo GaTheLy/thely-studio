@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { changesToday } from '../domain/changes';
 import { timePart } from '../domain/dates';
+import type { AgentProviderId } from '../domain/types';
 import { AGENT_TOOLS, providerLabel } from '../domain/workspace';
 import { useAgentStatus, useDb, useToday, useUndoChange } from '../hooks/useDb';
-import { AgentCaret, Banner, EmptyState, Receipt, ReceiptList, Sheet } from '../ui';
+import { useTheme } from '../hooks/useTheme';
+import { AgentCaret, Banner, EmptyState, ProviderIcon, Receipt, ReceiptList, Sheet } from '../ui';
+import { aggregateProviderUsage, formatTokens, UsagePopover } from './UsagePopover';
 import { useChangeLink } from './useChangeLink';
 
 export function StatusBar() {
@@ -12,6 +16,7 @@ export function StatusBar() {
   const today = useToday();
   const undo = useUndoChange();
   const link = useChangeLink();
+  const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -21,33 +26,74 @@ export function StatusBar() {
   const lastResearch = checkedToday ?? latestFind;
   const sync = db.data?.settings.phone.lastSync;
 
-  const activeProvider = db.data?.settings.agent.provider ?? 'claude';
+  const activeProvider: AgentProviderId = db.data?.settings.agent.provider ?? 'claude';
   const realStatus = agentStatus.data && agentStatus.data.provider === activeProvider ? agentStatus.data : undefined;
   const signedIn = realStatus ? realStatus.signedIn : db.data?.settings.agent.signedIn !== false;
   const providerName = providerLabel(activeProvider);
   const modeLabel =
-    activeProvider === 'claude'
-      ? db.data?.settings.agent.mode === 'api-key'
-        ? 'API key'
-        : 'your plan'
-      : 'ready';
+    db.data?.settings.agent.mode === 'api-key'
+      ? 'API key'
+      : activeProvider === 'claude'
+        ? 'CLI plan'
+        : 'ready';
+
+  const usageSummary = useMemo(() => (db.data ? aggregateProviderUsage(db.data, today) : null), [db.data, today]);
 
   return (
-    <footer className="flex h-statusbar shrink-0 items-center gap-4 border-t border-line bg-raised px-3 font-mono text-caption text-ink-3">
-      {!db.data ? <span aria-label="Loading">…</span> : (<>
-      <span className="flex items-center gap-1.5 text-ink">
-        <span className={`size-1.5 rounded-full ${!signedIn ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
-        {!signedIn ? `${providerName} · signed out` : `${providerName} · ${modeLabel}`}
-      </span>
-      {lastResearch && <span>Research checked {timePart(lastResearch)}</span>}
-      {db.data?.settings.advanced.showToolCount && <span>{AGENT_TOOLS.length} tools</span>}
-      <span className="flex-1" />
-      <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-1 rounded-tag px-1 text-ink hover:bg-hover">
-        {changes.some((c) => !c.undone) && <AgentCaret />}
-        {changes.length} agent {changes.length === 1 ? 'change' : 'changes'} today
-      </button>
-      <span>Saved on this Mac{sync ? ` · phone synced ${timePart(sync)}` : ''}</span>
-      </>)}
+    <footer className="flex h-statusbar shrink-0 items-center gap-3 overflow-hidden border-t border-line bg-raised px-3 font-mono text-micro tabular-nums text-ink-3">
+      {!db.data ? (
+        <span aria-label="Loading">…</span>
+      ) : (
+        <>
+          <UsagePopover
+            db={db.data}
+            today={today}
+            trigger={
+              <button
+                type="button"
+                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-tag px-1.5 py-0.5 text-ink transition-colors hover:bg-hover"
+              >
+                <ProviderIcon provider={activeProvider} size={12} />
+                <span className={`size-1.5 rounded-full ${!signedIn ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
+                <span>{!signedIn ? `${providerName} · setup` : `${providerName} · ${modeLabel}`}</span>
+                {usageSummary && usageSummary.totalToday > 0 && (
+                  <span className="hidden text-ink-3 sm:inline">· {formatTokens(usageSummary.totalToday)} today</span>
+                )}
+              </button>
+            }
+          />
+
+          {lastResearch && <span className="hidden truncate md:inline">Research {timePart(lastResearch)}</span>}
+          {db.data?.settings.advanced.showToolCount && <span className="hidden sm:inline">{AGENT_TOOLS.length} tools</span>}
+
+          <span className="flex-1" />
+
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-tag px-1.5 py-0.5 text-ink transition-colors hover:bg-hover"
+          >
+            {changes.some((c) => !c.undone) && <AgentCaret />}
+            <span>
+              {changes.length} {changes.length === 1 ? 'change' : 'changes'} today
+            </span>
+          </button>
+
+          <span className="hidden shrink-0 lg:inline">
+            Local{sync ? ` · phone ${timePart(sync)}` : ''}
+          </span>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            title={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-tag text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+          >
+            {theme === 'dark' ? <Sun size={12} strokeWidth={1.75} /> : <Moon size={12} strokeWidth={1.75} />}
+          </button>
+        </>
+      )}
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Agent changes today">
         {error && <Banner>{error}</Banner>}

@@ -26,7 +26,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={pressed}
             onClick={() => onChange(o.value)}
-            className={`h-7 rounded-chip px-3 text-small touch:min-h-touch touch:shrink-0 ${pressed ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink'}`}
+            className={`h-7 rounded-chip px-3 text-small transition-colors touch:min-h-touch touch:min-w-touch touch:shrink-0 ${pressed ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink'}`}
           >
             {o.label}
             {o.count !== undefined && <span className="ml-1.5 font-mono text-micro text-ink-3">{o.count}</span>}

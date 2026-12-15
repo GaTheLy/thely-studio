@@ -2,7 +2,7 @@ import type {
   AgentChange, AgentProviderId, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaList, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic, VoiceReference,
 } from '../domain/types';
 import type { ItemOp, ResearchChange } from '../domain/items';
-import type { ScriptChoice } from '../domain/workspace';
+import type { ModelOption, ScriptChoice } from '../domain/workspace';
 
 /** What the first-run page collects. */
 export interface FirstRunAnswers {
@@ -63,6 +63,11 @@ export interface ProviderKeyStatus {
   hasKey: boolean;
   source: 'keychain' | 'env' | 'none';
   masked?: string;
+}
+
+export interface ProviderFullStatus {
+  cli: { installed: boolean; signedIn: boolean; detail: string };
+  apiKey: ProviderKeyStatus;
 }
 
 export interface ConnectionTestResult {
@@ -242,10 +247,14 @@ export interface CdeApi {
   // dev & local API status
   getLocalApiStatus(): Promise<LocalApiStatus>;
   getAgentStatus(): Promise<AgentStatus>;
+  getAllProviderStatuses(): Promise<Record<AgentProviderId, ProviderFullStatus>>;
   getProviderKeyStatus(provider: AgentProviderId): Promise<ProviderKeyStatus>;
   saveProviderApiKey(provider: AgentProviderId, apiKey: string): Promise<ProviderKeyStatus>;
   clearProviderApiKey(provider: AgentProviderId): Promise<void>;
   testProviderConnection(provider: AgentProviderId): Promise<ConnectionTestResult>;
+  loginProviderCli(provider: AgentProviderId): Promise<ConnectionTestResult>;
+  cancelProviderCliLogin(provider: AgentProviderId): Promise<void>;
+  listProviderModels(provider: AgentProviderId, force?: boolean): Promise<ModelOption[]>;
   getPhoneSyncStatus(): Promise<PhoneSyncStatus>;
   startPhonePairing(): Promise<PhonePairingInfo>;
   unpairPhone(): Promise<void>;

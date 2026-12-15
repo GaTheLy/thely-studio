@@ -4,7 +4,7 @@ import { unscheduledOutputs } from '../../domain/calendar';
 import { addDays } from '../../domain/dates';
 import { familyOf } from '../../domain/format';
 import type { Db, ISODate } from '../../domain/types';
-import { startDrag, Text, TrayChip } from '../../ui';
+import { PlatformIcon, startDrag, Text, TrayChip } from '../../ui';
 
 /**
  * Posts with no date yet, in one row of fixed height that scrolls sideways, so the
@@ -46,7 +46,10 @@ export function UnscheduledTray({ db, today, onSchedule }: { db: Db; today: ISOD
                       }
                     }}
                   >
-                    {repeated ? `${piece.title} · ${o.label}` : piece.title}
+                    <span className="inline-flex items-center gap-1.5">
+                      <PlatformIcon platform={o.platform} size={12} />
+                      <span className="truncate">{repeated ? `${piece.title} · ${o.label}` : piece.title}</span>
+                    </span>
                   </TrayChip>
                 </div>
               );

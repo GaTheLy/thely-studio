@@ -1,22 +1,128 @@
 import { Fragment, type ReactNode } from 'react';
 
-const INLINE_RE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|~~[^~\n]+~~|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g;
+const MATH_SYMBOLS: Record<string, string> = {
+  approx: '≈',
+  gg: '≫',
+  ll: '≪',
+  le: '≤',
+  leq: '≤',
+  ge: '≥',
+  geq: '≥',
+  neq: '≠',
+  ne: '≠',
+  equiv: '≡',
+  sim: '∼',
+  propto: '∝',
+  pm: '±',
+  mp: '∓',
+  times: '×',
+  cdot: '·',
+  div: '÷',
+  to: '→',
+  rightarrow: '→',
+  leftarrow: '←',
+  Rightarrow: '⇒',
+  Leftarrow: '⇐',
+  iff: '⇔',
+  in: '∈',
+  notin: '∉',
+  subset: '⊂',
+  subseteq: '⊆',
+  cup: '∪',
+  cap: '∩',
+  forall: '∀',
+  exists: '∃',
+  infty: '∞',
+  nabla: '∇',
+  partial: '∂',
+  sum: '∑',
+  prod: '∏',
+  int: '∫',
+  sqrt: '√',
+  dots: '…',
+  ldots: '…',
+  cdots: '⋯',
+  alpha: 'α',
+  beta: 'β',
+  gamma: 'γ',
+  delta: 'δ',
+  epsilon: 'ε',
+  varepsilon: 'ε',
+  theta: 'θ',
+  lambda: 'λ',
+  mu: 'μ',
+  pi: 'π',
+  rho: 'ρ',
+  sigma: 'σ',
+  tau: 'τ',
+  phi: 'φ',
+  varphi: 'φ',
+  omega: 'ω',
+  Delta: 'Δ',
+  Sigma: 'Σ',
+  Omega: 'Ω',
+  Theta: 'Θ',
+  Lambda: 'Λ',
+  Pi: 'Π',
+};
 
-/** Renders inline bold, italic, strikethrough, code, and safe http(s) links as React nodes. */
+const SUPERSCRIPTS: Record<string, string> = {
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+  '+': '⁺', '-': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ',
+};
+
+const SUBSCRIPTS: Record<string, string> = {
+  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+  '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎', i: 'ᵢ', j: 'ⱼ', k: 'ₖ', n: 'ₙ', m: 'ₘ', t: 'ₜ', x: 'ₓ',
+};
+
+/** Converts common inline LaTeX math expressions (e.g. `p \approx n`, `p \gg n`, `O(n^2)`) into clean Unicode. */
+export function formatMath(tex: string): string {
+  let s = tex.trim();
+  s = s.replace(/\\(?:text|mathrm|mathbf|mathit|mathcal|mathbb)\{([^{}]+)\}/g, '$1');
+  s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (_m, a: string, b: string) => {
+    const left = a.trim().length > 1 && /\s/.test(a.trim()) ? `(${a.trim()})` : a.trim();
+    const right = b.trim().length > 1 && /\s/.test(b.trim()) ? `(${b.trim()})` : b.trim();
+    return `${left}/${right}`;
+  });
+  s = s.replace(/\\([A-Za-z]+)/g, (_m, cmd: string) => MATH_SYMBOLS[cmd] ?? cmd);
+  s = s.replace(/\^\{([^{}]+)\}/g, (_m, exp: string) => {
+    const mapped = [...exp].map((ch) => SUPERSCRIPTS[ch]).join('');
+    return mapped.length === exp.length ? mapped : `^(${exp})`;
+  });
+  s = s.replace(/\^([0-9ni+-])/g, (_m, ch: string) => SUPERSCRIPTS[ch] ?? `^${ch}`);
+  s = s.replace(/_\{([^{}]+)\}/g, (_m, sub: string) => {
+    const mapped = [...sub].map((ch) => SUBSCRIPTS[ch]).join('');
+    return mapped.length === sub.length ? mapped : `_${sub}`;
+  });
+  s = s.replace(/_([0-9ijkmnx])/g, (_m, ch: string) => SUBSCRIPTS[ch] ?? `_${ch}`);
+  return s.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+const INLINE_RE =
+  /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|~~[^~\n]+~~|`[^`\n]+`|\$\$[^$\n]+\$\$|\$(?!\s)(?:[^$\n]*[\\A-Za-z^_=<>][^$\n]*)(?<!\s)\$|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g;
+
+/** Renders inline bold, italic, strikethrough, code, LaTeX math, and safe http(s) links as React nodes. */
 export function renderInline(text: string): ReactNode[] {
   const parts = text.split(INLINE_RE);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return <strong key={i} className="font-semibold text-ink">{part.slice(2, -2)}</strong>;
+      return <strong key={i} className="font-semibold text-ink">{renderInline(part.slice(2, -2))}</strong>;
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return <em key={i} className="italic">{part.slice(1, -1)}</em>;
+      return <em key={i} className="italic">{renderInline(part.slice(1, -1))}</em>;
     }
     if (part.startsWith('~~') && part.endsWith('~~') && part.length > 4) {
       return <del key={i} className="text-ink-3 line-through">{part.slice(2, -2)}</del>;
     }
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return <code key={i} className="rounded-tag bg-raised px-1 font-mono text-caption text-ink">{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
+      return <span key={i} className="rounded-tag bg-raised px-1.5 font-mono text-caption text-ink">{formatMath(part.slice(2, -2))}</span>;
+    }
+    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
+      return <span key={i} className="rounded-tag bg-raised px-1 font-mono text-caption text-ink">{formatMath(part.slice(1, -1))}</span>;
     }
     const link = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(part);
     if (link?.[1] && link[2]) {

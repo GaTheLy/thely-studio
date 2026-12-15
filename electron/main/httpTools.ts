@@ -257,7 +257,11 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       const title = typeof body.title === 'string' ? body.title.trim() : '';
       if (title) {
         const format = isFormat(body.suggestedFormat) ? body.suggestedFormat : 'short';
+        const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
         const { idea, change } = addIdea(store, title, format);
+        if (notes) {
+          store.write((tx) => tx.update('ideas', idea.id, { notes }));
+        }
         announce('ideas', `Added idea: ${idea.title}.`, change);
         return { change, data: { ideaId: idea.id } };
       }
@@ -270,6 +274,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     case 'write_brief': {
       const ideaId = typeof body.ideaId === 'string' ? body.ideaId : '';
       if (!ideaId) throw new Error('write_brief requires { ideaId }.');
+      const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
       const sources = Array.isArray(body.sources)
         ? body.sources
             .filter((s): s is { title: string; note?: string; url?: string } => !!s && typeof s === 'object' && typeof (s as { title?: unknown }).title === 'string')
@@ -278,16 +283,37 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
         ? body.prep
             .filter((p): p is { text: string; note?: string; url?: string } => !!p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string')
         : [];
-      if (sources.length === 0 && prep.length === 0) {
-        throw new Error('write_brief requires sources or prep items.');
+      if (!notes && sources.length === 0 && prep.length === 0) {
+        throw new Error('write_brief requires notes, sources, or prep items.');
       }
       const idea = store.read().ideas[ideaId];
       if (!idea) throw new Error("Couldn't find that idea.");
+      if (notes && sources.length === 0 && prep.length === 0) {
+        const nextNotes = idea.notes.trim() ? `${idea.notes.trim()}\n\n${notes}` : notes;
+        const { change } = store.write(
+          (tx) => tx.update('ideas', ideaId, { notes: nextNotes }),
+          { tool: 'write_brief', summary: idea.title, detail: 'Added brief notes', target: { kind: 'idea', id: ideaId } },
+        );
+        if (!change) throw new Error('Nothing changed.');
+        announce(`idea:${ideaId}`, `Added notes to "${idea.title}".`, change);
+        return { change, data: { ideaId } };
+      }
+      const detailParts: string[] = [];
+      if (notes) detailParts.push('brief notes');
+      if (sources.length) detailParts.push(`${sources.length} sources`);
+      if (prep.length) detailParts.push(`${prep.length} prep items`);
       const { change } = writeBrief(store, ideaId, { sources, prep }, {
         tool: 'write_brief',
         summary: idea.title,
-        detail: `${sources.length} sources · ${prep.length} prep items`,
+        detail: detailParts.join(' · '),
       });
+      if (notes) {
+        const current = store.read().ideas[ideaId];
+        if (current) {
+          const nextNotes = current.notes.trim() ? `${current.notes.trim()}\n\n${notes}` : notes;
+          store.write((tx) => tx.update('ideas', ideaId, { notes: nextNotes }));
+        }
+      }
       announce(`idea:${ideaId}`, `Added research to ${idea.title}.`, change);
       return { change };
     }

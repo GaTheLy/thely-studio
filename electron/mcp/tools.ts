@@ -96,16 +96,18 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
           },
         },
         title: { type: 'string', description: 'Only when the creator explicitly asks to save one idea directly to the Ideas bank.' },
+        notes: { type: 'string', description: 'Optional brief description or notes to save with the idea.' },
         suggestedFormat: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
       },
     },
   },
   write_brief: {
-    description: 'Append research sources and prep tasks to an existing idea.',
+    description: 'Add a brief description (notes), research sources, or prep tasks to an existing idea. Appends to existing notes without overwriting creator text.',
     inputSchema: {
       type: 'object',
       properties: {
         ideaId: { type: 'string' },
+        notes: { type: 'string', description: 'Brief description or notes to add to the idea.' },
         sources: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, note: { type: 'string' }, url: { type: 'string' } }, required: ['title'] } },
         prep: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, note: { type: 'string' }, url: { type: 'string' } }, required: ['text'] } },
       },

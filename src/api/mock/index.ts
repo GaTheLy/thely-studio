@@ -1,6 +1,6 @@
 import type { AgentChange, ISODate, ISODateTime } from '../../domain/types';
 import { AGENT_TOOLS } from '../../domain/workspace';
-import type { AgentActivity, AgentStatus, CdeApi, LocalApiStatus, ResearchCheckResult } from '../types';
+import type { AgentActivity, AgentStatus, CdeApi, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ResearchCheckResult } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -44,6 +44,10 @@ export interface MockOptions {
   printHtml?: CdeApi['printHtml'];
   /** Optional screenshot picker/stager (Electron main process) returning a path relative to agent-workspace. */
   prepareScreenshot?: (droppedPath?: string) => Promise<string | null>;
+  /** Optional Phone Companion server handlers (Electron main process). */
+  getPhoneSyncStatus?: () => PhoneSyncStatus;
+  startPhonePairing?: () => Promise<PhonePairingInfo>;
+  unpairPhone?: () => Promise<void>;
   /** Optional real research feed checker (Electron main process). */
   checkResearch?: () => Promise<ResearchCheckResult>;
 }
@@ -320,6 +324,20 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
           ? 'You signed in through Claude Code itself. CDE never sees your login.'
           : 'Signed out. Open Claude Code and sign in there; CDE picks it up.',
       };
+    }),
+    getPhoneSyncStatus: delayed(async (): Promise<PhoneSyncStatus> => {
+      if (opts.getPhoneSyncStatus) return opts.getPhoneSyncStatus();
+      return { running: false, paired: store.read().settings.phone.paired };
+    }),
+    startPhonePairing: delayed(async (): Promise<PhonePairingInfo> => {
+      if (opts.startPhonePairing) return opts.startPhonePairing();
+      throw new Error('QR phone pairing is only available in the Mac app.');
+    }),
+    unpairPhone: delayed(async () => {
+      if (opts.unpairPhone) return opts.unpairPhone();
+      store.write((tx) => {
+        tx.db.settings = { ...tx.db.settings, phone: { ...tx.db.settings.phone, paired: false } };
+      });
     }),
     resetDemo: delayed((mode: 'seed' | 'empty') => {
       store.reset(mode);

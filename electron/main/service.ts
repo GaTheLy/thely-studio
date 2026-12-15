@@ -1,6 +1,6 @@
 import { isCdeCallMethod } from '../../src/api/bridge';
 import { createMockApi } from '../../src/api/mock';
-import type { AgentStatus, CdeApi, LocalApiStatus } from '../../src/api/types';
+import type { AgentStatus, CdeApi, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus } from '../../src/api/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import type { AgentProvider } from './agent/provider';
 import { createProviderRegistry, type ProviderRegistry } from './agent/registry';
@@ -42,6 +42,11 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   let capCutExporter = opts.exportCapCutFolder;
   let htmlPrinter = opts.printHtml;
   let screenshotPreparer = opts.prepareScreenshot;
+  let phoneCompanion: {
+    getStatus: () => PhoneSyncStatus;
+    startPairing: () => Promise<PhonePairingInfo>;
+    unpair: () => Promise<void>;
+  } | undefined;
   let registry: ProviderRegistry | undefined =
     opts.providerRegistry ?? (opts.agentProvider ? createProviderRegistry({ claude: opts.agentProvider }) : undefined);
 
@@ -94,6 +99,17 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       return htmlPrinter(title, html);
     },
     prepareScreenshot: (droppedPath) => (screenshotPreparer ? screenshotPreparer(droppedPath) : Promise.resolve(null)),
+    getPhoneSyncStatus: () => phoneCompanion?.getStatus() ?? { running: false, paired: store.read().settings.phone.paired },
+    startPhonePairing: () => {
+      if (!phoneCompanion) throw new Error('Phone companion server is not available.');
+      return phoneCompanion.startPairing();
+    },
+    unpairPhone: async () => {
+      if (phoneCompanion) return phoneCompanion.unpair();
+      store.write((tx) => {
+        tx.db.settings = { ...tx.db.settings, phone: { ...tx.db.settings.phone, paired: false } };
+      });
+    },
     checkResearch: () => checkTopicsNow(store),
   });
 
@@ -138,6 +154,9 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     },
     setProviderRegistry(next: ProviderRegistry | undefined) {
       registry = next;
+    },
+    setPhoneCompanion(next: typeof phoneCompanion) {
+      phoneCompanion = next;
     },
     close: () => store.close(),
   };

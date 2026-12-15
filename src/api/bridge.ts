@@ -82,6 +82,9 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   undoChange: true,
   getLocalApiStatus: true,
   getAgentStatus: true,
+  getPhoneSyncStatus: true,
+  startPhonePairing: true,
+  unpairPhone: true,
   resetDemo: true,
 };
 

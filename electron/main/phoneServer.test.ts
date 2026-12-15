@@ -38,13 +38,22 @@ describe('P4c.1 Phone Companion Server', () => {
     });
     expect(unauth.status).toBe(401);
 
-    // Exchange one-time code for HttpOnly session cookie
+    // Exchange one-time code for HttpOnly session cookie + Bearer token (native iOS app)
     const pairRes = await fetch(`${base}/pair?code=${encodeURIComponent(code ?? '')}`, { method: 'POST' });
     expect(pairRes.status).toBe(200);
+    const pairJson = (await pairRes.json()) as { ok: boolean; sessionToken?: string };
+    expect(pairJson.ok).toBe(true);
+    expect(typeof pairJson.sessionToken).toBe('string');
     const setCookie = pairRes.headers.get('set-cookie') ?? '';
     expect(setCookie).toContain('cde_phone=');
     expect(setCookie).toContain('HttpOnly');
     const cookieHeader = setCookie.split(';')[0] ?? '';
+
+    // Native iOS Bearer token auth works on /api/today
+    const bearerToday = await fetch(`${base}/api/today`, {
+      headers: { Authorization: `Bearer ${pairJson.sessionToken ?? ''}` },
+    });
+    expect(bearerToday.status).toBe(200);
 
     // Reusing the same one-time code fails with 401
     const replay = await fetch(`${base}/pair?code=${encodeURIComponent(code ?? '')}`, { method: 'POST' });

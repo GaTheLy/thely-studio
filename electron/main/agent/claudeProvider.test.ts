@@ -99,11 +99,19 @@ describe('P3.3 AgentProvider and ClaudeProvider', () => {
     const piece = Object.values(db.pieces)[0];
     expect(piece).toBeDefined();
     if (!piece) return;
+    const out = Object.values(db.outputs).find((o) => o.pieceId === piece.id);
+    if (out) {
+      store.write((tx) => tx.update('outputs', out.id, { caption: 'My real desk tour caption', userEdited: ['caption'] }));
+    }
 
-    const prompt = buildSystemPrompt(db, '2026-12-12', `piece:${piece.id}`);
+    const prompt = buildSystemPrompt(store.read(), '2026-12-12', `piece:${piece.id}`);
     expect(prompt).toContain("Today's date is 2026-12-12");
     expect(prompt).toContain(piece.title);
     expect(prompt).toContain('propose_plan');
+    if (out) {
+      expect(prompt).toContain('My real desk tour caption');
+      expect(prompt).toContain('userEdited: caption');
+    }
   });
 
   it('translates CLI errors into plain creator-facing copy', () => {

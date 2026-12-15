@@ -18,6 +18,8 @@ export interface MockOptions {
   /** ms range before the agent replies. */
   agentDelay?: [number, number];
   today?: ISODate;
+  /** What a brand-new empty storage starts with. Browser demo: 'seed'; Mac app: 'empty'. */
+  initial?: 'seed' | 'empty';
 }
 
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
@@ -25,7 +27,7 @@ const between = ([lo, hi]: [number, number]) => () => sleep(lo + Math.random() *
 
 export function createMockApi(opts: MockOptions = {}): CdeApi {
   const today = opts.today ?? MOCK_TODAY;
-  const store = createStore(opts.storage);
+  const store = createStore(opts.storage, opts.initial);
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
   const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });

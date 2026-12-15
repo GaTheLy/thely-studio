@@ -66,7 +66,7 @@ function looksCurrent(db: Db) {
   );
 }
 
-export function createStore(storage?: Storage) {
+export function createStore(storage?: Storage, initial: 'seed' | 'empty' = 'seed') {
   const load = (): Db | undefined => {
     try {
       const raw = storage?.getItem(KEY);
@@ -77,7 +77,7 @@ export function createStore(storage?: Storage) {
     }
   };
 
-  let db: Db = load() ?? seedDb();
+  let db: Db = load() ?? (initial === 'empty' ? emptyDb() : seedDb());
   let saved = true;
   const listeners = new Set<(e: DbEvent) => void>();
 

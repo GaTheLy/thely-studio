@@ -1,6 +1,8 @@
-import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { registerIpc } from './ipc';
+import { createCdeService } from './service';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const PRELOAD = join(currentDir, '../preload/index.cjs');
@@ -119,6 +121,11 @@ function installMenu() {
 app.setName('CDE');
 
 void app.whenReady().then(() => {
+  const dataFilePath = join(app.getPath('userData'), 'cde-data.json');
+  const service = createCdeService({ dataFilePath, initial: 'empty' });
+  const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
+  app.on('will-quit', () => disposeIpc());
+
   installMenu();
   mainWindow = createMainWindow();
 

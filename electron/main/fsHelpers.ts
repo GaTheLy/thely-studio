@@ -16,7 +16,12 @@ const localTimestamp = (ms: number) => {
  */
 export function scanFolder(folderPath: string): FootageFile[] {
   if (!existsSync(folderPath)) return [];
-  const entries = readdirSync(folderPath, { withFileTypes: true });
+  let entries;
+  try {
+    entries = readdirSync(folderPath, { withFileTypes: true });
+  } catch {
+    return [];
+  }
   const files: FootageFile[] = [];
   for (const entry of entries) {
     if (!entry.isFile()) continue;
@@ -72,6 +77,11 @@ export function createFolderWatcher(store: Store, opts: { debounceMs?: number } 
 
     for (const [dir, w] of watchers) {
       if (!needed.has(dir)) {
+        const t = timers.get(dir);
+        if (t) {
+          clearTimeout(t);
+          timers.delete(dir);
+        }
         w.close();
         watchers.delete(dir);
       }

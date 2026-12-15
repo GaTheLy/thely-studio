@@ -39,6 +39,16 @@ function attachExternalLinkHandler(win: BrowserWindow) {
     }
     return { action: 'deny' };
   });
+  win.webContents.on('will-navigate', (event, url) => {
+    const devUrl = process.env['ELECTRON_RENDERER_URL'];
+    const allowed = devUrl ? url.startsWith(devUrl) : url.startsWith('file://');
+    if (!allowed) {
+      event.preventDefault();
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        void shell.openExternal(url);
+      }
+    }
+  });
 }
 
 function createMainWindow(): BrowserWindow {

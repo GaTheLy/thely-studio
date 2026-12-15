@@ -71,7 +71,11 @@ export function SetupTab({ settings }: { settings: Settings }) {
               <Button onClick={() => reset.mutate('seed', { onSuccess: () => toast({ text: "Demo data is back to Mira's studio." }) })}>Reset demo data</Button>
               <Button onClick={() => reset.mutate('empty', { onSuccess: () => navigate('/welcome') })}>Start empty</Button>
             </div>
-            <Text variant="caption" tone="muted">Both replace everything in this browser. "Start empty" opens first run, as a new creator would see it.</Text>
+            <Text variant="caption" tone="muted">
+              {localApi.data?.running
+                ? 'Both replace everything saved in CDE. "Start empty" opens first run, as a new creator would see it.'
+                : 'Both replace everything in this browser. "Start empty" opens first run, as a new creator would see it.'}
+            </Text>
           </div>
         )}
       </section>

@@ -4,24 +4,23 @@ For the next agent (or person) picking up CDE. Read this first, then `CLAUDE.md`
 
 ## Where things stand
 
-- **Phase 1 is done**: every milestone M0–M9 plus M8b (the phone app) is merged to `main`. 155 tests; typecheck, lint, test and build pass.
-- **Phase 2 is approved and not started.** Design: `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. Milestones P2.1–P2.6 are in `docs/ROADMAP.md`.
-- **Decided:** terminal-only app in Phase 2; packaging (`.dmg`, signing) is the last milestone of Phase 3. The four new dependencies (Electron, electron-vite, better-sqlite3, Drizzle) are approved.
+- **Phase 1 is done** and merged to `main`.
+- **Phase 2 is done** on branch `phase2-desktop` (P2.1–P2.6): Electron + electron-vite Mac app, SQLite via `better-sqlite3` + Drizzle migrations, single typed IPC bridge (`cde:call` / `cde:event`), token-protected local HTTP API on `127.0.0.1` (`api.json`), and real Mac folder picker, live watcher, file drop, and disk exports. 171 tests; typecheck, lint, test, browser build, and Electron build all pass.
+- **Next up: Phase 3** (design first, then plan, then build): running the creator's own Claude Code CLI via `node-pty`, `cde-mcp` calling the local HTTP API, and packaging as a signed/notarised `.dmg` at the end of Phase 3.
 
 ## Your next step
 
-1. Read `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`.
-2. Write the implementation plan for Phase 2 in `docs/superpowers/plans/` (one task per milestone P2.1–P2.6, with the done-when checks from the design). Show it to the product owner before building.
-3. Build on a branch, one commit per milestone, and stop for a summary at the end of each milestone (see "How the product owner likes to work").
-
-The Phase 1 rule "no Electron, no SQLite, no network" in `CLAUDE.md` is lifted milestone by milestone as Phase 2 lands. Update `CLAUDE.md`'s "Current phase" section in P2.1 so it stops saying otherwise.
+1. Merge `phase2-desktop` to `main` once the product owner approves.
+2. Design Phase 3 (`docs/superpowers/specs/`), get approval, write its plan (`docs/superpowers/plans/`), and build one milestone at a time.
 
 ## Run it
 
 ```bash
 npm install
-npm run dev        # the app in the browser, at http://localhost:5173
-npm run typecheck && npm run lint && npm test && npm run build
+npm run dev:app    # the Mac app with hot reload
+npm run start:app  # the built Mac app
+npm run dev        # the browser demo, at http://localhost:5173
+npm run typecheck && npm run lint && npm test && npm run build && npm run build:app
 ```
 
 - Mac screens: `/board`, `/ideas`, `/calendar`, `/pieces/:id`, `/workspace`. Phone screens: `/m` (Today), `/m/ideas`, `/m/board`, `/m/calendar`, `/m/agent`.

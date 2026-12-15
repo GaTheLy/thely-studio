@@ -48,7 +48,7 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
       for (const b of loadBookmarks(opts.bookmarksPath)) {
         if (!b.bookmark) continue;
         try {
-          stopBookmarkAccess.push(startAccess(b.bookmark));
+          stopBookmarkAccess.push(startAccess.call(app, b.bookmark));
         } catch {
           // Bookmark expired or folder moved
         }

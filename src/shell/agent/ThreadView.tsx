@@ -5,7 +5,7 @@ import { fmtDay, timePart } from '../../domain/dates';
 import { useAgentActivity, useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
 import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
 import { Banner, Button, Composer, Message, MessageTime, PlatformIcon, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
-import { RemixVideoSheet } from '../../screens/ideas/RemixVideoSheet';
+import { RemixVideoDock } from '../../screens/ideas/RemixVideoSheet';
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
 import { AskHookDock } from './HookPickerCard';
@@ -293,30 +293,35 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
         />
       ) : (
         <div className="flex flex-col gap-2 border-t border-line p-3">
-          {thread === 'ideas' && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={working}
-                onClick={() => setRemixing(true)}
-                className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption font-medium text-ink-2 shadow-ring transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
-              >
-                <PlatformIcon platform="youtube" size={13} />
-                <span>Remix YouTube</span>
-              </button>
-            </div>
+          {thread === 'ideas' && remixing ? (
+            <RemixVideoDock onClose={() => setRemixing(false)} />
+          ) : (
+            <>
+              {thread === 'ideas' && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={working}
+                    onClick={() => setRemixing(true)}
+                    className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption font-medium text-ink-2 shadow-ring transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    <PlatformIcon platform="youtube" size={13} />
+                    <span>Remix YouTube</span>
+                  </button>
+                </div>
+              )}
+              <Composer
+                context={`Context: ${context}`}
+                working={working}
+                stopping={stop.isPending}
+                onStop={() => stop.mutate(thread)}
+                disabled={!messages.data}
+                voice={voice}
+                footerRight={db.data && <ModelPickerMenu settings={db.data.settings} />}
+                onSend={(text) => send.mutate({ thread, text })}
+              />
+            </>
           )}
-          <Composer
-            context={`Context: ${context}`}
-            working={working}
-            stopping={stop.isPending}
-            onStop={() => stop.mutate(thread)}
-            disabled={!messages.data}
-            voice={voice}
-            footerRight={db.data && <ModelPickerMenu settings={db.data.settings} />}
-            onSend={(text) => send.mutate({ thread, text })}
-          />
-          <RemixVideoSheet open={remixing} onClose={() => setRemixing(false)} />
         </div>
       )}
     </div>

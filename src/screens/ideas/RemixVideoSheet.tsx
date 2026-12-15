@@ -1,9 +1,9 @@
-import { Sparkles } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useBase } from '../../hooks/useBase';
 import { useSendMessage } from '../../hooks/useDb';
-import { Button, Field, Input, PlatformIcon, Sheet, Text, Textarea } from '../../ui';
+import { Button, Input, PlatformIcon, Text, Textarea } from '../../ui';
 
 /** Builds a clean, human-readable ATM (Amati → Tiru → Modifikasi) remix message; full agent instructions live in context.ts Rule 10. */
 export function buildRemixPrompt(url: string, opts?: { title?: string; notes?: string }): string {
@@ -24,18 +24,10 @@ function isYouTubeUrl(raw: string): boolean {
 }
 
 /**
- * 1-click ATM (Amati, Tiru, Modifikasi) sheet: paste a YouTube video or Shorts link
- * (plus optional notes) to break down why it worked and pitch 3 fresh angles in your voice.
+ * Compact docked card inside the Agent chat sidebar: paste a YouTube video or Shorts link
+ * (plus optional spin/notes) to break down why it worked and pitch 3 fresh angles in your voice.
  */
-export function RemixVideoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return (
-    <Sheet open={open} onClose={onClose} title="Remix a YouTube video">
-      {open && <RemixVideoBody onDone={onClose} />}
-    </Sheet>
-  );
-}
-
-function RemixVideoBody({ onDone }: { onDone: () => void }) {
+export function RemixVideoDock({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState('');
   const [notes, setNotes] = useState('');
   const send = useSendMessage();
@@ -52,60 +44,73 @@ function RemixVideoBody({ onDone }: { onDone: () => void }) {
       thread: 'ideas',
       text: buildRemixPrompt(url, { notes }),
     });
-    onDone();
+    onClose();
     if (base === '/m') navigate('/m/agent/ideas');
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 rounded-card border border-line bg-raised p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-chip bg-surface px-2 py-0.5 text-caption font-medium text-ink shadow-ring">
-            <PlatformIcon platform="youtube" size={14} />
-            YouTube &amp; Shorts
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-chip bg-surface px-2 py-0.5 text-caption text-ink-3 opacity-70 shadow-ring">
-            <PlatformIcon platform="tiktok" size={13} />
-            <PlatformIcon platform="instagram" size={13} />
-            TikTok &amp; Instagram — coming via local video upload
-          </span>
-        </div>
-        <Text variant="caption" tone="muted">
-          Paste any YouTube video or Shorts link. TheLy reads its hook, pacing, and captions, then pitches 3 fresh angles in your voice. TikTok &amp; Instagram block automated link reads, so support via local <span className="font-mono">.mp4</span> upload is coming later.
-        </Text>
+    <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3 shadow-card">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-small font-medium text-ink">
+          <PlatformIcon platform="youtube" size={15} />
+          Remix YouTube video
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close Remix YouTube"
+          className="cursor-pointer rounded-control p-1 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+        >
+          <X size={14} aria-hidden />
+        </button>
       </div>
 
-      <Field
-        label="YouTube link"
-        hint={
-          nonYouTubeTyped
-            ? 'Only YouTube links (youtube.com or youtu.be) are supported right now — TikTok and Instagram block automated link reads.'
-            : 'Works with regular videos, Shorts, and youtu.be links'
-        }
-      >
+      <div className="flex flex-wrap items-center gap-1.5 text-caption text-ink-3">
+        <span className="inline-flex items-center gap-1 rounded-chip bg-raised px-2 py-0.5 text-ink-2 shadow-ring">
+          <PlatformIcon platform="youtube" size={12} />
+          Videos &amp; Shorts
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-chip bg-raised px-2 py-0.5 opacity-75 shadow-ring">
+          <PlatformIcon platform="tiktok" size={11} />
+          <PlatformIcon platform="instagram" size={11} />
+          Local .mp4 coming soon
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
         <Input
           type="url"
-          placeholder="https://www.youtube.com/watch?v=..."
+          autoFocus
+          aria-label="YouTube link"
+          placeholder="Paste YouTube or Shorts link…"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && validUrl) submit();
+            if (e.key === 'Escape') onClose();
           }}
         />
-      </Field>
+        {nonYouTubeTyped && (
+          <Text variant="caption" tone="muted">
+            Only YouTube links work right now — TikTok &amp; Instagram block automated link reads.
+          </Text>
+        )}
+      </div>
 
-      <Field label="Your spin or notes (optional)" hint="Tell TheLy if you want to focus on a specific angle or audience">
-        <Textarea
-          rows={3}
-          placeholder="Optional: e.g., adapt this for Indonesian solopreneurs or focus on the editing pacing…"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />
-      </Field>
+      <Textarea
+        rows={2}
+        aria-label="Your spin or notes (optional)"
+        placeholder="Optional spin or notes (e.g. adapt for Indonesian audience)…"
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
+      />
 
-      <div className="flex items-center justify-end gap-2 pt-1">
-        <Button variant="ghost" onClick={onDone}>Cancel</Button>
-        <Button variant="primary" icon={Sparkles} disabled={!validUrl || send.isPending} onClick={submit}>
+      <div className="flex items-center justify-end gap-1.5">
+        <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button size="sm" variant="primary" icon={Sparkles} disabled={!validUrl || send.isPending} onClick={submit}>
           Analyze &amp; pitch 3 angles
         </Button>
       </div>

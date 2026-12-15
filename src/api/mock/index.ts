@@ -34,8 +34,16 @@ export interface MockOptions {
   stopRealAgent?: (thread: string) => void;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
+  /** Optional native media file picker override (Electron main process). */
+  chooseMediaFile?: CdeApi['chooseMediaFile'];
   /** Optional native save-export override (Electron main process). */
   saveExport?: CdeApi['saveExport'];
+  /** Optional CapCut ordered folder exporter (Electron main process). */
+  exportCapCutFolder?: CdeApi['exportCapCutFolder'];
+  /** Optional native HTML print handler (Electron main process). */
+  printHtml?: CdeApi['printHtml'];
+  /** Optional screenshot picker/stager (Electron main process) returning a path relative to agent-workspace. */
+  prepareScreenshot?: (droppedPath?: string) => Promise<string | null>;
   /** Optional real research feed checker (Electron main process). */
   checkResearch?: () => Promise<ResearchCheckResult>;
 }
@@ -127,6 +135,20 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     }),
     // No mock delay first: the browser only opens its picker straight after the click.
     chooseFolder: (kind: 'video' | 'photo') => (opts.chooseFolder ? opts.chooseFolder(kind) : chooseFolder(kind)),
+    chooseMediaFile: () => {
+      if (opts.chooseMediaFile) return opts.chooseMediaFile();
+      return new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'video/*,image/*';
+        input.onchange = () => {
+          const f = input.files?.[0];
+          resolve(f ? { name: f.name } : null);
+        };
+        input.oncancel = () => resolve(null);
+        input.click();
+      });
+    },
     saveExport: async (file) => {
       if (opts.saveExport) return opts.saveExport(file);
       const url = URL.createObjectURL(new Blob([file.content], { type: file.mime }));
@@ -134,6 +156,18 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       a.click();
       URL.revokeObjectURL(url);
       return { saved: true };
+    },
+    exportCapCutFolder: async (pieceId) => {
+      if (opts.exportCapCutFolder) return opts.exportCapCutFolder(pieceId);
+      return { saved: false, count: 0 };
+    },
+    printHtml: async (title, html) => {
+      if (opts.printHtml) return opts.printHtml(title, html);
+      const w = window.open('', '_blank', 'width=720,height=900');
+      if (!w) return;
+      w.document.write(`<title>${title.replace(/</g, '&lt;')}</title>${html}`);
+      w.document.close();
+      w.print();
     },
     checkResearch: delayed(async (): Promise<ResearchCheckResult> => {
       if (opts.checkResearch) return opts.checkResearch();
@@ -151,7 +185,53 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       const change = fixLinkOrder(store, outputId);
       return announce(store.read().outputs[outputId]?.pieceId, `The ${change.summary} now ${change.detail.replace(', link task', ', and there is a task to add the link on')}.`, change);
     }),
-    readScreenshot: delayed((pieceId: string) => {
+    readScreenshot: delayed(async (pieceId: string, filePath?: string) => {
+      const runner = opts.getRealAgentRunner?.();
+      if (runner && opts.prepareScreenshot) {
+        awake();
+        const hasPosted = Object.values(store.read().outputs).some((o) => o.pieceId === pieceId && o.status === 'posted');
+        if (!hasPosted) throw new Error('Mark at least one post as out before reading 48-hour numbers.');
+        const stagedRelPath = await opts.prepareScreenshot(filePath);
+        if (!stagedRelPath) return null;
+        const thread = `piece:${pieceId}`;
+        const prompt = `Read the 48-hour analytics screenshot at ${stagedRelPath} for this piece. Look only at numbers actually visible in the image (views, likes, saves, comments, follows) and save them to the matching posted output(s) using enter_results. Leave out any metric not visible; never guess.`;
+        store.write((tx) => {
+          const id = newId('msg');
+          tx.put('messages', id, { id, thread, role: 'user', text: 'Read 48-hour numbers from this screenshot', changeIds: [], at: getNow() });
+        });
+        const turnId = (activeTurn.get(thread) ?? 0) + 1;
+        activeTurn.set(thread, turnId);
+        const isCurrent = () => activeTurn.get(thread) === turnId;
+        void (async () => {
+          store.emit({ type: 'agent', thread, state: 'working' });
+          store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label: 'Reading your screenshot…' } });
+          try {
+            const reply = await runner(thread, prompt, (activity) => {
+              if (isCurrent()) store.emit({ type: 'activity', thread, activity });
+            });
+            if (isCurrent() && (reply.text || reply.changeIds.length)) {
+              store.write((tx) => {
+                const id = newId('msg');
+                tx.put('messages', id, { id, thread, role: 'agent', text: reply.text, changeIds: reply.changeIds, at: getNow() });
+              });
+            }
+          } catch (err) {
+            if (isCurrent()) {
+              const msg = err instanceof Error ? err.message : String(err);
+              store.write((tx) => {
+                const id = newId('msg');
+                tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: prompt, at: getNow() });
+              });
+            }
+          } finally {
+            if (isCurrent()) {
+              store.emit({ type: 'activity', thread, activity: null });
+              store.emit({ type: 'agent', thread, state: 'idle' });
+            }
+          }
+        })();
+        return null;
+      }
       const { change } = readScreenshot(store, pieceId);
       if (!change) throw new Error('Every post that has gone out already has its numbers.');
       return announce(pieceId, 'I read the 48-hour numbers from your screenshot. Check them against it; you can change any number on the Results tab.', change);

@@ -35,13 +35,21 @@ export interface Piece {
   footage?: FootageFile[];
   /** Shot list: what to bring on the shoot day. */
   shootKit?: string;
-  /** Edit tab export slots: a file dropped or a link typed, by name only. */
-  exports?: Partial<Record<ExportSlot, { name: string; at: ISODateTime }>>;
+  /** Edit tab export slots: a file dropped or a link typed, by name (plus real disk path in the Mac app for preview). */
+  exports?: Partial<Record<ExportSlot, { name: string; at: ISODateTime; path?: string }>>;
 }
 
 export type ExportSlot = 'cut' | 'master' | 'vertical';
 
-export interface FootageFile { name: string; kind: 'video' | 'photo'; durationSec?: number; at: ISODateTime }
+export interface FootageFile {
+  name: string;
+  kind: 'video' | 'photo';
+  durationSec?: number;
+  fps?: number;
+  width?: number;
+  height?: number;
+  at: ISODateTime;
+}
 
 /** Text fields of a post the agent may draft. Once the user types in one, the agent can only suggest. */
 export type OutputField = 'title' | 'subtitle' | 'caption' | 'description' | 'coverText';

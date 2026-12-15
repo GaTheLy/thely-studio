@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import type { Store } from '../../src/api/mock/store';
 import { fileKind } from '../../src/domain/footage';
 import type { FootageFile } from '../../src/domain/types';
+import { getCachedMediaMetadata, probeMediaFileAsync } from './media/probe';
 
 const localTimestamp = (ms: number) => {
   const d = new Date(ms);
@@ -28,8 +29,18 @@ export function scanFolder(folderPath: string): FootageFile[] {
     const kind = fileKind(entry.name);
     if (!kind) continue;
     try {
-      const st = statSync(join(folderPath, entry.name));
-      files.push({ name: entry.name, kind, at: localTimestamp(st.mtimeMs) });
+      const fullPath = join(folderPath, entry.name);
+      const st = statSync(fullPath);
+      const meta = getCachedMediaMetadata(fullPath, { mtimeMs: st.mtimeMs, size: st.size }) ?? {};
+      files.push({
+        name: entry.name,
+        kind,
+        ...(meta.durationSec !== undefined ? { durationSec: meta.durationSec } : {}),
+        ...(meta.fps !== undefined ? { fps: meta.fps } : {}),
+        ...(meta.width !== undefined ? { width: meta.width } : {}),
+        ...(meta.height !== undefined ? { height: meta.height } : {}),
+        at: localTimestamp(st.mtimeMs),
+      });
     } catch {
       // Skip files that disappeared mid-scan
     }
@@ -53,6 +64,46 @@ export function createFolderWatcher(store: Store, opts: { debounceMs?: number } 
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const debounceMs = opts.debounceMs ?? 200;
 
+  function probeInBackground(folderPath: string) {
+    void (async () => {
+      if (!existsSync(folderPath)) return;
+      let entries;
+      try {
+        entries = readdirSync(folderPath, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      const candidates = entries.filter((e) => e.isFile() && Boolean(fileKind(e.name)));
+      let probedAny = false;
+      const CONCURRENCY = 4;
+      for (let i = 0; i < candidates.length; i += CONCURRENCY) {
+        const batch = candidates.slice(i, i + CONCURRENCY);
+        await Promise.all(
+          batch.map(async (entry) => {
+            const fullPath = join(folderPath, entry.name);
+            try {
+              const st = statSync(fullPath);
+              if (st.size === 0 || getCachedMediaMetadata(fullPath, { mtimeMs: st.mtimeMs, size: st.size })) return;
+              await probeMediaFileAsync(fullPath, { mtimeMs: st.mtimeMs, size: st.size });
+              probedAny = true;
+            } catch {
+              // Skip unreadable/vanished file
+            }
+          }),
+        );
+      }
+      if (!probedAny) return;
+      const enriched = scanFolder(folderPath);
+      const matching = Object.values(store.read().pieces).filter((p) => p.footageFolder === folderPath);
+      for (const piece of matching) {
+        if (JSON.stringify(piece.footage ?? []) === JSON.stringify(enriched)) continue;
+        store.write((tx) => {
+          if (tx.get('pieces', piece.id)) tx.update('pieces', piece.id, { footage: enriched });
+        });
+      }
+    })();
+  }
+
   function refreshFolder(folderPath: string) {
     if (!existsSync(folderPath)) return;
     const files = scanFolder(folderPath);
@@ -65,6 +116,7 @@ export function createFolderWatcher(store: Store, opts: { debounceMs?: number } 
         }
       });
     }
+    probeInBackground(folderPath);
   }
 
   function sync() {

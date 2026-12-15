@@ -1,8 +1,10 @@
-import { app, dialog } from 'electron';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { app, BrowserWindow, dialog } from 'electron';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join } from 'node:path';
 import type { Store } from '../../src/api/mock/store';
-import type { FootageFile } from '../../src/domain/types';
+import { brollRows } from '../../src/domain/edit';
+import { capcutManifest } from '../../src/domain/timelines';
+import type { FootageFile, ID } from '../../src/domain/types';
 import { createFolderWatcher, scanFolder, writeExportFile } from './fsHelpers';
 
 interface SavedBookmark {
@@ -29,7 +31,11 @@ function saveBookmark(filePath: string, entry: SavedBookmark) {
 
 export interface FileManager {
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
+  chooseMediaFile(): Promise<{ name: string; path?: string } | null>;
   saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
+  exportCapCutFolder(pieceId: ID): Promise<{ saved: boolean; path?: string; count: number }>;
+  printHtml(title: string, html: string): Promise<void>;
+  stageScreenshot(workspaceDir: string, droppedPath?: string): Promise<string | null>;
   refreshFolder(folderPath: string): void;
   close(): void;
 }
@@ -80,10 +86,129 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     return { name: folderPath, files };
   }
 
+  async function chooseMediaFile(): Promise<{ name: string; path?: string } | null> {
+    let defaultPath: string | undefined;
+    try {
+      defaultPath = app.getPath('videos');
+    } catch {
+      defaultPath = undefined;
+    }
+    const result = await dialog.showOpenDialog({
+      title: 'Choose an exported video or photo',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Video & Photos', extensions: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'] },
+      ],
+      ...(defaultPath ? { defaultPath } : {}),
+    });
+    const filePath = result.filePaths[0];
+    if (result.canceled || !filePath) return null;
+    return { name: basename(filePath), path: filePath };
+  }
+
   async function saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }> {
     const result = await dialog.showSaveDialog({ defaultPath: file.filename });
     if (result.canceled || !result.filePath) return { saved: false };
     return writeExportFile(result.filePath, file.content);
+  }
+
+  async function exportCapCutFolder(pieceId: ID): Promise<{ saved: boolean; path?: string; count: number }> {
+    const db = store.read();
+    const piece = db.pieces[pieceId];
+    if (!piece) throw new Error("Couldn't find that piece.");
+    const rows = brollRows(db, pieceId);
+    const manifest = capcutManifest(piece, rows);
+    if (manifest.entries.length === 0) {
+      throw new Error('Link at least one clip to a shot first.');
+    }
+    const result = await dialog.showOpenDialog({
+      title: `Choose where to create "${manifest.folderName}"`,
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    const baseDir = result.filePaths[0];
+    if (result.canceled || !baseDir) return { saved: false, count: 0 };
+
+    const destDir = join(baseDir, manifest.folderName);
+    mkdirSync(destDir, { recursive: true });
+    writeFileSync(join(destDir, 'shot-map.txt'), manifest.shotMapText, 'utf8');
+
+    let linked = 0;
+    if (piece.footageFolder) {
+      for (const entry of manifest.entries) {
+        if (basename(entry.sourceName) !== entry.sourceName || basename(entry.targetName) !== entry.targetName) continue;
+        const src = join(piece.footageFolder, entry.sourceName);
+        if (!existsSync(src)) continue;
+        const dst = join(destDir, entry.targetName);
+        if (existsSync(dst)) {
+          linked++;
+          continue;
+        }
+        try {
+          linkSync(src, dst);
+          linked++;
+        } catch {
+          try {
+            copyFileSync(src, dst);
+            linked++;
+          } catch {
+            // Skip unreadable file
+          }
+        }
+      }
+    }
+    return { saved: true, path: destDir, count: linked };
+  }
+
+  async function printHtml(title: string, html: string): Promise<void> {
+    const win = new BrowserWindow({
+      show: false,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false },
+    });
+    try {
+      const safeTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const doc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${safeTitle}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#111}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px}</style></head><body>${html}</body></html>`;
+      await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(doc)}`);
+      await new Promise<void>((resolve) => {
+        win.webContents.print({}, () => resolve());
+      });
+    } finally {
+      if (!win.isDestroyed()) win.destroy();
+    }
+  }
+
+  async function stageScreenshot(workspaceDir: string, droppedPath?: string): Promise<string | null> {
+    const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+    const MAX_SCREENSHOT_BYTES = 25 * 1024 * 1024;
+    let srcPath: string | undefined;
+
+    if (droppedPath) {
+      if (!isAbsolute(droppedPath) || !existsSync(droppedPath)) {
+        throw new Error('Drop a local PNG, JPG, or WebP screenshot file.');
+      }
+      if (!IMAGE_EXTS.has(extname(droppedPath).toLowerCase())) {
+        throw new Error('Choose a PNG, JPG, or WebP screenshot.');
+      }
+      srcPath = droppedPath;
+    } else {
+      const result = await dialog.showOpenDialog({
+        title: 'Choose an analytics screenshot',
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+      });
+      if (result.canceled || !result.filePaths[0]) return null;
+      srcPath = result.filePaths[0];
+    }
+
+    const st = statSync(srcPath);
+    if (!st.isFile()) throw new Error('Choose an image file, not a folder.');
+    if (st.size > MAX_SCREENSHOT_BYTES) throw new Error('Screenshot is too large (25 MB max).');
+
+    const dir = join(workspaceDir, 'screenshots');
+    mkdirSync(dir, { recursive: true });
+    const safeName = basename(srcPath).replace(/[^A-Za-z0-9._-]/g, '_');
+    const filename = `${Date.now()}-${safeName}`;
+    copyFileSync(srcPath, join(dir, filename));
+    return `screenshots/${filename}`;
   }
 
   function close() {
@@ -98,5 +223,5 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     stopBookmarkAccess.length = 0;
   }
 
-  return { chooseFolder, saveExport, refreshFolder: watcher.refreshFolder, close };
+  return { chooseFolder, chooseMediaFile, saveExport, exportCapCutFolder, printHtml, stageScreenshot, refreshFolder: watcher.refreshFolder, close };
 }

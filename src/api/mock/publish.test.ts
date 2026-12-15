@@ -55,7 +55,7 @@ test('the morning routine goes from Editing to Published through the UI\'s write
 
   const change = await api.readScreenshot(MR);
   db = await api.getSnapshot();
-  expect(change.tool).toBe('enter_results');
+  expect(change?.tool).toBe('enter_results');
   expect(posts.every((o) => db.results[o.id]?.views)).toBe(true);
 });
 

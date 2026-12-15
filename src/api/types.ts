@@ -115,8 +115,14 @@ export interface CdeApi {
    * and dates only, nothing copied. `null` if closed without choosing. The caller saves it.
    */
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
-  /** Saves an export (e.g. B-roll CSV) to disk in the Mac app, or downloads it in the browser demo. */
+  /** Opens a native file picker for a finished video/photo export. `null` if cancelled. */
+  chooseMediaFile(): Promise<{ name: string; path?: string } | null>;
+  /** Saves an export (e.g. B-roll CSV or timeline XML) to disk in the Mac app, or downloads it in the browser demo. */
   saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
+  /** Exports a CapCut-ready folder of numbered clip links + shot-map.txt in script order. */
+  exportCapCutFolder(pieceId: ID): Promise<{ saved: boolean; path?: string; count: number }>;
+  /** Prints an HTML document using Electron's native print dialog (or window.print in the browser demo). */
+  printHtml(title: string, html: string): Promise<void>;
   keepTake(shotId: ID, takeId: ID): Promise<void>;
   setReminders(pieceId: ID): Promise<void>;
   markPosted(outputId: ID): Promise<void>;
@@ -170,8 +176,8 @@ export interface CdeApi {
   makeShotList(pieceId: ID): Promise<AgentChange>;
   /** The teaser fix: reword the early post and add a task for the link (save_draft). */
   fixLinkOrder(outputId: ID): Promise<AgentChange>;
-  /** "Paste a screenshot": the agent reads the 48-hour numbers (enter_results). Simulated in phase 1. */
-  readScreenshot(pieceId: ID): Promise<AgentChange>;
+  /** "Paste a screenshot": the agent reads the 48-hour numbers (enter_results). Uses real vision in the Mac app, simulated in browser demo. */
+  readScreenshot(pieceId: ID, filePath?: string): Promise<AgentChange | null>;
 
   /** Sends a line's comment to the agent; its reply is a suggested edit on that line. */
   sendComment(pieceId: ID, blockId: ID, commentId: ID): Promise<void>;

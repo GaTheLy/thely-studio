@@ -15,7 +15,11 @@ export interface CdeServiceOptions {
   agentDelay?: [number, number];
   getLocalApiStatus?: () => LocalApiStatus;
   chooseFolder?: CdeApi['chooseFolder'];
+  chooseMediaFile?: CdeApi['chooseMediaFile'];
   saveExport?: CdeApi['saveExport'];
+  exportCapCutFolder?: CdeApi['exportCapCutFolder'];
+  printHtml?: CdeApi['printHtml'];
+  prepareScreenshot?: (droppedPath?: string) => Promise<string | null>;
   agentProvider?: AgentProvider;
   providerRegistry?: ProviderRegistry;
 }
@@ -33,7 +37,11 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   const store: SqliteStore = createSqliteStore(opts.dbPath ?? ':memory:', opts.initial ?? 'empty');
   let statusProvider = opts.getLocalApiStatus;
   let folderPicker = opts.chooseFolder;
+  let mediaFilePicker = opts.chooseMediaFile;
   let exportSaver = opts.saveExport;
+  let capCutExporter = opts.exportCapCutFolder;
+  let htmlPrinter = opts.printHtml;
+  let screenshotPreparer = opts.prepareScreenshot;
   let registry: ProviderRegistry | undefined =
     opts.providerRegistry ?? (opts.agentProvider ? createProviderRegistry({ claude: opts.agentProvider }) : undefined);
 
@@ -69,10 +77,23 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       if (!folderPicker) throw new Error('Folder picker is not available.');
       return folderPicker(kind);
     },
+    chooseMediaFile: () => {
+      if (!mediaFilePicker) throw new Error('File picker is not available.');
+      return mediaFilePicker();
+    },
     saveExport: (file) => {
       if (!exportSaver) throw new Error('Export saving is not available.');
       return exportSaver(file);
     },
+    exportCapCutFolder: (pieceId) => {
+      if (!capCutExporter) throw new Error('CapCut folder export is only available in the Mac app.');
+      return capCutExporter(pieceId);
+    },
+    printHtml: (title, html) => {
+      if (!htmlPrinter) throw new Error('Printing is not available.');
+      return htmlPrinter(title, html);
+    },
+    prepareScreenshot: (droppedPath) => (screenshotPreparer ? screenshotPreparer(droppedPath) : Promise.resolve(null)),
     checkResearch: () => checkTopicsNow(store),
   });
 
@@ -97,9 +118,20 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     setLocalApiStatusProvider(fn: () => LocalApiStatus) {
       statusProvider = fn;
     },
-    setFileHandlers(handlers: { chooseFolder: CdeApi['chooseFolder']; saveExport: CdeApi['saveExport'] }) {
+    setFileHandlers(handlers: {
+      chooseFolder: CdeApi['chooseFolder'];
+      chooseMediaFile?: CdeApi['chooseMediaFile'];
+      saveExport: CdeApi['saveExport'];
+      exportCapCutFolder?: CdeApi['exportCapCutFolder'];
+      printHtml?: CdeApi['printHtml'];
+      prepareScreenshot?: (droppedPath?: string) => Promise<string | null>;
+    }) {
       folderPicker = handlers.chooseFolder;
+      mediaFilePicker = handlers.chooseMediaFile;
       exportSaver = handlers.saveExport;
+      capCutExporter = handlers.exportCapCutFolder;
+      htmlPrinter = handlers.printHtml;
+      screenshotPreparer = handlers.prepareScreenshot;
     },
     setAgentProvider(next: AgentProvider | undefined) {
       registry = next ? createProviderRegistry({ claude: next }) : undefined;

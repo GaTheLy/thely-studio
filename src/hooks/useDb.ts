@@ -237,7 +237,8 @@ export const useMarkPosted = () =>
   );
 export const useEnterResult = () => useMutation({ mutationFn: (r: Db['results'][string]) => api.enterResult(r) });
 export const useFixLinkOrder = () => useAgentButton((outputId: ID) => api.fixLinkOrder(outputId));
-export const useReadScreenshot = () => useAgentButton((pieceId: ID) => api.readScreenshot(pieceId));
+export const useReadScreenshot = () =>
+  useAgentButton((v: { pieceId: ID; filePath?: string }) => api.readScreenshot(v.pieceId, v.filePath));
 
 // Workspace and first run (M7)
 export const useUpsertTopic = () => useMutation({ mutationFn: (t: Parameters<typeof api.upsertTopic>[0]) => api.upsertTopic(t) });
@@ -252,5 +253,8 @@ export const useLinkClip = () => useMutation({ mutationFn: (v: { shotId: ID; fil
 export const useUnlinkTake = () => useMutation({ mutationFn: (v: { shotId: ID; takeId: ID }) => api.unlinkTake(v.shotId, v.takeId) });
 export const useMatchFiles = () => useMutation({ mutationFn: (pieceId: ID) => api.matchFiles(pieceId) });
 export const useChooseFolder = () => useMutation({ mutationFn: (kind: 'video' | 'photo') => api.chooseFolder(kind) });
+export const useChooseMediaFile = () => useMutation({ mutationFn: () => api.chooseMediaFile() });
 export const useSaveExport = () =>
   useMutation({ mutationFn: (file: { filename: string; mime: string; content: string }) => api.saveExport(file) });
+export const useExportCapCutFolder = () => useMutation({ mutationFn: (pieceId: ID) => api.exportCapCutFolder(pieceId) });
+export const usePrintHtml = () => useMutation({ mutationFn: (v: { title: string; html: string }) => api.printHtml(v.title, v.html) });

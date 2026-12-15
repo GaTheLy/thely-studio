@@ -127,6 +127,10 @@ export interface CdeApi {
   deleteTopic(id: ID): Promise<void>;
   /** Checks all research topics' feeds now and saves any new finds (zero AI tokens). */
   checkResearch(): Promise<ResearchCheckResult>;
+  /** Dismisses one find from Ideas > Finds. */
+  deleteFind(id: ID): Promise<void>;
+  /** Removes every find not linked to an idea or piece. Returns how many were cleared. */
+  clearUnusedFinds(): Promise<number>;
   /** Saves the first-run answers in one go and marks first run done; `null` is "Skip for now". */
   finishFirstRun(answers: FirstRunAnswers | null): Promise<void>;
 

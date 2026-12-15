@@ -224,6 +224,36 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     }
 
     case 'suggest_ideas': {
+      // Interactive pitch card in chat: nothing enters the Ideas bank until the creator clicks Save.
+      if (Array.isArray(body.pitches) && body.pitches.length > 0) {
+        const items = body.pitches
+          .map((raw) => {
+            if (!raw || typeof raw !== 'object') return null;
+            const o = raw as Record<string, unknown>;
+            const pTitle = typeof o.title === 'string' ? o.title.trim() : '';
+            if (!pTitle) return null;
+            const angle = typeof o.angle === 'string' ? o.angle.trim() : '';
+            const suggestedFormat = isFormat(o.suggestedFormat) ? o.suggestedFormat : undefined;
+            return { id: newId('pitch'), title: pTitle, angle, ...(suggestedFormat ? { suggestedFormat } : {}) };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+        if (items.length === 0) throw new Error('suggest_ideas pitches must include at least one { title, angle }.');
+        const msgId = newId('msg');
+        const thread = customThread ?? 'ideas';
+        store.write((tx) => {
+          tx.put('messages', msgId, {
+            id: msgId,
+            thread,
+            role: 'agent',
+            text: `Here are ${items.length} ${items.length === 1 ? 'idea' : 'ideas'}. Talk through any of them, or save the ones you want to keep.`,
+            changeIds: [],
+            pitches: items,
+            at: serviceNow(store),
+          });
+        });
+        return { data: { messageId: msgId, count: items.length } };
+      }
+
       const title = typeof body.title === 'string' ? body.title.trim() : '';
       if (title) {
         const format = isFormat(body.suggestedFormat) ? body.suggestedFormat : 'short';

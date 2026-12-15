@@ -59,7 +59,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
             const prevUser = list[i - 1]?.role === 'user' ? list[i - 1]?.text : undefined;
             const retryPrompt =
               i === list.length - 1 && m.role === 'agent'
-                ? m.failedPrompt ?? (/^Error:/i.test(m.text.trim()) ? prevUser : undefined)
+                ? m.failedPrompt ?? (/^Error:/i.test(m.text.trim()) || m.text.trim() === 'No reply received.' ? prevUser : undefined)
                 : undefined;
             return (
               <div key={m.id} id={m.id} className="flex flex-col gap-5">

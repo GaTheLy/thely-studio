@@ -65,6 +65,11 @@ export interface ProviderKeyStatus {
   masked?: string;
 }
 
+export interface ProviderFullStatus {
+  cli: { installed: boolean; signedIn: boolean; detail: string };
+  apiKey: ProviderKeyStatus;
+}
+
 export interface ConnectionTestResult {
   ok: boolean;
   detail: string;
@@ -242,6 +247,7 @@ export interface CdeApi {
   // dev & local API status
   getLocalApiStatus(): Promise<LocalApiStatus>;
   getAgentStatus(): Promise<AgentStatus>;
+  getAllProviderStatuses(): Promise<Record<AgentProviderId, ProviderFullStatus>>;
   getProviderKeyStatus(provider: AgentProviderId): Promise<ProviderKeyStatus>;
   saveProviderApiKey(provider: AgentProviderId, apiKey: string): Promise<ProviderKeyStatus>;
   clearProviderApiKey(provider: AgentProviderId): Promise<void>;

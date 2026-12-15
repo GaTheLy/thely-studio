@@ -1,6 +1,6 @@
 import { isCdeCallMethod } from '../../src/api/bridge';
 import { createMockApi } from '../../src/api/mock';
-import type { AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderKeyStatus } from '../../src/api/types';
+import type { AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderFullStatus, ProviderKeyStatus } from '../../src/api/types';
 import type { AgentProviderId } from '../../src/domain/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { testDirectApiConnection } from './agent/directApiProvider';
@@ -66,13 +66,15 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     now: () => serviceNow(store),
     getLocalApiStatus: () => statusProvider?.() ?? { running: false, toolCount: AGENT_TOOLS.length },
     getAgentStatus: async (): Promise<AgentStatus> => {
-      const { provider, mode, signedIn } = store.read().settings.agent;
-      if (registry) return registry.checkStatus(provider, mode);
+      const { provider, mode, modes, signedIn } = store.read().settings.agent;
+      const activeId = provider ?? 'claude';
+      const effectiveMode = modes?.[activeId] ?? mode;
+      if (registry) return registry.checkStatus(activeId, effectiveMode);
       return {
         provider: 'mock',
         installed: true,
         signedIn,
-        mode,
+        mode: effectiveMode,
         detail: 'Running the scripted offline agent (CDE_AGENT=mock).',
       };
     },
@@ -80,12 +82,13 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       if (!registry) return undefined;
       const active = registry;
       return (thread, text, onActivity) => {
-        const { provider, mode, models, effort } = store.read().settings.agent;
+        const { provider, mode, modes, models, effort } = store.read().settings.agent;
         const activeId = provider ?? 'claude';
+        const effectiveMode = modes?.[activeId] ?? mode;
         return active.runTurn(activeId, {
           thread,
           prompt: text,
-          mode,
+          mode: effectiveMode,
           model: models?.[activeId],
           effort,
           onActivity,
@@ -93,6 +96,25 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       };
     },
     stopRealAgent: (thread) => registry?.stop(thread),
+    getAllProviderStatuses: async (): Promise<Record<AgentProviderId, ProviderFullStatus>> => {
+      const ids: AgentProviderId[] = ['claude', 'codex', 'antigravity'];
+      const entries = await Promise.all(
+        ids.map(async (id): Promise<[AgentProviderId, ProviderFullStatus]> => {
+          const cliStatus = registry
+            ? await registry.checkStatus(id, 'plan')
+            : { provider: id, installed: false, signedIn: false, mode: 'plan' as const, detail: 'Offline mock mode.' };
+          const source = keyStore ? keyStore.getSource(id) : 'none';
+          return [
+            id,
+            {
+              cli: { installed: cliStatus.installed, signedIn: cliStatus.signedIn, detail: cliStatus.detail },
+              apiKey: { hasKey: source !== 'none', source, masked: keyStore?.maskedKey(id) },
+            },
+          ];
+        }),
+      );
+      return Object.fromEntries(entries) as Record<AgentProviderId, ProviderFullStatus>;
+    },
     getProviderKeyStatus: async (provider: AgentProviderId): Promise<ProviderKeyStatus> => {
       if (!keyStore) return { hasKey: false, source: 'none' };
       const source = keyStore.getSource(provider);
@@ -102,9 +124,13 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       if (!keyStore) throw new Error('Keychain storage is only available in the Mac app.');
       keyStore.setKey(provider, apiKey);
       store.write((tx) => {
+        const prev = tx.db.settings.agent;
         tx.db.settings = {
           ...tx.db.settings,
-          agent: { ...tx.db.settings.agent, provider, mode: 'api-key', signedIn: true },
+          agent: {
+            ...prev,
+            modes: { ...(prev.modes ?? {}), [provider]: 'api-key' },
+          },
         };
       });
       return { hasKey: true, source: 'keychain', masked: keyStore.maskedKey(provider) };
@@ -113,19 +139,18 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       keyStore?.deleteKey(provider);
     },
     testProviderConnection: async (provider: AgentProviderId): Promise<ConnectionTestResult> => {
-      const { mode } = store.read().settings.agent;
-      if (mode === 'api-key') {
-        const key = keyStore?.getKey(provider);
-        if (!key) return { ok: false, detail: 'Paste and save an API key first.' };
+      const key = keyStore?.getKey(provider);
+      if (key) {
         return testDirectApiConnection(provider, key);
       }
       if (!registry) return { ok: true, detail: 'Mock agent ready.' };
-      const st = await registry.checkStatus(provider, mode);
+      const st = await registry.checkStatus(provider, 'plan');
       return { ok: st.installed && st.signedIn, detail: st.detail };
     },
     listProviderModels: (provider: AgentProviderId, force?: boolean) => {
-      const { mode } = store.read().settings.agent;
-      return listLiveProviderModels(provider, mode, keyStore, { force });
+      const { mode, modes } = store.read().settings.agent;
+      const effectiveMode = modes?.[provider] ?? mode;
+      return listLiveProviderModels(provider, effectiveMode, keyStore, { force });
     },
     chooseFolder: (kind) => {
       if (!folderPicker) throw new Error('Folder picker is not available.');

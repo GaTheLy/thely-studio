@@ -83,6 +83,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   undoChange: true,
   getLocalApiStatus: true,
   getAgentStatus: true,
+  getAllProviderStatuses: true,
   getProviderKeyStatus: true,
   saveProviderApiKey: true,
   clearProviderApiKey: true,

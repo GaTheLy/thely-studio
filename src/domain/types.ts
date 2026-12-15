@@ -310,6 +310,8 @@ export interface Settings {
   agent: {
     provider?: AgentProviderId;
     mode: 'plan' | 'api-key';
+    /** Per-provider auth preference when a user has both CLI login and an API key configured. */
+    modes?: Partial<Record<AgentProviderId, 'plan' | 'api-key'>>;
     signedIn: boolean;
     /** Optional per-provider model ID ('default' or explicit model name). */
     models?: Partial<Record<AgentProviderId, string>>;

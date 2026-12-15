@@ -1,11 +1,11 @@
 import { isCdeCallMethod } from '../../src/api/bridge';
 import { createMockApi } from '../../src/api/mock';
 import type { CdeApi } from '../../src/api/types';
-import { createJsonStorage } from './jsonStorage';
+import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
 
 export interface CdeServiceOptions {
-  dataFilePath?: string;
-  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  /** Path to the SQLite database file, or ':memory:' in tests. */
+  dbPath?: string;
   initial?: 'seed' | 'empty';
   agentDelay?: [number, number];
 }
@@ -16,13 +16,13 @@ export type IpcCallResult =
 
 /**
  * Main-process backend service.
- * Owns the single Store, domain rules, named tools, and scripted agent.
+ * Owns the single SQLite Store, domain rules, named tools, and scripted agent.
  * Every renderer window (Mac and Phone) calls into this service over IPC.
  */
 export function createCdeService(opts: CdeServiceOptions = {}) {
-  const storage = opts.storage ?? (opts.dataFilePath ? createJsonStorage(opts.dataFilePath) : undefined);
+  const store: SqliteStore = createSqliteStore(opts.dbPath ?? ':memory:', opts.initial ?? 'empty');
   const api: CdeApi = createMockApi({
-    storage,
+    store,
     latency: [0, 0],
     agentDelay: opts.agentDelay,
     initial: opts.initial ?? 'empty',
@@ -42,7 +42,12 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     }
   }
 
-  return { api, dispatch };
+  return {
+    api,
+    store,
+    dispatch,
+    close: () => store.close(),
+  };
 }
 
 export type CdeService = ReturnType<typeof createCdeService>;

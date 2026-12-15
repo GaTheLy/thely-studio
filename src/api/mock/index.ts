@@ -2,7 +2,7 @@ import type { AgentChange, ISODate } from '../../domain/types';
 import type { CdeApi } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
-import { createStore, newId } from './store';
+import { createStore, newId, type Store } from './store';
 import { resolveSlip } from './tools';
 import { setShotList } from './toolsScript';
 import { fixLinkOrder, readScreenshot } from './toolsPublish';
@@ -18,6 +18,8 @@ export interface MockOptions {
   /** ms range before the agent replies. */
   agentDelay?: [number, number];
   today?: ISODate;
+  /** Optional pre-built store (e.g. SQLite in Electron's main process). */
+  store?: Store;
   /** What a brand-new empty storage starts with. Browser demo: 'seed'; Mac app: 'empty'. */
   initial?: 'seed' | 'empty';
 }
@@ -27,7 +29,7 @@ const between = ([lo, hi]: [number, number]) => () => sleep(lo + Math.random() *
 
 export function createMockApi(opts: MockOptions = {}): CdeApi {
   const today = opts.today ?? MOCK_TODAY;
-  const store = createStore(opts.storage, opts.initial);
+  const store = opts.store ?? createStore(opts.storage, opts.initial);
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
   const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });

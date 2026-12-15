@@ -24,22 +24,32 @@ function makeBridge(service: CdeService): CdeBridge {
 }
 
 const tempDirs: string[] = [];
-function tempFile() {
-  const dir = mkdtempSync(join(tmpdir(), 'cde-p2-2-'));
+const services: CdeService[] = [];
+
+function tempDb() {
+  const dir = mkdtempSync(join(tmpdir(), 'cde-ipc-'));
   tempDirs.push(dir);
-  return join(dir, 'cde-data.json');
+  return join(dir, 'cde.sqlite');
+}
+
+function track(s: CdeService) {
+  services.push(s);
+  return s;
 }
 
 afterEach(() => {
+  while (services.length > 0) {
+    services.pop()?.close();
+  }
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop();
     if (dir) rmSync(dir, { recursive: true, force: true });
   }
 });
 
-describe('P2.2 IPC bridge and main-process service', () => {
+describe('IPC bridge and main-process service', () => {
   it('starts empty by default and loads demo data on resetDemo', async () => {
-    const service = createCdeService({ dataFilePath: tempFile(), agentDelay: [0, 0] });
+    const service = track(createCdeService({ dbPath: ':memory:', agentDelay: [0, 0] }));
     const client = createIpcApi(makeBridge(service));
 
     const initial = await client.getSnapshot();
@@ -53,7 +63,7 @@ describe('P2.2 IPC bridge and main-process service', () => {
   });
 
   it('rejects unknown or prototype methods on dispatch', async () => {
-    const service = createCdeService({ dataFilePath: tempFile(), agentDelay: [0, 0] });
+    const service = track(createCdeService({ dbPath: ':memory:', agentDelay: [0, 0] }));
 
     const r1 = await service.dispatch('notARealMethod', []);
     expect(r1).toEqual({ ok: false, error: 'Unknown method: notARealMethod' });
@@ -63,14 +73,14 @@ describe('P2.2 IPC bridge and main-process service', () => {
   });
 
   it('preserves clean creator-facing error messages across the bridge', async () => {
-    const service = createCdeService({ dataFilePath: tempFile(), initial: 'seed', agentDelay: [0, 0] });
+    const service = track(createCdeService({ dbPath: ':memory:', initial: 'seed', agentDelay: [0, 0] }));
     const client = createIpcApi(makeBridge(service));
 
     await expect(client.undoChange('ch-does-not-exist')).rejects.toThrow("Couldn't find that change.");
   });
 
   it('syncs edits and broadcasts DbEvents between Mac and phone windows', async () => {
-    const service = createCdeService({ dataFilePath: tempFile(), initial: 'seed', agentDelay: [0, 0] });
+    const service = track(createCdeService({ dbPath: ':memory:', initial: 'seed', agentDelay: [0, 0] }));
     const mac = createIpcApi(makeBridge(service));
     const phone = createIpcApi(makeBridge(service));
 
@@ -96,15 +106,16 @@ describe('P2.2 IPC bridge and main-process service', () => {
     unsubPhone();
   });
 
-  it('persists writes to the JSON file across service restarts', async () => {
-    const file = tempFile();
-    const s1 = createCdeService({ dataFilePath: file, initial: 'seed', agentDelay: [0, 0] });
+  it('persists writes to SQLite across service restarts', async () => {
+    const file = tempDb();
+    const s1 = createCdeService({ dbPath: file, initial: 'seed', agentDelay: [0, 0] });
     const c1 = createIpcApi(makeBridge(s1));
-    const ideaId = await c1.createIdea({ title: 'Saved in userData JSON' });
+    const ideaId = await c1.createIdea({ title: 'Saved in SQLite' });
+    s1.close();
 
-    const s2 = createCdeService({ dataFilePath: file, initial: 'empty', agentDelay: [0, 0] });
+    const s2 = track(createCdeService({ dbPath: file, initial: 'empty', agentDelay: [0, 0] }));
     const c2 = createIpcApi(makeBridge(s2));
     const snap = await c2.getSnapshot();
-    expect(snap.ideas[ideaId]?.title).toBe('Saved in userData JSON');
+    expect(snap.ideas[ideaId]?.title).toBe('Saved in SQLite');
   });
 });

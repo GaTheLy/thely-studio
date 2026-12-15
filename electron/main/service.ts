@@ -18,6 +18,7 @@ export interface CdeServiceOptions {
   saveExport?: CdeApi['saveExport'];
   exportCapCutFolder?: CdeApi['exportCapCutFolder'];
   printHtml?: CdeApi['printHtml'];
+  prepareScreenshot?: (droppedPath?: string) => Promise<string | null>;
   agentProvider?: AgentProvider;
   providerRegistry?: ProviderRegistry;
 }
@@ -38,6 +39,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   let exportSaver = opts.saveExport;
   let capCutExporter = opts.exportCapCutFolder;
   let htmlPrinter = opts.printHtml;
+  let screenshotPreparer = opts.prepareScreenshot;
   let registry: ProviderRegistry | undefined =
     opts.providerRegistry ?? (opts.agentProvider ? createProviderRegistry({ claude: opts.agentProvider }) : undefined);
 
@@ -85,6 +87,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       if (!htmlPrinter) throw new Error('Printing is not available.');
       return htmlPrinter(title, html);
     },
+    prepareScreenshot: (droppedPath) => (screenshotPreparer ? screenshotPreparer(droppedPath) : Promise.resolve(null)),
     checkResearch: () => checkTopicsNow(store),
   });
 
@@ -114,11 +117,13 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       saveExport: CdeApi['saveExport'];
       exportCapCutFolder?: CdeApi['exportCapCutFolder'];
       printHtml?: CdeApi['printHtml'];
+      prepareScreenshot?: (droppedPath?: string) => Promise<string | null>;
     }) {
       folderPicker = handlers.chooseFolder;
       exportSaver = handlers.saveExport;
       capCutExporter = handlers.exportCapCutFolder;
       htmlPrinter = handlers.printHtml;
+      screenshotPreparer = handlers.prepareScreenshot;
     },
     setAgentProvider(next: AgentProvider | undefined) {
       registry = next ? createProviderRegistry({ claude: next }) : undefined;

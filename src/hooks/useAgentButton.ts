@@ -9,7 +9,7 @@ import { useBase } from './useBase';
  * Its receipt goes in the piece's conversation; on the phone, where that isn't beside the button,
  * a toast also shows it with Undo (rule 3). The Mac's agent panel already shows it, so no toast there.
  */
-export function useAgentButton<V>(fn: (v: V) => Promise<AgentChange>) {
+export function useAgentButton<V>(fn: (v: V) => Promise<AgentChange | null>) {
   const phone = useBase() === '/m';
   const toast = useToast();
   return useMutation({
@@ -18,7 +18,7 @@ export function useAgentButton<V>(fn: (v: V) => Promise<AgentChange>) {
     mutationFn: fn,
     onSuccess: (c) => {
       // api directly, not a mutation hook: the button's component is often gone by the time Undo is pressed.
-      if (phone) toast({ text: `${c.summary}: ${c.detail}`, undo: () => void api.undoChange(c.id).catch((e: Error) => toast({ text: e.message })) });
+      if (phone && c) toast({ text: `${c.summary}: ${c.detail}`, undo: () => void api.undoChange(c.id).catch((e: Error) => toast({ text: e.message })) });
     },
   });
 }

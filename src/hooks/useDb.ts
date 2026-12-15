@@ -237,7 +237,8 @@ export const useMarkPosted = () =>
   );
 export const useEnterResult = () => useMutation({ mutationFn: (r: Db['results'][string]) => api.enterResult(r) });
 export const useFixLinkOrder = () => useAgentButton((outputId: ID) => api.fixLinkOrder(outputId));
-export const useReadScreenshot = () => useAgentButton((pieceId: ID) => api.readScreenshot(pieceId));
+export const useReadScreenshot = () =>
+  useAgentButton((v: { pieceId: ID; filePath?: string }) => api.readScreenshot(v.pieceId, v.filePath));
 
 // Workspace and first run (M7)
 export const useUpsertTopic = () => useMutation({ mutationFn: (t: Parameters<typeof api.upsertTopic>[0]) => api.upsertTopic(t) });

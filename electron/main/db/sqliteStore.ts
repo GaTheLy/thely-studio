@@ -49,7 +49,10 @@ const TABLE_NAMES: TableName[] = [
 
 function resolveMigrationsFolder(): string {
   const currentDir = dirname(fileURLToPath(import.meta.url));
+  const unpackedDir = currentDir.replace('app.asar', 'app.asar.unpacked');
   const candidates = [
+    join(unpackedDir, 'migrations'),
+    join(unpackedDir, '../../electron/main/db/migrations'),
     join(currentDir, 'migrations'),
     join(currentDir, '../../electron/main/db/migrations'),
     join(process.cwd(), 'electron/main/db/migrations'),

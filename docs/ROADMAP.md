@@ -144,9 +144,9 @@ Design: `docs/superpowers/specs/2026-12-15-phase3b-multi-provider-design.md`. Pl
 
 ## Phase 4: research, media, phone
 
-- Research: scheduled source checks (feeds, no AI), plus on-demand research using the agent's web tools. Store only a summary and the link. Pages are treated as data, never as instructions.
-- Media: editor timelines from the kept takes in script order (CapCut, Premiere, Final Cut, Resolve), whisper.cpp transcripts, ffmpeg for cuts and previews, timeline export (OTIO, FCPXML, Premiere XML), a CapCut-friendly folder export, sharp for photo crops.
-- Phone: a React Native (Expo) app redrawing the `/m` screens over the same domain, contract and hooks. It reaches the Mac through an encrypted relay, paired by QR code; drafts and footage stay on the Mac. Push notifications when the agent needs you, a post is due or a shoot starts. Decide then whether phone edits made while the Mac is asleep are queued or refused.
+- **Phase 4a — Real Research (done, 15 Dec 2026):** Design: `docs/superpowers/specs/2026-12-15-phase4a-real-research-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase4a-real-research.md`. Scheduled morning feed checks (RSS, Atom, Reddit JSON, Hacker News, Google News, blog RSS auto-discovery; zero AI tokens) + **Check now** on Finds and Research topics, URL/title deduplication, `lastCheckedAt` on topics, and `<untrusted_finds>` data-only fencing in agent context.
+- **Phase 4b — Media (next):** editor timelines from the kept takes in script order (CapCut, Premiere, Final Cut, Resolve), whisper.cpp transcripts, ffmpeg for cuts and previews, timeline export (OTIO, FCPXML, Premiere XML), a CapCut-friendly folder export, sharp for photo crops.
+- **Phase 4c — Phone (later):** a React Native (Expo) app redrawing the `/m` screens over the same domain, contract and hooks. It reaches the Mac through an encrypted relay, paired by QR code; drafts and footage stay on the Mac. Push notifications when the agent needs you, a post is due or a shoot starts. Decide then whether phone edits made while the Mac is asleep are queued or refused.
 
 ## Phase 5: accounts and posting
 

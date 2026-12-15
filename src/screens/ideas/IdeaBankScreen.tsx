@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { fmtDay } from '../../domain/dates';
@@ -7,8 +7,8 @@ import { filterIdeas, isMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
 import { insights } from '../../domain/insights';
 import type { Db, Idea } from '../../domain/types';
-import { useDb, useToday } from '../../hooks/useDb';
-import { useRemoveList, useRestoreList } from '../../hooks/useIdeas';
+import { useDb, useRestoreRows, useToday } from '../../hooks/useDb';
+import { useRemoveIdea, useRemoveList, useRestoreList } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, ListGroup, LoadError, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
@@ -41,6 +41,8 @@ export function IdeaBankScreen() {
   const [making, setMaking] = useState<string>();
   const removeList = useRemoveList();
   const restore = useRestoreList();
+  const removeIdea = useRemoveIdea();
+  const restoreRows = useRestoreRows();
   const toast = useToast();
 
   if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading ideas" />;
@@ -111,9 +113,27 @@ export function IdeaBankScreen() {
                   ) : <Text as="span" variant="caption" tone="faint">No find yet</Text>}
                 </Td>
                 <Td>
-                  {/* A real button, outside the row's link: it opens Make it, not the idea. */}
+                  {/* Real buttons, outside the row's link: they open Make it or remove the idea, not navigate. */}
                   <div className="flex flex-col items-start gap-1">
-                    <Button size="sm" aria-label={`Make it: "${i.title}"`} onClick={(e) => { e.stopPropagation(); setMaking(i.id); }}>Make it</Button>
+                    <div className="flex items-center gap-1">
+                      <Button size="sm" aria-label={`Make it: "${i.title}"`} onClick={(e) => { e.stopPropagation(); setMaking(i.id); }}>Make it</Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={Trash2}
+                        aria-label={`Remove "${i.title}"`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeIdea.mutate(i.id, {
+                            onSuccess: (rows) =>
+                              toast({
+                                text: `Removed "${i.title}".`,
+                                undo: () => void restoreRows.mutateAsync(rows).catch(() => undefined),
+                              }),
+                          });
+                        }}
+                      />
+                    </div>
                     {i.suggestedFormat && <Text as="span" variant="caption" tone="muted">{FORMAT_NAMES[i.suggestedFormat]} suggested</Text>}
                   </div>
                 </Td>

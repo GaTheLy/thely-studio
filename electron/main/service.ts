@@ -6,6 +6,7 @@ import type { AgentProvider } from './agent/provider';
 import { createProviderRegistry, type ProviderRegistry } from './agent/registry';
 import { serviceNow, serviceToday } from './clock';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
+import { checkTopicsNow } from './research/runner';
 
 export interface CdeServiceOptions {
   /** Path to the SQLite database file, or ':memory:' in tests. */
@@ -72,6 +73,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       if (!exportSaver) throw new Error('Export saving is not available.');
       return exportSaver(file);
     },
+    checkResearch: () => checkTopicsNow(store),
   });
 
   async function dispatch(method: string, args: unknown[]): Promise<IpcCallResult> {

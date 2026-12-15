@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentActivity, AgentStatus } from '../../../src/api/types';
@@ -34,39 +34,57 @@ export function hasAgyCredentials(home: string = homedir()): boolean {
 }
 
 export interface BuildAgyArgsParams {
-  thread: string;
   prompt: string;
-  apiInfoPath: string;
-  mcpScriptPath: string;
   resumeSessionId?: string;
 }
 
-/** Pure CLI argument builder for `agy -p --output-format stream-json` with ephemeral session-only MCP settings. */
-export function buildAgyArgs(params: BuildAgyArgsParams): string[] {
-  const settingsJson = JSON.stringify({
-    mcpServers: {
-      cde: {
-        command: process.execPath,
-        args: [params.mcpScriptPath],
-        env: {
-          ELECTRON_RUN_AS_NODE: '1',
-          CDE_API_INFO: params.apiInfoPath,
-          CDE_THREAD: params.thread,
-          CDE_SILENT_RECEIPTS: '1',
+/**
+ * Writes a workspace-scoped Antigravity plugin inside CDE's isolated agent-workspace
+ * (`.agents/plugins/cde/`) so `agy` discovers the `cde` MCP server without modifying
+ * the user's global `~/.gemini/config/mcp_config.json`.
+ */
+export function writeAgyMcpPlugin(
+  workspaceDir: string,
+  params: { thread: string; apiInfoPath: string; mcpScriptPath: string },
+): void {
+  const pluginDir = join(workspaceDir, '.agents', 'plugins', 'cde');
+  mkdirSync(pluginDir, { recursive: true });
+  writeFileSync(join(pluginDir, 'plugin.json'), JSON.stringify({ name: 'cde' }, null, 2));
+  writeFileSync(
+    join(pluginDir, 'mcp_config.json'),
+    JSON.stringify(
+      {
+        mcpServers: {
+          cde: {
+            command: process.execPath,
+            args: [params.mcpScriptPath],
+            env: {
+              ELECTRON_RUN_AS_NODE: '1',
+              CDE_API_INFO: params.apiInfoPath,
+              CDE_THREAD: params.thread,
+              CDE_SILENT_RECEIPTS: '1',
+            },
+          },
         },
       },
-    },
-  });
+      null,
+      2,
+    ),
+  );
+}
 
+/** Pure CLI argument builder for `agy -p --output-format stream-json --sandbox --mode auto`. */
+export function buildAgyArgs(params: BuildAgyArgsParams): string[] {
   const args = [
     '-p',
     params.prompt,
     '--output-format',
     'stream-json',
     '--sandbox',
+    '--mode',
+    'auto',
+    '--dangerously-skip-permissions',
     '--disable-slash-commands',
-    '--settings',
-    settingsJson,
   ];
   if (params.resumeSessionId) {
     args.push('--resume', params.resumeSessionId);
@@ -105,6 +123,68 @@ export function parseAgyEventLine(line: string): ParsedAgyEvent | null {
     out.sessionId = obj.conversation_id;
   } else if (typeof obj.session_id === 'string' && obj.session_id) {
     out.sessionId = obj.session_id;
+  }
+
+  // Native `agy --output-format stream-json` envelope: { event: "init" | "step_update" | "result", ... }
+  if (typeof obj.event === 'string') {
+    if (obj.event === 'step_update' && obj.step_update && typeof obj.step_update === 'object') {
+      const su = obj.step_update as Record<string, unknown>;
+      if (typeof su.conversation_id === 'string' && su.conversation_id) {
+        out.sessionId = su.conversation_id;
+      }
+      const stepType = typeof su.step_type === 'string' ? su.step_type : '';
+      if (stepType === 'agent_response') {
+        if (typeof su.text_delta === 'string' && su.text_delta.length > 0) {
+          out.text = su.text_delta;
+          out.delta = true;
+          out.activity = { phase: 'writing', label: 'Writing a reply…' };
+        }
+      } else if (stepType.includes('tool') || stepType.includes('mcp')) {
+        const toolName =
+          typeof su.tool_name === 'string'
+            ? su.tool_name
+            : typeof su.name === 'string'
+              ? su.name
+              : stepType;
+        out.activity = activityForTool(toolName);
+      } else if (stepType.includes('think') || stepType.includes('plan')) {
+        out.activity = { phase: 'thinking', label: 'Thinking…' };
+      }
+      return Object.keys(out).length > 0 ? out : null;
+    }
+
+    if (obj.event === 'result' && obj.result && typeof obj.result === 'object') {
+      const res = obj.result as Record<string, unknown>;
+      if (typeof res.conversation_id === 'string' && res.conversation_id) {
+        out.sessionId = res.conversation_id;
+      }
+      if (typeof res.status === 'string' && res.status !== 'SUCCESS') {
+        out.error =
+          typeof res.error === 'string'
+            ? res.error
+            : typeof res.message === 'string'
+              ? res.message
+              : `Antigravity finished with status ${res.status}.`;
+        return out;
+      }
+      if (typeof res.response === 'string' && res.response.trim()) {
+        out.text = res.response.trim();
+        out.activity = { phase: 'writing', label: 'Writing a reply…' };
+      }
+      return Object.keys(out).length > 0 ? out : null;
+    }
+
+    if (obj.event === 'error') {
+      out.error =
+        typeof obj.error === 'string'
+          ? obj.error
+          : typeof obj.message === 'string'
+            ? obj.message
+            : 'Antigravity returned an error.';
+      return out;
+    }
+
+    return Object.keys(out).length > 0 ? out : null;
   }
 
   if (obj.type === 'error' || obj.is_error === true) {
@@ -230,16 +310,19 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
     req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
 
     const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
+    const beforeMessageIds = new Set(Object.keys(opts.store.read().messages));
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
     const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
 
     const execute = (resumeSessionId: string | undefined): Promise<string> =>
       new Promise((resolve, reject) => {
-        const args = buildAgyArgs({
+        writeAgyMcpPlugin(opts.workspaceDir, {
           thread: req.thread,
-          prompt: fullPrompt,
           apiInfoPath: opts.apiInfoPath,
           mcpScriptPath: opts.mcpScriptPath,
+        });
+        const args = buildAgyArgs({
+          prompt: fullPrompt,
           resumeSessionId,
         });
 
@@ -302,6 +385,13 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             reject(new Error(stderr.trim() || `Antigravity exited with code ${code ?? 'unknown'}.`));
             return;
           }
+          const createdNow =
+            Object.keys(opts.store.read().changes).some((id) => !beforeChangeIds.has(id)) ||
+            Object.keys(opts.store.read().messages).some((id) => !beforeMessageIds.has(id));
+          if (!finalText.trim() && !createdNow) {
+            reject(new Error(stderr.trim() || "Antigravity didn't return a reply. Press Retry to try again."));
+            return;
+          }
           resolve(finalText);
         });
       });
@@ -332,11 +422,12 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
     }
 
     const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+    const postedCard = Object.keys(opts.store.read().messages).some((id) => !beforeMessageIds.has(id));
     if (abortController.signal.aborted) {
       return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
     }
     return {
-      text: finalText.trim() || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
+      text: finalText.trim() || (afterChangeIds.length ? 'Done.' : postedCard ? '' : 'No reply received.'),
       changeIds: afterChangeIds,
     };
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMarkdownBlocks } from './markdown';
+import { formatMath, parseMarkdownBlocks } from './markdown';
 
 describe('Markdown block parser', () => {
   it('parses multi-paragraph blockquotes with empty > separator lines', () => {
@@ -44,5 +44,12 @@ describe('Markdown block parser', () => {
 
     const blocks = parseMarkdownBlocks(md);
     expect(blocks.map((b) => b.type)).toEqual(['heading', 'ul', 'ol', 'code', 'hr']);
+  });
+
+  it('formats common LaTeX math expressions into readable Unicode', () => {
+    expect(formatMath('p \\approx n')).toBe('p ≈ n');
+    expect(formatMath('p \\gg n')).toBe('p ≫ n');
+    expect(formatMath('O(n^2) \\le \\epsilon_i')).toBe('O(n²) ≤ εᵢ');
+    expect(formatMath('\\frac{a}{b} \\to \\infty')).toBe('a/b → ∞');
   });
 });

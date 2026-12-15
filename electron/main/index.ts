@@ -9,6 +9,7 @@ import { createProviderRegistry } from './agent/registry';
 import { createFileManager } from './files';
 import { startLocalHttpApi, type LocalHttpApi } from './httpApi';
 import { registerIpc } from './ipc';
+import { startMorningResearchScheduler } from './research/runner';
 import { createCdeService } from './service';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -143,6 +144,7 @@ void app.whenReady().then(async () => {
   const service = createCdeService({ dbPath, initial: 'empty' });
   const files = createFileManager(service.store, { bookmarksPath: join(userData, 'folders.json') });
   service.setFileHandlers({ chooseFolder: files.chooseFolder, saveExport: files.saveExport });
+  const researchScheduler = startMorningResearchScheduler(service.store);
   const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
 
   let httpApi: LocalHttpApi | null = null;
@@ -171,6 +173,7 @@ void app.whenReady().then(async () => {
 
   app.on('will-quit', () => {
     disposeIpc();
+    researchScheduler.close();
     files.close();
     void httpApi?.close();
     service.close();

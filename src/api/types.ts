@@ -39,6 +39,16 @@ export interface LocalApiStatus {
   toolCount: number;
 }
 
+/** Live status of the active AI agent provider (Claude Code in Phase 3; mock in browser demo). */
+export interface AgentStatus {
+  provider: 'claude' | 'mock';
+  installed: boolean;
+  signedIn: boolean;
+  mode: 'plan' | 'api-key';
+  detail: string;
+  executablePath?: string;
+}
+
 /**
  * The only way the UI reads or changes data. Phase 1 is the in-memory mock;
  * the real backend implements the same interface later.
@@ -169,5 +179,6 @@ export interface CdeApi {
 
   // dev & local API status
   getLocalApiStatus(): Promise<LocalApiStatus>;
+  getAgentStatus(): Promise<AgentStatus>;
   resetDemo(mode: 'seed' | 'empty'): Promise<void>;
 }

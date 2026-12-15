@@ -267,6 +267,9 @@ function loadFullDb(orm: DrizzleDb): Db | undefined {
 }
 
 export interface SqliteStore extends Store {
+  getAgentSession(thread: string, provider: string): string | undefined;
+  setAgentSession(thread: string, provider: string, sessionId: string): void;
+  clearAgentSessions(): void;
   close(): void;
 }
 
@@ -406,9 +409,37 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
 
   function reset(mode: 'seed' | 'empty') {
     const next = mode === 'seed' ? seedDb() : emptyDb();
-    sqlite.transaction(() => writeFullDb(orm, next))();
+    sqlite.transaction(() => {
+      writeFullDb(orm, next);
+      orm.delete(schema.agentSessions).run();
+    })();
     db = next;
     emit({ type: 'changed' });
+  }
+
+  function getAgentSession(thread: string, provider: string): string | undefined {
+    const row = orm
+      .select({ sessionId: schema.agentSessions.sessionId, provider: schema.agentSessions.provider })
+      .from(schema.agentSessions)
+      .where(eq(schema.agentSessions.thread, thread))
+      .get();
+    return row && row.provider === provider ? row.sessionId : undefined;
+  }
+
+  function setAgentSession(thread: string, provider: string, sessionId: string) {
+    const updatedAt = new Date().toISOString();
+    orm
+      .insert(schema.agentSessions)
+      .values({ thread, provider, sessionId, updatedAt })
+      .onConflictDoUpdate({
+        target: schema.agentSessions.thread,
+        set: { provider, sessionId, updatedAt },
+      })
+      .run();
+  }
+
+  function clearAgentSessions() {
+    orm.delete(schema.agentSessions).run();
   }
 
   function reload() {
@@ -430,6 +461,9 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
       listeners.add(l);
       return () => listeners.delete(l);
     },
+    getAgentSession,
+    setAgentSession,
+    clearAgentSessions,
     close() {
       sqlite.close();
     },

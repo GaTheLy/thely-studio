@@ -1,7 +1,8 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import type { AgentActivity, AgentStatus } from '../../../src/api/types';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
@@ -25,12 +26,27 @@ export function findAgyExecutable(env: NodeJS.ProcessEnv = process.env): string 
   return undefined;
 }
 
+const execFileAsync = promisify(execFile);
+
 export function hasAgyCredentials(home: string = homedir()): boolean {
   return (
     existsSync(join(home, '.gemini', 'antigravity-cli')) ||
     existsSync(join(home, '.gemini', 'oauth_creds.json')) ||
     existsSync(join(home, '.config', 'agy'))
   );
+}
+
+/** Runs official `agy login --status` (exits 0 when signed in, 1 otherwise). */
+async function checkAgyCliLoggedIn(agyPath: string): Promise<boolean> {
+  try {
+    await execFileAsync(agyPath, ['login', '--status'], {
+      env: buildAgyEnv(),
+      timeout: 4_000,
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export interface BuildAgyArgsParams {
@@ -315,7 +331,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
         detail: 'Google Antigravity CLI (`agy`) not found on this Mac. Install it, then press Check again.',
       };
     }
-    const signedIn = hasAgyCredentials();
+    const signedIn = await checkAgyCliLoggedIn(agyPath);
     return {
       provider: 'antigravity',
       installed: true,
@@ -323,8 +339,8 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
       mode,
       executablePath: agyPath,
       detail: signedIn
-        ? 'You signed in through Antigravity itself. CDE never sees your login.'
-        : 'Signed out. Open Terminal, run `agy login`, then press Check again.',
+        ? 'You signed in through Antigravity itself. TheLy never sees your login.'
+        : 'Signed out. Open Terminal, run `agy login`, then press Recheck.',
     };
   }
 

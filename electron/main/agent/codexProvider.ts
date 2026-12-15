@@ -1,7 +1,8 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import type { AgentActivity, AgentStatus } from '../../../src/api/types';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
@@ -26,11 +27,28 @@ export function findCodexExecutable(env: NodeJS.ProcessEnv = process.env): strin
   return undefined;
 }
 
+const execFileAsync = promisify(execFile);
+
 export function hasCodexCredentials(home: string = homedir(), env: NodeJS.ProcessEnv = process.env): boolean {
   return (
     Boolean(env['OPENAI_API_KEY']?.trim()) ||
     existsSync(join(home, '.codex', 'auth.json'))
   );
+}
+
+/** Runs official `codex login status` to verify live CLI login state. */
+async function checkCodexCliLoggedIn(codexPath: string): Promise<boolean> {
+  try {
+    const { stdout, stderr } = await execFileAsync(codexPath, ['login', 'status'], {
+      env: buildCodexEnv(),
+      timeout: 4_000,
+    });
+    const combined = `${stdout}\n${stderr}`;
+    if (/not logged in|logged out/i.test(combined)) return false;
+    return /logged in/i.test(combined);
+  } catch {
+    return false;
+  }
 }
 
 export interface BuildCodexArgsParams {
@@ -172,7 +190,7 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
         detail: 'OpenAI Codex CLI not found on this Mac. Install it, then press Check again.',
       };
     }
-    const signedIn = hasCodexCredentials();
+    const signedIn = await checkCodexCliLoggedIn(codexPath);
     return {
       provider: 'codex',
       installed: true,
@@ -180,8 +198,8 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
       mode,
       executablePath: codexPath,
       detail: signedIn
-        ? 'You signed in through Codex itself. CDE never sees your login.'
-        : 'Signed out. Open Terminal, run `codex login`, then press Check again.',
+        ? 'You signed in through Codex itself. TheLy never sees your login.'
+        : 'Signed out. Open Terminal, run `codex login`, then press Recheck.',
     };
   }
 

@@ -1,16 +1,31 @@
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, KeyRound, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AGENT_PROVIDERS, AGENT_TOOLS } from '../../domain/workspace';
 import type { AgentProviderId, Settings } from '../../domain/types';
-import { useAgentStatus, useLocalApiStatus, useResetDemo, useUpdateSettings } from '../../hooks/useDb';
+import {
+  useAgentStatus,
+  useClearProviderApiKey,
+  useLocalApiStatus,
+  useProviderKeyStatus,
+  useResetDemo,
+  useSaveProviderApiKey,
+  useTestProviderConnection,
+  useUpdateSettings,
+} from '../../hooks/useDb';
 import { FootageSection, PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
-import { Button, DecisionCard, DecisionGroup, ListGroup, Section, Text, Toggle } from '../../ui';
+import { Button, DecisionCard, DecisionGroup, Input, ListGroup, Section, Text, Toggle } from '../../ui';
+
+const KEY_HELP: Record<AgentProviderId, { placeholder: string; consoleUrl: string; consoleLabel: string }> = {
+  claude: { placeholder: 'sk-ant-…', consoleUrl: 'https://console.anthropic.com/settings/keys', consoleLabel: 'console.anthropic.com' },
+  codex: { placeholder: 'sk-…', consoleUrl: 'https://platform.openai.com/api-keys', consoleLabel: 'platform.openai.com' },
+  antigravity: { placeholder: 'AIza…', consoleUrl: 'https://aistudio.google.com/apikey', consoleLabel: 'aistudio.google.com' },
+};
 
 /**
- * Setting CDE up, once: how the agent runs and its sign-in, the paired phone, where footage
- * lives, and (folded away, rule 14) the developer details.
+ * Setting CDE up, once: how the agent runs and its sign-in (CLI plan OR zero-terminal API key),
+ * the paired phone, where footage lives, and (folded away, rule 14) the developer details.
  */
 export function SetupTab({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
@@ -20,15 +35,27 @@ export function SetupTab({ settings }: { settings: Settings }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [advanced, setAdvanced] = useState(false);
+  const [draftKey, setDraftKey] = useState('');
+  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
   const { agent, advanced: adv } = settings;
   const activeProvider: AgentProviderId = agent.provider ?? 'claude';
+  const keyStatus = useProviderKeyStatus(activeProvider);
+  const saveKey = useSaveProviderApiKey();
+  const clearKey = useClearProviderApiKey();
+  const testConn = useTestProviderConnection();
   const realAgent = agentStatus.data != null && agentStatus.data.provider !== 'mock';
+  const help = KEY_HELP[activeProvider];
 
-  const switchProvider = (provider: AgentProviderId) =>
+  const switchProvider = (provider: AgentProviderId) => {
+    setDraftKey('');
+    setTestResult(null);
     update.mutate({ agent: { ...agent, provider } }, { onSuccess: () => void agentStatus.refetch() });
+  };
 
-  const switchMode = (mode: 'plan' | 'api-key') =>
+  const switchMode = (mode: 'plan' | 'api-key') => {
+    setTestResult(null);
     update.mutate({ agent: { ...agent, mode } }, { onSuccess: () => void agentStatus.refetch() });
+  };
 
   const recheck = () =>
     void agentStatus.refetch().then((res) => {
@@ -36,6 +63,30 @@ export function SetupTab({ settings }: { settings: Settings }) {
         update.mutate({ agent: { ...agent, signedIn: res.data.signedIn } });
       }
     });
+
+  const onSaveKey = () => {
+    const trimmed = draftKey.trim();
+    if (!trimmed) return;
+    setTestResult(null);
+    saveKey.mutate(
+      { provider: activeProvider, apiKey: trimmed },
+      {
+        onSuccess: () => {
+          setDraftKey('');
+          toast({ text: 'API key encrypted and saved in macOS Keychain.' });
+        },
+        onError: (err) => setTestResult({ ok: false, detail: err instanceof Error ? err.message : "Couldn't save key." }),
+      },
+    );
+  };
+
+  const onTest = () => {
+    setTestResult(null);
+    testConn.mutate(activeProvider, {
+      onSuccess: (res) => setTestResult(res),
+      onError: (err) => setTestResult({ ok: false, detail: err instanceof Error ? err.message : 'Connection failed.' }),
+    });
+  };
 
   return (
     <div className="flex max-w-ideas flex-col gap-10">
@@ -53,32 +104,105 @@ export function SetupTab({ settings }: { settings: Settings }) {
             />
           ))}
         </DecisionGroup>
-        {activeProvider === 'claude' && (
-          <DecisionGroup legend="CDE runs your own Claude Code. Which way do you pay for it?">
-            <DecisionCard name="agent-mode" value="plan" checked={agent.mode === 'plan'} onChange={() => switchMode('plan')} title="Your Claude plan" consequence="Uses the Claude subscription you already have. Nothing extra to set up." />
-            <DecisionCard name="agent-mode" value="api-key" checked={agent.mode === 'api-key'} onChange={() => switchMode('api-key')} title="API key" consequence="Pay per use. You set ANTHROPIC_API_KEY in your shell or Claude Code; CDE never stores it." />
-          </DecisionGroup>
+        <DecisionGroup legend="How do you want to connect? CDE never adds markup or sells credits—you use your own AI directly.">
+          <DecisionCard
+            name="agent-mode"
+            value="api-key"
+            checked={agent.mode === 'api-key'}
+            onChange={() => switchMode('api-key')}
+            title="API key (no terminal needed)"
+            consequence="Paste your own key once. Encrypted in macOS Keychain; works immediately with no CLI install."
+          />
+          <DecisionCard
+            name="agent-mode"
+            value="plan"
+            checked={agent.mode === 'plan'}
+            onChange={() => switchMode('plan')}
+            title="Your subscription / CLI plan"
+            consequence="Uses your existing Claude Code, Codex, or Antigravity CLI sign-in on this Mac."
+          />
+        </DecisionGroup>
+
+        {agent.mode === 'api-key' ? (
+          <ListGroup>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <KeyRound className="size-4 text-ink-muted" />
+                  <Text as="span" variant="small">
+                    {keyStatus.data?.hasKey
+                      ? `Key ready (${keyStatus.data.source === 'keychain' ? 'macOS Keychain' : 'environment'}): ${keyStatus.data.masked ?? 'saved'}`
+                      : 'No API key saved yet.'}
+                  </Text>
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" icon={CheckCircle2} disabled={testConn.isPending || !keyStatus.data?.hasKey} onClick={onTest}>
+                    {testConn.isPending ? 'Testing…' : 'Test connection'}
+                  </Button>
+                  {keyStatus.data?.source === 'keychain' && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={Trash2}
+                      disabled={clearKey.isPending}
+                      onClick={() => clearKey.mutate(activeProvider, { onSuccess: () => { setTestResult(null); toast({ text: 'Removed saved API key.' }); } })}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    type="password"
+                    aria-label="API key"
+                    placeholder={`Paste new key (${help.placeholder})`}
+                    value={draftKey}
+                    onChange={(e) => setDraftKey(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && draftKey.trim()) onSaveKey(); }}
+                  />
+                </div>
+                <Button size="sm" variant="primary" disabled={!draftKey.trim() || saveKey.isPending} onClick={onSaveKey}>
+                  {saveKey.isPending ? 'Saving…' : 'Save key'}
+                </Button>
+              </div>
+              {testResult && (
+                <Text variant="small" tone={testResult.ok ? 'default' : 'secondary'}>
+                  {testResult.ok ? '✓ ' : '✗ '}{testResult.detail}
+                </Text>
+              )}
+              <Text variant="caption" tone="muted">
+                Get your own key from{' '}
+                <a href={help.consoleUrl} target="_blank" rel="noreferrer" className="underline">
+                  {help.consoleLabel}
+                </a>
+                . Stored encrypted in your Mac's Keychain—never sent anywhere except the provider you chose.
+              </Text>
+            </div>
+          </ListGroup>
+        ) : (
+          <ListGroup>
+            <div className="flex items-center justify-between gap-4">
+              <Text variant="small" tone="secondary">
+                {realAgent && agentStatus.data
+                  ? agentStatus.data.detail
+                  : agent.signedIn
+                    ? 'You signed in through the CLI itself. CDE never sees your login.'
+                    : 'Signed out. Sign in through your CLI once; CDE picks it up automatically.'}
+              </Text>
+              {realAgent ? (
+                <Button size="sm" disabled={agentStatus.isFetching} onClick={recheck}>
+                  {agentStatus.isFetching ? 'Checking…' : 'Check again'}
+                </Button>
+              ) : agent.signedIn ? (
+                <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: false } })}>Sign out</Button>
+              ) : (
+                <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: true } })}>I've signed in</Button>
+              )}
+            </div>
+          </ListGroup>
         )}
-        <ListGroup>
-          <div className="flex items-center justify-between gap-4">
-            <Text variant="small" tone="secondary">
-              {realAgent && agentStatus.data
-                ? agentStatus.data.detail
-                : agent.signedIn
-                  ? 'You signed in through Claude Code itself. CDE never sees your login.'
-                  : 'Signed out. Open Claude Code and sign in there; CDE picks it up.'}
-            </Text>
-            {realAgent ? (
-              <Button size="sm" disabled={agentStatus.isFetching} onClick={recheck}>
-                {agentStatus.isFetching ? 'Checking…' : 'Check again'}
-              </Button>
-            ) : agent.signedIn ? (
-              <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: false } })}>Sign out</Button>
-            ) : (
-              <Button size="sm" onClick={() => update.mutate({ agent: { ...agent, signedIn: true } })}>I've signed in</Button>
-            )}
-          </div>
-        </ListGroup>
       </Section>
 
       <PhoneSection settings={settings} />
@@ -103,7 +227,7 @@ export function SetupTab({ settings }: { settings: Settings }) {
                 ) : (
                   <>
                     <Text variant="small" mono>cde-mcp · {AGENT_TOOLS.length} tools · stdio</Text>
-                    <Text variant="caption" tone="muted">The MCP server Claude Code calls to change your data. In this demo the agent is scripted, so it isn't running.</Text>
+                    <Text variant="caption" tone="muted">The MCP server the CLI agent calls to change your data. In this demo the agent is scripted, so it isn't running.</Text>
                   </>
                 )}
               </div>

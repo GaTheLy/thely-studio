@@ -86,16 +86,18 @@ export function suggestEdits(store: Store, pieceId: ID, edits: { blockId: ID; te
   );
 }
 
-/** propose_variations for the hook: options under the hook line; the current one first and picked. */
+/** propose_variations for the hook: stores options on the script (works on empty drafts too). */
 export function proposeHooks(store: Store, pieceId: ID, options: string[]): AgentChange {
   const script = readScript(store, pieceId);
   const hook = hookBlock(script.blocks);
-  if (!hook) throw new Error('There is no hook line yet. Write one first.');
-  const texts = [hook.audio, ...options.filter((o) => o !== hook.audio)].slice(0, 3);
+  const texts = hook
+    ? [hook.audio, ...options.filter((o) => o !== hook.audio)].slice(0, 3)
+    : options.filter((o) => o.trim().length > 0).slice(0, 3);
+  if (texts.length === 0) throw new Error('Provide at least one hook option.');
   return must(
     store.write(
-      (tx) => tx.put('scripts', pieceId, { ...script, hookOptions: texts.map((text, i) => ({ id: newId('hk'), text, selected: i === 0 })) }),
-      { tool: 'propose_variations', summary: store.read().pieces[pieceId]?.title ?? 'Script', detail: `${count(texts.length - 1, 'hook option')}`, target: { kind: 'script', id: pieceId } },
+      (tx) => tx.put('scripts', pieceId, { ...script, hookOptions: texts.map((text, i) => ({ id: newId('hk'), text, selected: Boolean(hook) && i === 0 })) }),
+      { tool: 'propose_variations', summary: store.read().pieces[pieceId]?.title ?? 'Script', detail: `${count(hook ? texts.length - 1 : texts.length, 'hook option')}`, target: { kind: 'script', id: pieceId } },
     ).change,
   );
 }

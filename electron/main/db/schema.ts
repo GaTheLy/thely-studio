@@ -116,6 +116,19 @@ export const ideaLists = sqliteTable('idea_lists', {
   data: text('data').notNull(),
 });
 
+export const voiceExamples = sqliteTable(
+  'voice_examples',
+  {
+    id: text('id').primaryKey(),
+    pieceId: text('piece_id').notNull(),
+    format: text('format').notNull(),
+    pillarId: text('pillar_id'),
+    kind: text('kind').notNull(),
+    data: text('data').notNull(),
+  },
+  (t) => [index('voice_examples_piece_id_idx').on(t.pieceId), index('voice_examples_format_idx').on(t.format)],
+);
+
 export const agentChanges = sqliteTable(
   'agent_changes',
   {

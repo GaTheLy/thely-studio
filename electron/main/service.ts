@@ -55,7 +55,8 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     getRealAgentRunner: () => {
       if (!provider) return undefined;
       const active = provider;
-      return (thread, text) => active.runTurn({ thread, prompt: text, mode: store.read().settings.agent.mode });
+      return (thread, text, onActivity) =>
+        active.runTurn({ thread, prompt: text, mode: store.read().settings.agent.mode, onActivity });
     },
     stopRealAgent: (thread) => provider?.stop(thread),
     chooseFolder: (kind) => {

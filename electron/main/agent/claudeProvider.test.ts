@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AGENT_TOOLS } from '../../../src/domain/workspace';
 import { createSqliteStore, type SqliteStore } from '../db/sqliteStore';
 import { createCdeService, type CdeService } from '../service';
+import { activityForTool } from './activity';
 import {
   buildClaudeEnv,
   buildClaudeQueryOptions,
@@ -56,13 +57,16 @@ describe('P3.3 AgentProvider and ClaudeProvider', () => {
       thread: 'board',
       mode: 'plan',
       systemPrompt: 'Hello',
+      workspaceDir: '/tmp/cde-agent-workspace',
       apiInfoPath: '/tmp/api.json',
-      mcpScriptPath: '/app/out/main/mcp.js',
+      mcpScriptPath: '/app/out/main/mcp.mjs',
       resumeSessionId: 'sess-123',
       claudePath: '/opt/homebrew/bin/claude',
       abortController: new AbortController(),
     });
 
+    expect(opts.cwd).toBe('/tmp/cde-agent-workspace');
+    expect(opts.settingSources).toEqual([]);
     expect(opts.resume).toBe('sess-123');
     expect(opts.pathToClaudeCodeExecutable).toBe('/opt/homebrew/bin/claude');
     expect(opts.permissionMode).toBe('dontAsk');
@@ -70,10 +74,13 @@ describe('P3.3 AgentProvider and ClaudeProvider', () => {
     expect(opts.disallowedTools).toEqual(CLAUDE_DISALLOWED_TOOLS);
     const cdeMcp = opts.mcpServers?.['cde'] as { command: string; args: string[]; env: Record<string, string> };
     expect(cdeMcp.command).toBe(process.execPath);
-    expect(cdeMcp.args).toEqual(['/app/out/main/mcp.js']);
+    expect(cdeMcp.args).toEqual(['/app/out/main/mcp.mjs']);
     expect(cdeMcp.env['ELECTRON_RUN_AS_NODE']).toBe('1');
     expect(cdeMcp.env['CDE_API_INFO']).toBe('/tmp/api.json');
     expect(cdeMcp.env['CDE_THREAD']).toBe('board');
+
+    expect(activityForTool('mcp__cde__reschedule')).toEqual({ phase: 'tool', label: 'Moving a post…' });
+    expect(activityForTool('WebSearch')).toEqual({ phase: 'tool', label: 'Searching the web…' });
   });
 
   it('strips ANTHROPIC_API_KEY in plan mode and keeps it in api-key mode', () => {

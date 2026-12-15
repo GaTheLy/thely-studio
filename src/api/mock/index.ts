@@ -1,6 +1,6 @@
 import type { AgentChange, ISODate, ISODateTime } from '../../domain/types';
 import { AGENT_TOOLS } from '../../domain/workspace';
-import type { AgentStatus, CdeApi, LocalApiStatus } from '../types';
+import type { AgentActivity, AgentStatus, CdeApi, LocalApiStatus } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -29,7 +29,7 @@ export interface MockOptions {
   /** Optional status provider for the real agent (Mac app only). */
   getAgentStatus?: () => Promise<AgentStatus>;
   /** Optional real agent turn runner (Mac app only; returns undefined to fall back to scripted mock). */
-  getRealAgentRunner?: () => ((thread: string, text: string) => Promise<{ text: string; changeIds: string[] }>) | undefined;
+  getRealAgentRunner?: () => ((thread: string, text: string, onActivity: (a: AgentActivity) => void) => Promise<{ text: string; changeIds: string[] }>) | undefined;
   /** Optional real agent stop handler. */
   stopRealAgent?: (thread: string) => void;
   /** Optional native folder picker override (Electron main process). */
@@ -159,8 +159,11 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (runner) {
         void (async () => {
           store.emit({ type: 'agent', thread, state: 'working' });
+          store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label: 'Thinking…' } });
           try {
-            const reply = await runner(thread, text);
+            const reply = await runner(thread, text, (activity) => {
+              store.emit({ type: 'activity', thread, activity });
+            });
             if (reply.text || reply.changeIds.length) {
               store.write((tx) => {
                 const id = newId('msg');
@@ -174,6 +177,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
               tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], at: getNow() });
             });
           } finally {
+            store.emit({ type: 'activity', thread, activity: null });
             store.emit({ type: 'agent', thread, state: 'idle' });
           }
         })();

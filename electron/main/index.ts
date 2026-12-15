@@ -155,7 +155,8 @@ void app.whenReady().then(async () => {
   // Use real ClaudeProvider unless offline testing with CDE_AGENT=mock.
   if (process.env['CDE_AGENT'] !== 'mock') {
     const mcpScriptPath = join(currentDir, 'mcp.mjs').replace('app.asar', 'app.asar.unpacked');
-    service.setAgentProvider(createClaudeProvider({ store: service.store, apiInfoPath, mcpScriptPath }));
+    const workspaceDir = join(userData, 'agent-workspace');
+    service.setAgentProvider(createClaudeProvider({ store: service.store, workspaceDir, apiInfoPath, mcpScriptPath }));
   }
 
   app.on('will-quit', () => {

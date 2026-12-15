@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { CalendarDays, Command, Lightbulb, Moon, PanelLeftClose, Search, Settings, SlidersHorizontal, SquareKanban, Sun } from 'lucide-react';
+import { CalendarDays, Lightbulb, Moon, PanelLeftClose, Search, Settings, SlidersHorizontal, SquareKanban, Sun } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
 import { boardColumns, STAGE_NAMES } from '../domain/board';
 import { familyOf } from '../domain/format';
@@ -44,7 +44,7 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
 
   return (
     <nav aria-label="Main" className="flex h-full w-sidebar shrink-0 flex-col gap-3 border-r border-line bg-raised p-3 pb-2">
-      {/* Brand header: [Ga] TheLy */}
+      {/* Brand header: [Ga] TheLy + Hide sidebar (matches top-left open button) */}
       <div className="flex items-center gap-2 pt-0.5 pl-1">
         <Link to="/ideas" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-0.5 pr-1 hover:opacity-90">
           <TheLyLogo size={24} />
@@ -55,6 +55,11 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
             )}
           </div>
         </Link>
+        <Tooltip content="Hide sidebar" side="bottom">
+          <button type="button" onClick={onClose} aria-label="Hide sidebar" className={FOOTER_ICON_CLASS}>
+            <PanelLeftClose size={15} strokeWidth={1.75} aria-hidden />
+          </button>
+        </Tooltip>
       </div>
 
       {/* Working Cmd+K Quick Switcher trigger */}
@@ -110,11 +115,6 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
               <Settings size={15} strokeWidth={1.75} aria-hidden />
             </Link>
           </Tooltip>
-          <Tooltip content="Quick switcher (⌘K)" side="top">
-            <button type="button" onClick={onOpenSearch} aria-label="Quick switcher" className={FOOTER_ICON_CLASS}>
-              <Command size={15} strokeWidth={1.75} aria-hidden />
-            </button>
-          </Tooltip>
         </div>
         <div className="flex items-center gap-1">
           <Tooltip content={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'} side="top">
@@ -125,11 +125,6 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
               className={FOOTER_ICON_CLASS}
             >
               {theme === 'dark' ? <Sun size={15} strokeWidth={1.75} aria-hidden /> : <Moon size={15} strokeWidth={1.75} aria-hidden />}
-            </button>
-          </Tooltip>
-          <Tooltip content="Hide sidebar" side="top">
-            <button type="button" onClick={onClose} aria-label="Hide sidebar" className={FOOTER_ICON_CLASS}>
-              <PanelLeftClose size={15} strokeWidth={1.75} aria-hidden />
             </button>
           </Tooltip>
         </div>

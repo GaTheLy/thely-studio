@@ -5,20 +5,11 @@ import { useBase } from '../../hooks/useBase';
 import { useSendMessage } from '../../hooks/useDb';
 import { Button, Field, Input, Sheet, Text, Textarea } from '../../ui';
 
-/** Builds the structured ATM (Amati → Tiru → Modifikasi) remix prompt for the Ideas agent. */
+/** Builds a clean, human-readable ATM (Amati → Tiru → Modifikasi) remix message; full agent instructions live in context.ts Rule 10. */
 export function buildRemixPrompt(url: string, opts?: { title?: string; notes?: string }): string {
   const cleanUrl = url.trim();
-  const lines = [
-    `Remix this reference video into fresh angles in my voice (ATM — Amati, Tiru, Modifikasi):`,
-    `URL: ${cleanUrl}`,
-    ...(opts?.title ? [`Title: ${opts.title}`] : []),
-    ...(opts?.notes?.trim() ? [`My notes / pasted transcript:\n${opts.notes.trim()}`] : []),
-    '',
-    'First call `fetch_video_reference` on this URL (if it is a YouTube link) so your breakdown is grounded in real metadata and captions. Then:',
-    '1. Give a concise Pattern Breakdown: Hook mechanic (first 3–15s), Storytelling/pacing structure, Visual/format pattern, and Why audiences clicked or stayed.',
-    '2. Call `suggest_ideas` with 3 fresh, non-plagiarized angles adapted to my pillars and voice — attaching `referenceUrl`, `referenceSource`, and real `referenceMetric` (if observed) on each pitch.',
-  ];
-  return lines.join('\n');
+  const header = opts?.title ? `Remix "${opts.title}" in my voice: ${cleanUrl}` : `Remix this video in my voice: ${cleanUrl}`;
+  return opts?.notes?.trim() ? `${header}\n\nNotes: ${opts.notes.trim()}` : header;
 }
 
 /**

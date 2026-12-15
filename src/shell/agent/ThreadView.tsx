@@ -123,8 +123,11 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
 
   // New or growing messages scroll into view, unless a caret asked for a specific receipt.
   useEffect(() => {
-    if (!link.selected) end.current?.scrollIntoView({ block: 'end' });
-  }, [last?.id, last?.text, progress.data?.pagesRead, working, link.selected]);
+    if (!link.selected) {
+      const id = requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'end' }));
+      return () => cancelAnimationFrame(id);
+    }
+  }, [last?.id, last?.text, progress.data?.pagesRead, working, activity.data?.label, link.selected]);
 
   const list = messages.data ?? [];
   const activeHookMsg = [...list]
@@ -136,7 +139,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-4">
         {body ?? (<>
         {!messages.data || !db.data ? (
           <Skeleton rows={4} label="Loading the conversation" />
@@ -173,7 +176,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                 ? m.failedPrompt ?? (/^Error:/i.test(m.text.trim()) || m.text.trim() === 'No reply received.' ? prevUser : undefined)
                 : undefined;
             return (
-              <div key={m.id} id={m.id} className="flex flex-col gap-5">
+              <div key={m.id} id={m.id} className="flex min-w-0 flex-col gap-5">
                 {newDay && <MessageTime>{`${m.at.startsWith(today) ? 'Today' : fmtDay(m.at.slice(0, 10))}, ${timePart(m.at)}`}</MessageTime>}
                 <Message
                   role={m.role}
@@ -258,20 +261,23 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
           })
         )}
         {progress.data && <ResearchCard progress={progress.data} stopping={stop.isPending} onStop={() => stop.mutate(thread)} />}
-        <AnimatePresence>
-          {working && !progress.data && (
+        {error && <Banner>{error}</Banner>}
+        </>)}
+        <div ref={end} />
+      </div>
+
+      <AnimatePresence>
+        {working && !progress.data && (
+          <div className="px-3 pb-2">
             <LiveAgentTimeline
               key="live-timeline"
               label={activity.data?.label ?? 'Thinking…'}
               stopping={stop.isPending}
               onStop={() => stop.mutate(thread)}
             />
-          )}
-        </AnimatePresence>
-        {error && <Banner>{error}</Banner>}
-        </>)}
-        <div ref={end} />
-      </div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {activeHookMsg?.hookPicker ? (
         <AskHookDock

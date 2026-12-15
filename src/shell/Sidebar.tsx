@@ -1,14 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
-import { CalendarDays, Lightbulb, Moon, PanelLeftClose, Search, SlidersHorizontal, SquareKanban, Sun } from 'lucide-react';
+import { CalendarDays, Command, Lightbulb, Moon, PanelLeftClose, Search, Settings, SlidersHorizontal, SquareKanban, Sun } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
 import { boardColumns, STAGE_NAMES } from '../domain/board';
 import { familyOf } from '../domain/format';
 import { toMake } from '../domain/ideas';
-import type { AgentProviderId } from '../domain/types';
-import { providerLabel } from '../domain/workspace';
-import { useAgentStatus, useDb, useToday } from '../hooks/useDb';
+import { useDb, useToday } from '../hooks/useDb';
 import { useTheme } from '../hooks/useTheme';
-import { Button, FormatDot, Kbd, ProviderIcon, TheLyLogo, Tooltip } from '../ui';
+import { FormatDot, Kbd, TheLyLogo, Tooltip } from '../ui';
 
 function NavRow({ to, icon: Icon, label, count, onNavigate }: { to: string; icon: LucideIcon; label: string; count?: number; onNavigate?: () => void }) {
   return (
@@ -28,10 +26,12 @@ function NavRow({ to, icon: Icon, label, count, onNavigate }: { to: string; icon
   );
 }
 
+const FOOTER_ICON_CLASS =
+  'pressable flex size-7 cursor-pointer items-center justify-center rounded-chip text-ink-3 hover:bg-hover hover:text-ink';
+
 export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => void; onOpenSearch: () => void; onNavigate?: () => void }) {
   const today = useToday();
   const db = useDb();
-  const agentStatus = useAgentStatus();
   const { theme, toggleTheme } = useTheme();
 
   const ideas = db.data && toMake(db.data).length;
@@ -42,14 +42,8 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
         .slice(0, 6)
     : [];
 
-  const activeProvider: AgentProviderId = db.data?.settings.agent.provider ?? 'claude';
-  const realStatus = agentStatus.data && agentStatus.data.provider === activeProvider ? agentStatus.data : undefined;
-  const signedIn = realStatus ? realStatus.signedIn : db.data?.settings.agent.signedIn !== false;
-  const providerName = providerLabel(activeProvider);
-  const modeLabel = db.data?.settings.agent.mode === 'api-key' ? 'API key' : 'CLI plan';
-
   return (
-    <nav aria-label="Main" className="flex h-full w-sidebar shrink-0 flex-col gap-3 border-r border-line bg-raised p-3">
+    <nav aria-label="Main" className="flex h-full w-sidebar shrink-0 flex-col gap-3 border-r border-line bg-raised p-3 pb-2">
       {/* Brand header: [Ga] TheLy */}
       <div className="flex items-center gap-2 pt-0.5 pl-1">
         <Link to="/ideas" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-0.5 pr-1 hover:opacity-90">
@@ -61,9 +55,6 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
             )}
           </div>
         </Link>
-        <Tooltip content="Hide sidebar" side="right">
-          <Button variant="ghost" size="sm" icon={PanelLeftClose} aria-label="Hide sidebar" onClick={onClose} />
-        </Tooltip>
       </div>
 
       {/* Working Cmd+K Quick Switcher trigger */}
@@ -111,33 +102,37 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
         </div>
       )}
 
-      {/* Bottom-pinned BYO-AI Provider Status + Light/Dark toggle */}
-      <div className="mt-auto flex items-center gap-1.5 border-t border-line pt-3">
-        <Link
-          to="/workspace/setup"
-          onClick={onNavigate}
-          className="pressable flex min-w-0 flex-1 items-center gap-2 rounded-control bg-surface px-2.5 py-2 shadow-ring hover:bg-hover"
-        >
-          <ProviderIcon provider={activeProvider} size={15} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="flex items-center gap-1.5 text-caption font-medium text-ink">
-              <span className="truncate">{providerName}</span>
-              <span className={`size-1.5 shrink-0 rounded-full ${signedIn ? 'bg-ok' : 'bg-ink-4'}`} aria-hidden />
-            </span>
-            <span className="truncate font-mono text-micro text-ink-3">
-              {signedIn ? `Ready · ${modeLabel}` : 'Needs setup'}
-            </span>
-          </div>
-        </Link>
-        <Tooltip content={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'} side="top">
-          <Button
-            variant="default"
-            size="md"
-            icon={theme === 'dark' ? Sun : Moon}
-            aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
-            onClick={toggleTheme}
-          />
-        </Tooltip>
+      {/* Ultra-minimal Orca-inspired bottom icon strip */}
+      <div className="mt-auto flex items-center justify-between border-t border-line pt-2">
+        <div className="flex items-center gap-1">
+          <Tooltip content="Workspace & AI setup" side="top">
+            <Link to="/workspace/setup" onClick={onNavigate} aria-label="Workspace & AI setup" className={FOOTER_ICON_CLASS}>
+              <Settings size={15} strokeWidth={1.75} aria-hidden />
+            </Link>
+          </Tooltip>
+          <Tooltip content="Quick switcher (⌘K)" side="top">
+            <button type="button" onClick={onOpenSearch} aria-label="Quick switcher" className={FOOTER_ICON_CLASS}>
+              <Command size={15} strokeWidth={1.75} aria-hidden />
+            </button>
+          </Tooltip>
+        </div>
+        <div className="flex items-center gap-1">
+          <Tooltip content={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'} side="top">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+              className={FOOTER_ICON_CLASS}
+            >
+              {theme === 'dark' ? <Sun size={15} strokeWidth={1.75} aria-hidden /> : <Moon size={15} strokeWidth={1.75} aria-hidden />}
+            </button>
+          </Tooltip>
+          <Tooltip content="Hide sidebar" side="top">
+            <button type="button" onClick={onClose} aria-label="Hide sidebar" className={FOOTER_ICON_CLASS}>
+              <PanelLeftClose size={15} strokeWidth={1.75} aria-hidden />
+            </button>
+          </Tooltip>
+        </div>
       </div>
     </nav>
   );

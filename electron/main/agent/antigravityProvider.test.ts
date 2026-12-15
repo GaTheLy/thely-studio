@@ -18,6 +18,7 @@ describe('P3b.3 Google AntigravityProvider', () => {
     expect(args).toContain('--sandbox');
     expect(args).toContain('--mode');
     expect(args).toContain('auto');
+    expect(args).toContain('--dangerously-skip-permissions');
     expect(args).toContain('--disable-slash-commands');
     expect(args).toContain('--resume');
     expect(args).toContain('conv-42');

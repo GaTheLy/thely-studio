@@ -83,6 +83,7 @@ export function buildAgyArgs(params: BuildAgyArgsParams): string[] {
     '--sandbox',
     '--mode',
     'auto',
+    '--dangerously-skip-permissions',
     '--disable-slash-commands',
   ];
   if (params.resumeSessionId) {
@@ -381,6 +382,11 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
           }
           if (code !== 0 && !finalText) {
             reject(new Error(stderr.trim() || `Antigravity exited with code ${code ?? 'unknown'}.`));
+            return;
+          }
+          const createdNow = Object.keys(opts.store.read().changes).some((id) => !beforeChangeIds.has(id));
+          if (!finalText.trim() && !createdNow) {
+            reject(new Error(stderr.trim() || "Antigravity didn't return a reply. Press Retry to try again."));
             return;
           }
           resolve(finalText);

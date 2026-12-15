@@ -115,8 +115,14 @@ function Welcome({ settings }: { settings: Settings }) {
     });
   };
 
-  const onSkip = () => {
-    finish.mutate(null, { onSuccess: () => navigate('/ideas', { replace: true }) });
+  const onSkip = async () => {
+    setSubmitting(true);
+    try {
+      await finish.mutateAsync(null);
+      navigate('/ideas', { replace: true });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const onFinish = async () => {
@@ -164,7 +170,7 @@ function Welcome({ settings }: { settings: Settings }) {
             title="Welcome to CDE"
             subtitle={`Step ${step} of 3 · ${step === 1 ? 'Connect your AI' : step === 2 ? 'Seed your voice' : 'Start your first video'}`}
           />
-          <Button variant="ghost" size="sm" disabled={finish.isPending || submitting} onClick={onSkip}>
+          <Button variant="ghost" size="sm" disabled={finish.isPending || submitting} onClick={() => void onSkip()}>
             Skip for now
           </Button>
         </div>

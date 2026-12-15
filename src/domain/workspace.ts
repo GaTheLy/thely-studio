@@ -124,45 +124,38 @@ export const AGENT_EFFORTS: { id: AgentEffort; label: string; shortLabel: string
 
 export function modelsForProvider(provider: AgentProviderId, mode: 'plan' | 'api-key'): ModelOption[] {
   if (provider === 'claude') {
-    if (mode === 'plan') {
-      return [
-        { id: 'default', label: 'Default (Latest CLI)', shortLabel: 'Latest', note: 'Auto-tracks your Claude Code CLI default' },
-        { id: 'sonnet', label: 'Claude Sonnet (Latest)', shortLabel: 'Sonnet', note: 'Always uses the newest Claude Sonnet' },
-        { id: 'opus', label: 'Claude Opus (Latest)', shortLabel: 'Opus', note: 'Always uses the newest Claude Opus' },
-        { id: 'haiku', label: 'Claude Haiku (Latest)', shortLabel: 'Haiku', note: 'Always uses the newest Claude Haiku' },
-      ];
-    }
     return [
-      { id: 'default', label: 'Default (Latest)', shortLabel: 'Latest', note: 'Recommended Anthropic default' },
-      { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', shortLabel: 'Sonnet 4.5', note: 'Fast, sharp creator writing' },
-      { id: 'claude-opus-4-1', label: 'Claude Opus 4.1', shortLabel: 'Opus 4.1', note: 'Deepest reasoning & long-form essays' },
-      { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', shortLabel: 'Haiku 4.5', note: 'Quickest & lowest token cost' },
+      { id: 'default', label: 'Default (CLI / Auto)', shortLabel: 'Auto', note: 'Uses your Claude Code default' },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', shortLabel: 'Sonnet 5.5', note: 'claude-sonnet-5-5 · Best speed & intelligence' },
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', shortLabel: 'Opus 5.5', note: 'claude-opus-5-5 · Long-form & deep writing' },
+      { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', shortLabel: 'Fable 5.2', note: 'claude-fable-5-2 · Heavy reasoning & agentic' },
+      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', shortLabel: 'Haiku 5.5', note: 'claude-haiku-5-5 · Fastest & lowest cost' },
     ];
   }
   if (provider === 'codex') {
     return [
-      { id: 'default', label: 'Default (Latest CLI)', shortLabel: 'Latest', note: 'Auto-tracks the newest Codex / OpenAI default' },
-      { id: 'gpt-5.3-codex', label: 'GPT-5.3 Codex', shortLabel: 'GPT-5.3 Codex', note: 'Latest Codex flagship' },
-      { id: 'gpt-5.2-codex', label: 'GPT-5.2 Codex', shortLabel: 'GPT-5.2 Codex', note: 'Fast & reliable' },
-      { id: 'gpt-5', label: 'GPT-5', shortLabel: 'GPT-5', note: 'General flagship' },
-      { id: 'o3', label: 'o3', shortLabel: 'o3', note: 'Deep reasoning' },
+      { id: 'default', label: 'Default (CLI / Auto)', shortLabel: 'Auto', note: 'Uses your Codex CLI default' },
+      { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', shortLabel: 'GPT-6.2 Sol', note: 'gpt-6.2-sol · Recommended everyday flagship' },
+      { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', shortLabel: 'GPT-6.3 Astra', note: 'gpt-6.3-astra · Deepest complex reasoning' },
+      { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', shortLabel: 'GPT-6.1 Terra', note: 'gpt-6.1-terra · Fast writing & vision' },
+      { id: 'gpt-6-luna', label: 'GPT-6 Luna', shortLabel: 'GPT-6 Luna', note: 'gpt-6-luna · Ultra-efficient & low cost' },
     ];
   }
   if (mode === 'api-key') {
     return [
-      { id: 'default', label: 'Default (Gemini 2.5 Flash)', shortLabel: '2.5 Flash', note: 'Fast & affordable direct Gemini API' },
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', shortLabel: '2.5 Flash', note: 'Great speed + thinking budget' },
-      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', shortLabel: '2.5 Pro', note: 'Strongest long-form writing' },
-      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', shortLabel: '2.0 Flash', note: 'Lightweight & instant' },
+      { id: 'default', label: 'Default (Auto)', shortLabel: 'Auto', note: 'Recommended Gemini API default' },
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', shortLabel: '2.5 Pro', note: 'gemini-2.5-pro · Strongest long-form writing' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', shortLabel: '2.5 Flash', note: 'gemini-2.5-flash · Fast + thinking budget' },
+      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', shortLabel: '2.0 Flash', note: 'gemini-2.0-flash · Lightweight & instant' },
     ];
   }
   return [
-    { id: 'default', label: 'Default (CLI auto)', shortLabel: 'Auto', note: 'Uses your Antigravity CLI default' },
-    { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon', shortLabel: 'Gemini 4 Neon', note: 'Fast flagship Gemini in Antigravity' },
-    { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon', shortLabel: 'Gemini 4 Carbon', note: 'Balanced daily driver' },
-    { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen', shortLabel: 'Gemini 4 Hydro', note: 'Lightweight & fast' },
-    { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5', shortLabel: 'Sonnet 5.5', note: 'Via Antigravity CLI' },
-    { id: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5', shortLabel: 'Opus 5.5', note: 'Deepest writing via Antigravity CLI' },
+    { id: 'default', label: 'Default (CLI / Auto)', shortLabel: 'Auto', note: 'Uses your Antigravity CLI default' },
+    { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon', shortLabel: 'Gemini 4 Neon', note: 'gemini-4-neon-medium · Flagship Gemini' },
+    { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon', shortLabel: 'Gemini 4 Carbon', note: 'gemini-4-carbon-medium · Balanced daily driver' },
+    { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen', shortLabel: 'Gemini 4 Hydro', note: 'gemini-4-hydrogen-medium · Lightweight & fast' },
+    { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5', shortLabel: 'Sonnet 5.5', note: 'claude-sonnet-5-5-medium · Via Antigravity' },
+    { id: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5', shortLabel: 'Opus 5.5', note: 'claude-opus-5-5-medium · Via Antigravity' },
   ];
 }
 

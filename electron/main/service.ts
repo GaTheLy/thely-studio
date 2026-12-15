@@ -1,6 +1,7 @@
 import { isCdeCallMethod } from '../../src/api/bridge';
 import { createMockApi } from '../../src/api/mock';
-import type { CdeApi } from '../../src/api/types';
+import type { CdeApi, LocalApiStatus } from '../../src/api/types';
+import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
 
 export interface CdeServiceOptions {
@@ -8,6 +9,7 @@ export interface CdeServiceOptions {
   dbPath?: string;
   initial?: 'seed' | 'empty';
   agentDelay?: [number, number];
+  getLocalApiStatus?: () => LocalApiStatus;
 }
 
 export type IpcCallResult =
@@ -21,11 +23,13 @@ export type IpcCallResult =
  */
 export function createCdeService(opts: CdeServiceOptions = {}) {
   const store: SqliteStore = createSqliteStore(opts.dbPath ?? ':memory:', opts.initial ?? 'empty');
+  let statusProvider = opts.getLocalApiStatus;
   const api: CdeApi = createMockApi({
     store,
     latency: [0, 0],
     agentDelay: opts.agentDelay,
     initial: opts.initial ?? 'empty',
+    getLocalApiStatus: () => statusProvider?.() ?? { running: false, toolCount: AGENT_TOOLS.length },
   });
 
   async function dispatch(method: string, args: unknown[]): Promise<IpcCallResult> {
@@ -46,6 +50,9 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     api,
     store,
     dispatch,
+    setLocalApiStatusProvider(fn: () => LocalApiStatus) {
+      statusProvider = fn;
+    },
     close: () => store.close(),
   };
 }

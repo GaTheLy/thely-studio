@@ -1,5 +1,6 @@
 import type { AgentChange, ISODate } from '../../domain/types';
-import type { CdeApi } from '../types';
+import { AGENT_TOOLS } from '../../domain/workspace';
+import type { CdeApi, LocalApiStatus } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -22,6 +23,8 @@ export interface MockOptions {
   store?: Store;
   /** What a brand-new empty storage starts with. Browser demo: 'seed'; Mac app: 'empty'. */
   initial?: 'seed' | 'empty';
+  /** Optional status provider for the local HTTP API (Mac app only). */
+  getLocalApiStatus?: () => LocalApiStatus;
 }
 
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
@@ -148,6 +151,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     stopAgent: delayed((thread: string) => agent.stop(thread)),
     undoChange: delayed((id: string) => store.undo(id)),
     subscribe: (listener) => store.subscribe(listener),
+    getLocalApiStatus: delayed(() => opts.getLocalApiStatus?.() ?? { running: false, toolCount: AGENT_TOOLS.length }),
     resetDemo: delayed((mode: 'seed' | 'empty') => {
       store.reset(mode);
       agent.morning();

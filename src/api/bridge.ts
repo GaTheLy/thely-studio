@@ -73,6 +73,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   updateProposalRow: true,
   stopAgent: true,
   undoChange: true,
+  getLocalApiStatus: true,
   resetDemo: true,
 };
 

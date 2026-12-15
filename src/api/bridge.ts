@@ -40,6 +40,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   matchFiles: true,
   chooseFolder: true,
   chooseMediaFile: true,
+  chooseReferenceFile: true,
   saveExport: true,
   exportCapCutFolder: true,
   printHtml: true,

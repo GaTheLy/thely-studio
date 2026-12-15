@@ -314,6 +314,13 @@ export interface Settings {
   strategy: Strategy;
 }
 
+export interface VoiceReference {
+  id: ID;
+  name: string;
+  text: string;
+  kind: 'file' | 'paste';
+}
+
 /** How the creator sounds. Drafted by the agent from their posts, or from three questions at first run. */
 export interface BrandVoice {
   audience: string;
@@ -322,6 +329,14 @@ export interface BrandVoice {
   author: Author;
   /** Posts it was drafted from; null when it came from the first-run questions. */
   basedOn: number | null;
+  /** Default content language: 'auto' (match prompt), 'id' (Bahasa Indonesia), 'en' (English), or custom. */
+  language?: string;
+  /** Spoken register, e.g. "Santai (aku/kamu, mixed English tech terms)". */
+  register?: string;
+  /** Up to 3 reference scripts/captions/subtitles attached as files or pasted text. */
+  references?: VoiceReference[];
+  /** Legacy verbatim writing samples (kept for backward compatibility). */
+  samples?: string[];
 }
 
 export interface ChatMessage {

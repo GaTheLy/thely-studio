@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   discoverFeedUrl,
+  extractYouTubeChannelId,
   parseHnJson,
   parseRedditJson,
   parseRssOrAtom,
@@ -119,6 +120,51 @@ describe('P4a.1 Research source resolver and safe feed parser', () => {
         url: 'https://sqlite.example.com/',
         source: 'Hacker News',
         why: '250 points, 94 comments on Hacker News',
+      },
+    ]);
+  });
+
+  it('resolves YouTube channel URLs, @handles, and Indonesian Google News locale', () => {
+    expect(resolveSourceTarget('https://www.youtube.com/channel/UC1234567890abcdef')).toEqual({
+      kind: 'feed',
+      url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC1234567890abcdef',
+      label: 'YouTube (UC12345678)',
+    });
+    expect(resolveSourceTarget('https://www.youtube.com/@JagatReview')).toEqual({
+      kind: 'youtube-channel',
+      url: 'https://www.youtube.com/@JagatReview',
+      label: '@JagatReview',
+    });
+    expect(resolveSourceTarget('@GadgetIn')).toEqual({
+      kind: 'youtube-channel',
+      url: 'https://www.youtube.com/@GadgetIn',
+      label: '@GadgetIn',
+    });
+    expect(resolveSourceTarget('Google News: AI', '', { language: 'id' })?.url).toContain('hl=id&gl=ID&ceid=ID:id');
+    expect(resolveSourceTarget('Google News: AI', '', { language: 'en' })?.url).toContain('hl=en-US&gl=US&ceid=US:en');
+  });
+
+  it('extracts channelId from YouTube HTML and parses YouTube Atom entries', () => {
+    const html = `<html><head><link rel="canonical" href="https://www.youtube.com/channel/UCabcdefghij123456"></head></html>`;
+    expect(extractYouTubeChannelId(html)).toBe('UCabcdefghij123456');
+
+    const ytAtom = `
+      <feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/">
+        <entry>
+          <yt:videoId>dQw4w9WgXcQ</yt:videoId>
+          <title>Review Laptop 10 Jutaan Terbaik</title>
+          <media:group>
+            <media:description>Tes performa dan baterai lengkap.</media:description>
+          </media:group>
+        </entry>
+      </feed>
+    `;
+    expect(parseRssOrAtom(ytAtom, '@JagatReview')).toEqual([
+      {
+        title: 'Review Laptop 10 Jutaan Terbaik',
+        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        source: '@JagatReview',
+        why: 'Tes performa dan baterai lengkap.',
       },
     ]);
   });

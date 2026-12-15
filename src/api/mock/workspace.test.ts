@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { applyScriptChoice, suggestSources, voiceFromAnswers } from '../../domain/workspace';
+import { applyScriptChoice, defaultWpsForLanguage, suggestSources, voiceFromAnswers } from '../../domain/workspace';
 import { seedSettings } from './seed/settings';
 import { createMockApi } from './index';
 
@@ -22,10 +22,17 @@ test('suggested sources come from the topic, with an honest fallback', () => {
   expect(suggestSources('  ')).toEqual([]);
 });
 
-test('a voice from three words and a sample is the creator\'s own', () => {
-  const v = voiceFromAnswers('New bakers', ['Warm', 'plain', 'curious'], 'I bake every Sunday. Most loaves fail. That is fine.');
+test('a voice from three words and a sample preserves the raw sample and supports Indonesian pacing', () => {
+  const sample = 'I bake every Sunday. Most loaves fail. That is fine.';
+  const v = voiceFromAnswers('New bakers', ['Warm', 'plain', 'curious'], sample, { language: 'id', register: 'Santai aku/kamu' });
   expect(v.rules).toEqual(['Sound warm, plain and curious.', 'Keep sentences around 3 words, like your sample.']);
+  expect(v.samples).toEqual([sample]);
+  expect(v.language).toBe('id');
+  expect(v.register).toBe('Santai aku/kamu');
   expect([v.author, v.basedOn]).toEqual(['user', null]);
+  expect(defaultWpsForLanguage('id')).toBe(2.1);
+  expect(defaultWpsForLanguage('en')).toBe(2.6);
+  expect(suggestSources('Tech AI', 'id').some((s) => s.startsWith('r/'))).toBe(false);
 });
 
 test('"Start empty" leads to first run, and its answers change the template defaults', async () => {

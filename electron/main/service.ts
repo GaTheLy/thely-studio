@@ -16,6 +16,7 @@ export interface CdeServiceOptions {
   getLocalApiStatus?: () => LocalApiStatus;
   chooseFolder?: CdeApi['chooseFolder'];
   chooseMediaFile?: CdeApi['chooseMediaFile'];
+  chooseReferenceFile?: CdeApi['chooseReferenceFile'];
   saveExport?: CdeApi['saveExport'];
   exportCapCutFolder?: CdeApi['exportCapCutFolder'];
   printHtml?: CdeApi['printHtml'];
@@ -38,6 +39,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   let statusProvider = opts.getLocalApiStatus;
   let folderPicker = opts.chooseFolder;
   let mediaFilePicker = opts.chooseMediaFile;
+  let referenceFilePicker = opts.chooseReferenceFile;
   let exportSaver = opts.saveExport;
   let capCutExporter = opts.exportCapCutFolder;
   let htmlPrinter = opts.printHtml;
@@ -85,6 +87,10 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     chooseMediaFile: () => {
       if (!mediaFilePicker) throw new Error('File picker is not available.');
       return mediaFilePicker();
+    },
+    chooseReferenceFile: () => {
+      if (!referenceFilePicker) throw new Error('Reference file picker is not available.');
+      return referenceFilePicker();
     },
     saveExport: (file) => {
       if (!exportSaver) throw new Error('Export saving is not available.');
@@ -137,6 +143,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     setFileHandlers(handlers: {
       chooseFolder: CdeApi['chooseFolder'];
       chooseMediaFile?: CdeApi['chooseMediaFile'];
+      chooseReferenceFile?: CdeApi['chooseReferenceFile'];
       saveExport: CdeApi['saveExport'];
       exportCapCutFolder?: CdeApi['exportCapCutFolder'];
       printHtml?: CdeApi['printHtml'];
@@ -144,6 +151,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     }) {
       folderPicker = handlers.chooseFolder;
       mediaFilePicker = handlers.chooseMediaFile;
+      referenceFilePicker = handlers.chooseReferenceFile;
       exportSaver = handlers.saveExport;
       capCutExporter = handlers.exportCapCutFolder;
       htmlPrinter = handlers.printHtml;

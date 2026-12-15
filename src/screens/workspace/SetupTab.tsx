@@ -1,13 +1,13 @@
-import { CheckCircle2, ChevronDown, ChevronRight, KeyRound, Trash2 } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, KeyRound, RefreshCw, Terminal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { ProviderFullStatus } from '../../api/types';
 import { AGENT_PROVIDERS, AGENT_TOOLS } from '../../domain/workspace';
 import type { AgentProviderId, Settings } from '../../domain/types';
 import {
-  useAgentStatus,
+  useAllProviderStatuses,
   useClearProviderApiKey,
   useLocalApiStatus,
-  useProviderKeyStatus,
   useResetDemo,
   useSaveProviderApiKey,
   useTestProviderConnection,
@@ -17,44 +17,61 @@ import { FootageSection, PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
 import { Button, Input, ListGroup, ProviderIcon, Section, Text, Toggle } from '../../ui';
 
-const KEY_HELP: Record<AgentProviderId, { placeholder: string; consoleUrl: string; consoleLabel: string; cliHint: string }> = {
+const KEY_HELP: Record<AgentProviderId, { placeholder: string; consoleUrl: string; consoleLabel: string; cliCmd: string }> = {
   claude: {
     placeholder: 'sk-ant-…',
     consoleUrl: 'https://console.anthropic.com/settings/keys',
     consoleLabel: 'console.anthropic.com',
-    cliHint: 'Uses your Claude Code CLI sign-in (`claude`).',
+    cliCmd: 'claude',
   },
   codex: {
     placeholder: 'sk-…',
     consoleUrl: 'https://platform.openai.com/api-keys',
     consoleLabel: 'platform.openai.com',
-    cliHint: 'Uses your Codex CLI sign-in (`codex login`).',
+    cliCmd: 'codex login',
   },
   antigravity: {
     placeholder: 'AIza…',
     consoleUrl: 'https://aistudio.google.com/apikey',
     consoleLabel: 'aistudio.google.com',
-    cliHint: 'Uses your Antigravity CLI sign-in (`agy login`).',
+    cliCmd: 'agy login',
   },
 };
 
-/** One AI provider configuration row: clearly shows Ready vs Not configured, plus API key / CLI setup. */
+function StatusPill({ active, label }: { active: boolean; label: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-chip px-2 py-0.5 text-micro font-medium ${
+        active ? 'bg-raised text-ink shadow-ring' : 'bg-sunken text-ink-4'
+      }`}
+    >
+      <span className={`size-1.5 rounded-full ${active ? 'bg-ok' : 'bg-ink-4'}`} aria-hidden />
+      <span>{label}</span>
+    </span>
+  );
+}
+
+/** One independent AI provider card: shows CLI and API key status separately; never switches your active Chat provider. */
 function ProviderConfigRow({
   provider,
   label,
+  status,
   settings,
   expanded,
   onToggle,
+  onRefresh,
+  refreshing,
 }: {
   provider: AgentProviderId;
   label: string;
+  status?: ProviderFullStatus;
   settings: Settings;
   expanded: boolean;
   onToggle: () => void;
+  onRefresh: () => void;
+  refreshing: boolean;
 }) {
   const update = useUpdateSettings();
-  const agentStatus = useAgentStatus();
-  const keyStatus = useProviderKeyStatus(provider);
   const saveKey = useSaveProviderApiKey();
   const clearKey = useClearProviderApiKey();
   const testConn = useTestProviderConnection();
@@ -63,19 +80,19 @@ function ProviderConfigRow({
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
 
   const help = KEY_HELP[provider];
-  const isActive = (settings.agent.provider ?? 'claude') === provider;
-  const hasApiKey = Boolean(keyStatus.data?.hasKey);
-  const cliReady =
-    isActive && agentStatus.data && agentStatus.data.provider === provider
-      ? agentStatus.data.installed && agentStatus.data.signedIn
-      : isActive && settings.agent.mode === 'plan' && settings.agent.signedIn;
+  const cliReady = Boolean(status?.cli.installed && status?.cli.signedIn);
+  const apiReady = Boolean(status?.apiKey.hasKey);
+  const configured = cliReady || apiReady;
+  const preferredMode = settings.agent.modes?.[provider] ?? (apiReady && !cliReady ? 'api-key' : 'plan');
 
-  const isReady = hasApiKey || cliReady || (testResult?.ok ?? false);
-  const statusText = hasApiKey
-    ? `Ready · API key (${keyStatus.data?.masked ?? 'Keychain'})`
-    : cliReady
-      ? 'Ready · CLI signed in'
-      : 'Not configured';
+  const setPreferredMode = (mode: 'plan' | 'api-key') => {
+    update.mutate({
+      agent: {
+        ...settings.agent,
+        modes: { ...(settings.agent.modes ?? {}), [provider]: mode },
+      },
+    });
+  };
 
   const onSaveKey = () => {
     const trimmed = draftKey.trim();
@@ -113,11 +130,20 @@ function ProviderConfigRow({
           <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-raised shadow-ring">
             <ProviderIcon provider={provider} size={16} />
           </span>
-          <span className="min-w-0">
-            <span className="block text-small font-medium text-ink">{label}</span>
-            <span className="flex items-center gap-1.5 text-caption text-ink-3">
-              <span className={`size-1.5 rounded-full ${isReady ? 'bg-ok' : 'bg-ink-4'}`} aria-hidden />
-              <span className="truncate">{statusText}</span>
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="text-small font-medium text-ink">{label}</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              {!configured ? (
+                <StatusPill active={false} label="Not configured" />
+              ) : (
+                <>
+                  <StatusPill active={cliReady} label={cliReady ? 'CLI signed in' : 'CLI off'} />
+                  <StatusPill
+                    active={apiReady}
+                    label={apiReady ? `API key (${status?.apiKey.masked ?? 'saved'})` : 'API key off'}
+                  />
+                </>
+              )}
             </span>
           </span>
         </span>
@@ -128,19 +154,40 @@ function ProviderConfigRow({
       </button>
 
       {expanded && (
-        <div className="flex flex-col gap-3 border-t border-line pt-3">
-          {/* API key input */}
-          <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3.5 border-t border-line pt-3">
+          {/* CLI status */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-2 text-caption text-ink-2">
+              <Terminal size={13} strokeWidth={1.75} className="shrink-0 text-ink-3" aria-hidden />
+              <span className="truncate">
+                {cliReady
+                  ? `CLI signed in (${help.cliCmd})`
+                  : status?.cli.installed
+                    ? `CLI installed — run \`${help.cliCmd}\` in Terminal to sign in`
+                    : `CLI not installed on this Mac`}
+              </span>
+            </span>
+            <Button size="sm" icon={RefreshCw} loading={refreshing} onClick={onRefresh}>
+              Recheck
+            </Button>
+          </div>
+
+          {/* API key */}
+          <div className="flex flex-col gap-2 border-t border-line pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-caption font-medium text-ink-2">
                 <KeyRound size={13} strokeWidth={1.75} className="text-ink-3" aria-hidden />
-                API key (macOS Keychain)
+                {apiReady
+                  ? `API key ready (${status?.apiKey.source === 'keychain' ? 'macOS Keychain' : 'environment'}: ${status?.apiKey.masked ?? 'saved'})`
+                  : 'API key (macOS Keychain)'}
               </span>
               <div className="flex items-center gap-1.5">
-                <Button size="sm" icon={CheckCircle2} loading={testConn.isPending} disabled={testConn.isPending} onClick={onTest}>
-                  Test connection
-                </Button>
-                {keyStatus.data?.source === 'keychain' && (
+                {apiReady && (
+                  <Button size="sm" icon={CheckCircle2} loading={testConn.isPending} onClick={onTest}>
+                    Test key
+                  </Button>
+                )}
+                {status?.apiKey.source === 'keychain' && (
                   <Button
                     size="sm"
                     variant="destructive-ghost"
@@ -182,32 +229,26 @@ function ProviderConfigRow({
               <a href={help.consoleUrl} target="_blank" rel="noreferrer" className="underline">
                 {help.consoleLabel}
               </a>
-              . Or use your CLI login: {help.cliHint}
+              . Encrypted in your Mac's Keychain.
             </Text>
           </div>
 
-          {/* Connection mode toggle for this provider if active */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
-            <Text variant="caption" tone="muted">
-              Preferred auth when using {label}:
-            </Text>
-            <div className="flex items-center gap-1.5">
-              <Button
-                size="sm"
-                variant={isActive && settings.agent.mode === 'plan' ? 'primary' : 'default'}
-                onClick={() => update.mutate({ agent: { ...settings.agent, provider, mode: 'plan' } })}
-              >
-                CLI login
-              </Button>
-              <Button
-                size="sm"
-                variant={isActive && settings.agent.mode === 'api-key' ? 'primary' : 'default'}
-                onClick={() => update.mutate({ agent: { ...settings.agent, provider, mode: 'api-key' } })}
-              >
-                API key
-              </Button>
+          {/* When BOTH CLI and API key are configured, let the user pick which one this provider prefers */}
+          {cliReady && apiReady && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+              <Text variant="caption" tone="muted">
+                Both CLI and API key are ready. When using {label}, prefer:
+              </Text>
+              <div className="flex items-center gap-1.5">
+                <Button size="sm" variant={preferredMode === 'plan' ? 'primary' : 'default'} onClick={() => setPreferredMode('plan')}>
+                  CLI login
+                </Button>
+                <Button size="sm" variant={preferredMode === 'api-key' ? 'primary' : 'default'} onClick={() => setPreferredMode('api-key')}>
+                  API key
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
 
           {testResult && (
             <Text variant="small" tone={testResult.ok ? 'default' : 'secondary'}>
@@ -221,13 +262,14 @@ function ProviderConfigRow({
 }
 
 /**
- * Setting TheLy up: AI provider accounts & keys (model & provider picking live in Chat),
+ * Setting TheLy up: independent AI provider accounts & keys (provider, model & effort picking live in Chat),
  * the paired phone, where footage lives, and developer details.
  */
 export function SetupTab({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
   const reset = useResetDemo();
   const localApi = useLocalApiStatus();
+  const allStatuses = useAllProviderStatuses();
   const navigate = useNavigate();
   const toast = useToast();
   const [advanced, setAdvanced] = useState(false);
@@ -237,18 +279,26 @@ export function SetupTab({ settings }: { settings: Settings }) {
   return (
     <div className="flex flex-col gap-10">
       <Section title="AI providers & keys">
-        <Text variant="small" tone="muted">
-          Connect your own Claude, Codex, or Antigravity accounts here. Switch providers, models, and reasoning effort directly in the Chat panel.
-        </Text>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Text variant="small" tone="muted">
+            Each provider's CLI login and API key are tracked independently. Pick which provider, model, and effort to use in Chat.
+          </Text>
+          <Button size="sm" variant="ghost" icon={RefreshCw} loading={allStatuses.isFetching} onClick={() => void allStatuses.refetch()}>
+            Refresh all
+          </Button>
+        </div>
         <div className="flex flex-col gap-2.5">
           {AGENT_PROVIDERS.map((p) => (
             <ProviderConfigRow
               key={p.id}
               provider={p.id}
               label={p.label}
+              status={allStatuses.data?.[p.id]}
               settings={settings}
               expanded={expanded === p.id}
               onToggle={() => setExpanded(expanded === p.id ? null : p.id)}
+              onRefresh={() => void allStatuses.refetch()}
+              refreshing={allStatuses.isFetching}
             />
           ))}
         </div>

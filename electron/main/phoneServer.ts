@@ -26,6 +26,7 @@ export const PHONE_BLOCKED_METHODS = new Set<string>([
   'startPhonePairing',
   'unpairPhone',
   'getPhoneSyncStatus',
+  'getAllProviderStatuses',
   'getProviderKeyStatus',
   'saveProviderApiKey',
   'clearProviderApiKey',

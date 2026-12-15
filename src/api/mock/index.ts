@@ -1,6 +1,6 @@
 import type { AgentChange, AgentProviderId, ChatMessage, ISODate, ISODateTime } from '../../domain/types';
 import { AGENT_TOOLS, modelsForProvider, type ModelOption } from '../../domain/workspace';
-import type { AgentActivity, AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderKeyStatus, ResearchCheckResult } from '../types';
+import type { AgentActivity, AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderFullStatus, ProviderKeyStatus, ResearchCheckResult } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -33,6 +33,7 @@ export interface MockOptions {
   /** Optional real agent stop handler. */
   stopRealAgent?: (thread: string) => void;
   /** Optional BYO-AI API key handlers (Electron safeStorage Keychain). */
+  getAllProviderStatuses?: () => Promise<Record<AgentProviderId, ProviderFullStatus>>;
   getProviderKeyStatus?: (provider: AgentProviderId) => Promise<ProviderKeyStatus>;
   saveProviderApiKey?: (provider: AgentProviderId, apiKey: string) => Promise<ProviderKeyStatus>;
   clearProviderApiKey?: (provider: AgentProviderId) => Promise<void>;
@@ -389,6 +390,15 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
           ? 'You signed in through Claude Code itself. CDE never sees your login.'
           : 'Signed out. Open Claude Code and sign in there; CDE picks it up.',
       };
+    }),
+    getAllProviderStatuses: delayed(async (): Promise<Record<AgentProviderId, ProviderFullStatus>> => {
+      if (opts.getAllProviderStatuses) return opts.getAllProviderStatuses();
+      const s = store.read().settings.agent;
+      const mk = (id: AgentProviderId): ProviderFullStatus => ({
+        cli: { installed: true, signedIn: id === (s.provider ?? 'claude') && s.signedIn, detail: 'Demo mode.' },
+        apiKey: { hasKey: false, source: 'none' },
+      });
+      return { claude: mk('claude'), codex: mk('codex'), antigravity: mk('antigravity') };
     }),
     getProviderKeyStatus: delayed(async (provider: AgentProviderId): Promise<ProviderKeyStatus> => {
       if (opts.getProviderKeyStatus) return opts.getProviderKeyStatus(provider);

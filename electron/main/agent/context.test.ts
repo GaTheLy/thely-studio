@@ -23,7 +23,8 @@ describe('buildSystemPrompt (P0.4 voice, language, and craft rubrics)', () => {
     expect(prompt).toContain('Jujur, kemarin aku sempat ragu sama laptop ini.');
     expect(prompt).toContain('game-changer, revolutionize');
     expect(prompt).toContain('CHAT COMMENTARY ONLY');
-    expect(prompt).toContain('Packaging first');
+    expect(prompt).toContain('respect stage locks');
+    expect(prompt).toContain('When drafting Publish kit packaging');
     expect(prompt).toContain('Pre-save self-critique');
   });
 

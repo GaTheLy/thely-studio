@@ -193,8 +193,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       const runner = opts.getRealAgentRunner?.();
       if (runner && opts.prepareScreenshot) {
         awake();
-        const hasOutputs = Object.values(store.read().outputs).some((o) => o.pieceId === pieceId);
-        if (!hasOutputs) throw new Error('Add at least one post on this piece before reading 48-hour numbers.');
+        const hasPosted = Object.values(store.read().outputs).some((o) => o.pieceId === pieceId && o.status === 'posted');
+        if (!hasPosted) throw new Error('Press "I posted it" in the Publish kit first before reading 48-hour numbers.');
         const stagedRelPath = await opts.prepareScreenshot(filePath);
         if (!stagedRelPath) return null;
         const thread = `piece:${pieceId}`;

@@ -1,5 +1,5 @@
 import { CheckCircle2 } from 'lucide-react';
-import { PLATFORM_NAMES } from '../../../domain/board';
+import { canMarkPosted, PLATFORM_NAMES } from '../../../domain/board';
 import { datePart, fmtDay, timePart } from '../../../domain/dates';
 import { chapters, feedPreview, mediumHtml } from '../../../domain/publish';
 import type { Db, Output, Piece } from '../../../domain/types';
@@ -104,8 +104,13 @@ export function OutputCard({ db, piece, output: o, changed }: { db: Db; piece: P
           <span className="flex-1" />
           {o.status === 'posted' ? (
             <Text as="span" variant="caption" tone="muted">Posted{o.postedAt ? ` ${fmtDay(datePart(o.postedAt))}, ${timePart(o.postedAt)}` : ''}</Text>
-          ) : (
+          ) : canMarkPosted(piece) ? (
             <Button size="sm" icon={CheckCircle2} onClick={() => posted.mutate(o.id)}>I posted it</Button>
+          ) : (
+            <span className="flex items-center gap-2">
+              <Text as="span" variant="caption" tone="muted">Move to Editing or Scheduled to mark posted</Text>
+              <Button size="sm" icon={CheckCircle2} disabled>I posted it</Button>
+            </span>
           )}
         </div>
       </div>

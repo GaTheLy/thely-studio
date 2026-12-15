@@ -39,6 +39,7 @@ export interface MockOptions {
   clearProviderApiKey?: (provider: AgentProviderId) => Promise<void>;
   testProviderConnection?: (provider: AgentProviderId) => Promise<ConnectionTestResult>;
   loginProviderCli?: (provider: AgentProviderId) => Promise<ConnectionTestResult>;
+  cancelProviderCliLogin?: (provider: AgentProviderId) => Promise<void>;
   listProviderModels?: (provider: AgentProviderId, force?: boolean) => Promise<ModelOption[]>;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
@@ -419,6 +420,9 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     loginProviderCli: delayed(async (provider: AgentProviderId): Promise<ConnectionTestResult> => {
       if (opts.loginProviderCli) return opts.loginProviderCli(provider);
       return { ok: true, detail: `Demo mode signed in (${provider}).` };
+    }),
+    cancelProviderCliLogin: delayed(async (provider: AgentProviderId): Promise<void> => {
+      if (opts.cancelProviderCliLogin) return opts.cancelProviderCliLogin(provider);
     }),
     listProviderModels: delayed(async (provider: AgentProviderId, force?: boolean): Promise<ModelOption[]> => {
       if (opts.listProviderModels) return opts.listProviderModels(provider, force);

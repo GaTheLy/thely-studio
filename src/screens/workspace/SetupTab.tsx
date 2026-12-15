@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, ChevronRight, KeyRound, LogIn, RefreshCw, Trash2 } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, KeyRound, LogIn, RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ProviderFullStatus } from '../../api/types';
@@ -6,6 +6,7 @@ import { AGENT_PROVIDERS, AGENT_TOOLS } from '../../domain/workspace';
 import type { AgentProviderId, Settings } from '../../domain/types';
 import {
   useAllProviderStatuses,
+  useCancelProviderCliLogin,
   useClearProviderApiKey,
   useLocalApiStatus,
   useLoginProviderCli,
@@ -77,6 +78,7 @@ function ProviderConfigRow({
   const clearKey = useClearProviderApiKey();
   const testConn = useTestProviderConnection();
   const loginCli = useLoginProviderCli();
+  const cancelLogin = useCancelProviderCliLogin();
   const toast = useToast();
   const [draftKey, setDraftKey] = useState('');
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
@@ -162,7 +164,7 @@ function ProviderConfigRow({
             <span className="flex min-w-0 items-center gap-2 text-caption text-ink-2">
               <span className={`size-2 shrink-0 rounded-full ${cliReady ? 'bg-ok' : 'bg-ink-4'}`} aria-hidden />
               <span className="truncate">
-                {loginCli.isPending
+                {loginCli.isPending && !cliReady
                   ? `Waiting for ${label} sign-in in your browser…`
                   : cliReady
                     ? `Signed in with your ${label} account`
@@ -172,12 +174,11 @@ function ProviderConfigRow({
               </span>
             </span>
             <div className="flex items-center gap-1.5">
-              {!cliReady && status?.cli.installed && (
+              {!cliReady && status?.cli.installed && !loginCli.isPending && (
                 <Button
                   size="sm"
                   variant="primary"
                   icon={LogIn}
-                  loading={loginCli.isPending}
                   onClick={() => {
                     setTestResult(null);
                     loginCli.mutate(provider, {
@@ -189,7 +190,24 @@ function ProviderConfigRow({
                     });
                   }}
                 >
-                  {loginCli.isPending ? 'Signing in…' : 'Sign in'}
+                  Sign in
+                </Button>
+              )}
+              {loginCli.isPending && !cliReady && (
+                <Button
+                  size="sm"
+                  variant="destructive-ghost"
+                  icon={X}
+                  loading={cancelLogin.isPending}
+                  onClick={() => {
+                    cancelLogin.mutate(provider, {
+                      onSettled: () => {
+                        loginCli.reset();
+                      },
+                    });
+                  }}
+                >
+                  Cancel
                 </Button>
               )}
               <Button size="sm" variant="ghost" icon={RefreshCw} loading={refreshing} onClick={onRefresh}>

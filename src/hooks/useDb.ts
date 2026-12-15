@@ -316,6 +316,8 @@ export const useLoginProviderCli = () => {
     },
   });
 };
+export const useCancelProviderCliLogin = () =>
+  useMutation({ mutationFn: (provider: AgentProviderId) => api.cancelProviderCliLogin(provider) });
 export const useProviderModels = (provider: AgentProviderId, mode: 'plan' | 'api-key') =>
   useQuery({
     queryKey: ['provider-models', provider, mode],

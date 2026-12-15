@@ -152,6 +152,7 @@ void app.whenReady().then(async () => {
   const workspaceDir = join(userData, 'agent-workspace');
   service.setFileHandlers({
     chooseFolder: files.chooseFolder,
+    chooseMediaFile: files.chooseMediaFile,
     saveExport: files.saveExport,
     exportCapCutFolder: files.exportCapCutFolder,
     printHtml: files.printHtml,

@@ -31,6 +31,7 @@ function saveBookmark(filePath: string, entry: SavedBookmark) {
 
 export interface FileManager {
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
+  chooseMediaFile(): Promise<{ name: string; path?: string } | null>;
   saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
   exportCapCutFolder(pieceId: ID): Promise<{ saved: boolean; path?: string; count: number }>;
   printHtml(title: string, html: string): Promise<void>;
@@ -83,6 +84,26 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     }
     const files = scanFolder(folderPath);
     return { name: folderPath, files };
+  }
+
+  async function chooseMediaFile(): Promise<{ name: string; path?: string } | null> {
+    let defaultPath: string | undefined;
+    try {
+      defaultPath = app.getPath('videos');
+    } catch {
+      defaultPath = undefined;
+    }
+    const result = await dialog.showOpenDialog({
+      title: 'Choose an exported video or photo',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Video & Photos', extensions: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'] },
+      ],
+      ...(defaultPath ? { defaultPath } : {}),
+    });
+    const filePath = result.filePaths[0];
+    if (result.canceled || !filePath) return null;
+    return { name: basename(filePath), path: filePath };
   }
 
   async function saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }> {
@@ -202,5 +223,5 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     stopBookmarkAccess.length = 0;
   }
 
-  return { chooseFolder, saveExport, exportCapCutFolder, printHtml, stageScreenshot, refreshFolder: watcher.refreshFolder, close };
+  return { chooseFolder, chooseMediaFile, saveExport, exportCapCutFolder, printHtml, stageScreenshot, refreshFolder: watcher.refreshFolder, close };
 }

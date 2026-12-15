@@ -15,6 +15,7 @@ export interface CdeServiceOptions {
   agentDelay?: [number, number];
   getLocalApiStatus?: () => LocalApiStatus;
   chooseFolder?: CdeApi['chooseFolder'];
+  chooseMediaFile?: CdeApi['chooseMediaFile'];
   saveExport?: CdeApi['saveExport'];
   exportCapCutFolder?: CdeApi['exportCapCutFolder'];
   printHtml?: CdeApi['printHtml'];
@@ -36,6 +37,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   const store: SqliteStore = createSqliteStore(opts.dbPath ?? ':memory:', opts.initial ?? 'empty');
   let statusProvider = opts.getLocalApiStatus;
   let folderPicker = opts.chooseFolder;
+  let mediaFilePicker = opts.chooseMediaFile;
   let exportSaver = opts.saveExport;
   let capCutExporter = opts.exportCapCutFolder;
   let htmlPrinter = opts.printHtml;
@@ -74,6 +76,10 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     chooseFolder: (kind) => {
       if (!folderPicker) throw new Error('Folder picker is not available.');
       return folderPicker(kind);
+    },
+    chooseMediaFile: () => {
+      if (!mediaFilePicker) throw new Error('File picker is not available.');
+      return mediaFilePicker();
     },
     saveExport: (file) => {
       if (!exportSaver) throw new Error('Export saving is not available.');
@@ -114,12 +120,14 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     },
     setFileHandlers(handlers: {
       chooseFolder: CdeApi['chooseFolder'];
+      chooseMediaFile?: CdeApi['chooseMediaFile'];
       saveExport: CdeApi['saveExport'];
       exportCapCutFolder?: CdeApi['exportCapCutFolder'];
       printHtml?: CdeApi['printHtml'];
       prepareScreenshot?: (droppedPath?: string) => Promise<string | null>;
     }) {
       folderPicker = handlers.chooseFolder;
+      mediaFilePicker = handlers.chooseMediaFile;
       exportSaver = handlers.saveExport;
       capCutExporter = handlers.exportCapCutFolder;
       htmlPrinter = handlers.printHtml;

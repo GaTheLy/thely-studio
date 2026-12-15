@@ -77,8 +77,7 @@ struct AgentView: View {
                     Button {
                         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !text.isEmpty else { return }
-                        draft = ""
-                        Task { await send(text) }
+                        Task { await send(text, clearDraft: true) }
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.title2)
@@ -194,10 +193,15 @@ struct AgentView: View {
         }
     }
 
-    private func send(_ text: String) async {
+    private func send(_ text: String, clearDraft: Bool = false) async {
         sending = true
         defer { sending = false }
-        try? await client.callVoid("sendMessage", args: [thread, text])
-        await client.refresh()
+        do {
+            try await client.callVoid("sendMessage", args: [thread, text])
+            if clearDraft { draft = "" }
+            await client.refresh()
+        } catch {
+            client.errorMessage = error.localizedDescription
+        }
     }
 }

@@ -16,13 +16,14 @@ struct QrScannerView: UIViewControllerRepresentable {
 final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     var onCode: ((String) -> Void)?
     private let session = AVCaptureSession()
+    private let sessionQueue = DispatchQueue(label: "com.cde.companion.qr-session")
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var didEmit = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        setupCamera()
+        checkPermissionAndStart()
     }
 
     override func viewDidLayoutSubviews() {
@@ -32,32 +33,81 @@ final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        if session.isRunning { session.stopRunning() }
+        let captureSession = session
+        sessionQueue.async {
+            if captureSession.isRunning { captureSession.stopRunning() }
+        }
     }
 
-    private func setupCamera() {
-        guard let device = AVCaptureDevice.default(for: .video),
-              let input = try? AVCaptureDeviceInput(device: device),
-              session.canAddInput(input)
-        else { return }
-        session.addInput(input)
+    private func checkPermissionAndStart() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            configureAndStart()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                DispatchQueue.main.async {
+                    if granted {
+                        self?.configureAndStart()
+                    } else {
+                        self?.showFallback("Camera access is off. Enable Camera in Settings or paste the pairing link instead.")
+                    }
+                }
+            }
+        default:
+            showFallback("Camera access is off. Enable Camera in Settings or paste the pairing link instead.")
+        }
+    }
 
-        let output = AVCaptureMetadataOutput()
-        guard session.canAddOutput(output) else { return }
-        session.addOutput(output)
-        output.setMetadataObjectsDelegate(self, queue: .main)
-        output.metadataObjectTypes = [.qr]
-
-        let preview = AVCaptureVideoPreviewLayer(session: session)
-        preview.videoGravity = .resizeAspectFill
-        preview.frame = view.bounds
-        view.layer.addSublayer(preview)
-        previewLayer = preview
-
+    private func configureAndStart() {
         let captureSession = session
-        DispatchQueue.global(qos: .userInitiated).async {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            guard let device = AVCaptureDevice.default(for: .video),
+                  let input = try? AVCaptureDeviceInput(device: device),
+                  captureSession.canAddInput(input)
+            else {
+                DispatchQueue.main.async {
+                    self.showFallback("No camera available on this device. Paste the pairing link instead.")
+                }
+                return
+            }
+
+            captureSession.beginConfiguration()
+            captureSession.addInput(input)
+            let output = AVCaptureMetadataOutput()
+            if captureSession.canAddOutput(output) {
+                captureSession.addOutput(output)
+                output.setMetadataObjectsDelegate(self, queue: .main)
+                output.metadataObjectTypes = [.qr]
+            }
+            captureSession.commitConfiguration()
+
+            DispatchQueue.main.async {
+                let preview = AVCaptureVideoPreviewLayer(session: captureSession)
+                preview.videoGravity = .resizeAspectFill
+                preview.frame = self.view.bounds
+                self.view.layer.addSublayer(preview)
+                self.previewLayer = preview
+            }
+
             captureSession.startRunning()
         }
+    }
+
+    private func showFallback(_ message: String) {
+        let label = UILabel()
+        label.text = message
+        label.textColor = .white
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.font = .preferredFont(forTextStyle: .subheadline)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 28),
+            label.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -28),
+            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+        ])
     }
 
     func metadataOutput(
@@ -70,7 +120,10 @@ final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
               let str = obj.stringValue
         else { return }
         didEmit = true
-        session.stopRunning()
+        let captureSession = session
+        sessionQueue.async {
+            if captureSession.isRunning { captureSession.stopRunning() }
+        }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         onCode?(str)
     }

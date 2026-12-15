@@ -254,6 +254,10 @@ export const useUnlinkTake = () => useMutation({ mutationFn: (v: { shotId: ID; t
 export const useMatchFiles = () => useMutation({ mutationFn: (pieceId: ID) => api.matchFiles(pieceId) });
 export const useChooseFolder = () => useMutation({ mutationFn: (kind: 'video' | 'photo') => api.chooseFolder(kind) });
 export const useChooseMediaFile = () => useMutation({ mutationFn: () => api.chooseMediaFile() });
+export const usePhoneSyncStatus = () =>
+  useQuery({ queryKey: ['phone-sync-status'], queryFn: () => api.getPhoneSyncStatus(), staleTime: 10_000 });
+export const useStartPhonePairing = () => useMutation({ mutationFn: () => api.startPhonePairing() });
+export const useUnpairPhone = () => useMutation({ mutationFn: () => api.unpairPhone() });
 export const useSaveExport = () =>
   useMutation({ mutationFn: (file: { filename: string; mime: string; content: string }) => api.saveExport(file) });
 export const useExportCapCutFolder = () => useMutation({ mutationFn: (pieceId: ID) => api.exportCapCutFolder(pieceId) });

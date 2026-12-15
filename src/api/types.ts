@@ -61,6 +61,23 @@ export interface AgentStatus {
   executablePath?: string;
 }
 
+/** Live status of the opt-in Phone Companion server on the Mac. */
+export interface PhoneSyncStatus {
+  running: boolean;
+  paired: boolean;
+  port?: number;
+  url?: string;
+  tailscaleUrl?: string;
+}
+
+/** Short-lived QR code payload returned when the creator starts phone pairing. */
+export interface PhonePairingInfo {
+  url: string;
+  tailscaleUrl?: string;
+  qrSvg: string;
+  expiresAt: string;
+}
+
 /**
  * The only way the UI reads or changes data. Phase 1 is the in-memory mock;
  * the real backend implements the same interface later.
@@ -204,5 +221,8 @@ export interface CdeApi {
   // dev & local API status
   getLocalApiStatus(): Promise<LocalApiStatus>;
   getAgentStatus(): Promise<AgentStatus>;
+  getPhoneSyncStatus(): Promise<PhoneSyncStatus>;
+  startPhonePairing(): Promise<PhonePairingInfo>;
+  unpairPhone(): Promise<void>;
   resetDemo(mode: 'seed' | 'empty'): Promise<void>;
 }

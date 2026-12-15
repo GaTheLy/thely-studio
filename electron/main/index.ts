@@ -121,10 +121,13 @@ function installMenu() {
 app.setName('CDE');
 
 void app.whenReady().then(() => {
-  const dataFilePath = join(app.getPath('userData'), 'cde-data.json');
-  const service = createCdeService({ dataFilePath, initial: 'empty' });
+  const dbPath = join(app.getPath('userData'), 'cde.sqlite');
+  const service = createCdeService({ dbPath, initial: 'empty' });
   const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
-  app.on('will-quit', () => disposeIpc());
+  app.on('will-quit', () => {
+    disposeIpc();
+    service.close();
+  });
 
   installMenu();
   mainWindow = createMainWindow();

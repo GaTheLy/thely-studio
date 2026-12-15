@@ -8,7 +8,10 @@ export default defineConfig({
     build: {
       outDir: 'out/main',
       rollupOptions: {
-        input: { index: resolve('electron/main/index.ts') },
+        input: {
+          index: resolve('electron/main/index.ts'),
+          mcp: resolve('electron/mcp/index.ts'),
+        },
       },
     },
   },

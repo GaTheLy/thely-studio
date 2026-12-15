@@ -1,8 +1,8 @@
-import { Plus, Sparkles } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toMake } from '../../domain/ideas';
 import type { Db } from '../../domain/types';
-import { Button, Chip, LinkButton, PageHeader, Tabs, Text } from '../../ui';
+import { Button, Chip, LinkButton, PageHeader, PlatformIcon, Tabs, Text } from '../../ui';
 import { NewIdeaSheet } from './NewIdeaSheet';
 import { RemixVideoSheet } from './RemixVideoSheet';
 
@@ -18,7 +18,10 @@ export function IdeasHeader({ db }: { db: Db }) {
         title="Ideas"
         actions={
           <div className="flex items-center gap-2">
-            <Button icon={Sparkles} onClick={() => setRemixing(true)}>Remix a video</Button>
+            <Button onClick={() => setRemixing(true)}>
+              <PlatformIcon platform="youtube" size={14} />
+              <span>Remix YouTube</span>
+            </Button>
             <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>New idea</Button>
           </div>
         }

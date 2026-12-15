@@ -1,6 +1,6 @@
 // Workspace and first-run rules: template defaults from one answer, scripted source
 // suggestions, a brand voice from three questions, and the agent's tool list.
-import type { AgentProviderId, BrandVoice, Settings } from './types';
+import type { AgentEffort, AgentProviderId, BrandVoice, Settings } from './types';
 
 export type ScriptChoice = 'doc' | 'two-column' | 'timed' | 'none';
 
@@ -108,6 +108,61 @@ export const AGENT_PROVIDERS: { id: AgentProviderId; label: string; shortLabel: 
 
 export const providerLabel = (id: AgentProviderId | undefined): string =>
   AGENT_PROVIDERS.find((p) => p.id === (id ?? 'claude'))?.shortLabel ?? 'Claude Code';
+
+export interface ModelOption {
+  id: string;
+  label: string;
+  shortLabel: string;
+  note: string;
+}
+
+export const AGENT_EFFORTS: { id: AgentEffort; label: string; shortLabel: string; note: string }[] = [
+  { id: 'low', label: 'Low', shortLabel: 'Low', note: 'Fastest replies, minimal thinking' },
+  { id: 'medium', label: 'Medium', shortLabel: 'Med', note: 'Balanced speed and writing depth' },
+  { id: 'high', label: 'High', shortLabel: 'High', note: 'Deepest reasoning for complex scripts' },
+];
+
+export function modelsForProvider(provider: AgentProviderId, mode: 'plan' | 'api-key'): ModelOption[] {
+  if (provider === 'claude') {
+    return [
+      { id: 'default', label: 'Default (Sonnet 4.5)', shortLabel: 'Sonnet 4.5', note: 'Recommended balance of speed and craft' },
+      { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', shortLabel: 'Sonnet 4.5', note: 'Fast, sharp creator writing' },
+      { id: 'claude-opus-4-1', label: 'Claude Opus 4.1', shortLabel: 'Opus 4.1', note: 'Deepest reasoning & long-form essays' },
+      { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', shortLabel: 'Haiku 4.5', note: 'Quickest & lowest token cost' },
+    ];
+  }
+  if (provider === 'codex') {
+    return [
+      { id: 'default', label: 'Default (GPT-4.1)', shortLabel: 'GPT-4.1', note: 'Recommended OpenAI default' },
+      { id: 'gpt-4.1', label: 'GPT-4.1', shortLabel: 'GPT-4.1', note: 'Crisp, fast, reliable tool use' },
+      { id: 'o4-mini', label: 'o4-mini', shortLabel: 'o4-mini', note: 'Fast reasoning model' },
+      { id: 'o3', label: 'o3', shortLabel: 'o3', note: 'Deepest reasoning' },
+    ];
+  }
+  if (mode === 'api-key') {
+    return [
+      { id: 'default', label: 'Default (Gemini 2.5 Flash)', shortLabel: '2.5 Flash', note: 'Fast & affordable direct Gemini API' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', shortLabel: '2.5 Flash', note: 'Great speed + thinking budget' },
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', shortLabel: '2.5 Pro', note: 'Strongest long-form writing' },
+      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', shortLabel: '2.0 Flash', note: 'Lightweight & instant' },
+    ];
+  }
+  return [
+    { id: 'default', label: 'Default (CLI auto)', shortLabel: 'Auto', note: 'Uses your Antigravity CLI default' },
+    { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon', shortLabel: 'Gemini 4 Neon', note: 'Fast flagship Gemini in Antigravity' },
+    { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon', shortLabel: 'Gemini 4 Carbon', note: 'Balanced daily driver' },
+    { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen', shortLabel: 'Gemini 4 Hydro', note: 'Lightweight & fast' },
+    { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5', shortLabel: 'Sonnet 5.5', note: 'Via Antigravity CLI' },
+    { id: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5', shortLabel: 'Opus 5.5', note: 'Deepest writing via Antigravity CLI' },
+  ];
+}
+
+export function activeModelLabel(provider: AgentProviderId, mode: 'plan' | 'api-key', modelId?: string): string {
+  const list = modelsForProvider(provider, mode);
+  const found = list.find((m) => m.id === (modelId || 'default'));
+  if (found) return found.shortLabel;
+  return modelId || list[0]?.shortLabel || 'Default';
+}
 
 /** The agent's tools (docs/DOMAIN.md). The real cde-mcp exposes the same names. */
 export const AGENT_TOOLS = [

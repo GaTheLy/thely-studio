@@ -36,6 +36,8 @@ export function hasAgyCredentials(home: string = homedir()): boolean {
 export interface BuildAgyArgsParams {
   prompt: string;
   resumeSessionId?: string;
+  model?: string;
+  effort?: string;
 }
 
 /**
@@ -86,6 +88,12 @@ export function buildAgyArgs(params: BuildAgyArgsParams): string[] {
     '--dangerously-skip-permissions',
     '--disable-slash-commands',
   ];
+  if (params.model && params.model !== 'default') {
+    args.push('--model', params.model);
+  }
+  if (params.effort) {
+    args.push('--effort', params.effort);
+  }
   if (params.resumeSessionId) {
     args.push('--resume', params.resumeSessionId);
   }
@@ -349,6 +357,8 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
         const args = buildAgyArgs({
           prompt: fullPrompt,
           resumeSessionId,
+          model: req.model,
+          effort: req.effort,
         });
 
         const child = spawn(agyPath, args, {

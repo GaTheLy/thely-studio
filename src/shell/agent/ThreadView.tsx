@@ -8,6 +8,7 @@ import { Banner, Button, Composer, Message, MessageTime, Receipt, ReceiptList, S
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
 import { AskHookDock } from './HookPickerCard';
+import { ModelPickerMenu } from './ModelPickerMenu';
 import { OverloadChoice } from './OverloadChoice';
 import { PitchCard } from './PitchCard';
 import { ProposalCard } from './ProposalCard';
@@ -281,6 +282,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
             onStop={() => stop.mutate(thread)}
             disabled={!messages.data}
             voice={voice}
+            footerRight={db.data && <ModelPickerMenu settings={db.data.settings} />}
             onSend={(text) => send.mutate({ thread, text })}
           />
         </div>

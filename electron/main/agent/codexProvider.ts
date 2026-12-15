@@ -39,6 +39,8 @@ export interface BuildCodexArgsParams {
   apiInfoPath: string;
   mcpScriptPath: string;
   resumeSessionId?: string;
+  model?: string;
+  effort?: string;
 }
 
 export function buildCodexEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -60,7 +62,11 @@ export function buildCodexArgs(params: BuildCodexArgsParams): string[] {
     '-c', 'mcp_servers.cde.env.CDE_SILENT_RECEIPTS="1"',
   ];
 
-  const baseFlags = ['--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...mcpConfig];
+  const modelFlags = [
+    ...(params.model && params.model !== 'default' ? ['-m', params.model] : []),
+    ...(params.effort ? ['-c', `model_reasoning_effort=${JSON.stringify(params.effort)}`] : []),
+  ];
+  const baseFlags = ['--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...modelFlags, ...mcpConfig];
 
   if (params.resumeSessionId) {
     return ['exec', 'resume', ...baseFlags, params.resumeSessionId, params.prompt];
@@ -205,6 +211,8 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
           apiInfoPath: opts.apiInfoPath,
           mcpScriptPath: opts.mcpScriptPath,
           resumeSessionId,
+          model: req.model,
+          effort: req.effort,
         });
 
         const child = spawn(codexPath, args, {

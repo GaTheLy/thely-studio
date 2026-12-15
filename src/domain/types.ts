@@ -294,6 +294,7 @@ export interface Insight {
 }
 
 export type AgentProviderId = 'claude' | 'codex' | 'antigravity';
+export type AgentEffort = 'low' | 'medium' | 'high';
 
 export interface Settings {
   studioName: string;
@@ -306,7 +307,15 @@ export interface Settings {
   advanced: { showTerminal: boolean; showToolCount: boolean };
   phone: { paired: boolean; name?: string; lastSync?: ISODateTime };
   /** How the agent runs. CDE never sees the login; each CLI handles its own sign-in. */
-  agent: { provider?: AgentProviderId; mode: 'plan' | 'api-key'; signedIn: boolean };
+  agent: {
+    provider?: AgentProviderId;
+    mode: 'plan' | 'api-key';
+    signedIn: boolean;
+    /** Optional per-provider model ID ('default' or explicit model name). */
+    models?: Partial<Record<AgentProviderId, string>>;
+    /** Reasoning / thinking effort level. */
+    effort?: AgentEffort;
+  };
   voice: BrandVoice;
   /** False until first run is done (or skipped). */
   firstRunDone: boolean;

@@ -7,7 +7,6 @@ import type { Db, ID, Piece, ScriptStyle, Task } from '../../domain/types';
 import { useAgentState, useMakeShotList, useReviewChanges, useSendMessage, useSetScriptStyle, useToday } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, ReviewBar, Segmented, SelectionBar, Text, Tooltip } from '../../ui';
-import { HookVariationsPanel } from './HookVariationsPanel';
 import { ScriptCompare } from './ScriptCompare';
 import { ScriptDoc } from './ScriptDoc';
 import { ScriptTable } from './ScriptTable';
@@ -64,7 +63,6 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
   const activeBlock = script.blocks.find((b) => b.id === active);
   const lastId = script.blocks.at(-1)?.id ?? null;
   const hook = hookBlock(script.blocks);
-  const hookOptions = script.hookOptions ?? [];
   const onError = (e: Error) => setError(e.message);
   // Line numbers count lines, not headings, so "On lines 4 to 6" matches what you see.
   const numbers = new Map(rows.filter((r) => !isHeading(r.block)).map((r, i) => [r.block.id, i + 1]));
@@ -163,11 +161,6 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
         )}
         <ScriptVersions pieceId={piece.id} script={script} comparing={comparing} onCompare={setComparing} pendingVersion={pending.pending ? script.version - 1 : undefined} />
       </div>
-
-      {/* Dedicated Hook Variations Panel */}
-      {comparing === undefined && hookOptions.length > 0 && (
-        <HookVariationsPanel pieceId={piece.id} options={hookOptions} activeAudio={hook?.audio ?? ''} />
-      )}
 
       {pending.pending && comparing === undefined && (
         <ReviewBar

@@ -349,6 +349,8 @@ export interface ChatMessage {
   choice?: ChatChoice;
   /** Brainstormed ideas pitched by the agent to discuss (Talk) or selectively add (Save). */
   pitches?: IdeaPitch[];
+  /** Interactive hook options presented in chat so the creator can pick one in 1 click without cluttering the script canvas. */
+  hookPicker?: { pieceId: ID; options: { id: ID; text: string }[] };
   /** Sent from the phone while the Mac was asleep; the agent answers when it wakes. */
   waiting?: true;
   /** Set when an agent turn failed, storing the prompt so the user can retry in one click. */

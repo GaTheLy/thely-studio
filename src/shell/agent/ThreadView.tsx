@@ -7,6 +7,7 @@ import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
 import { Banner, Button, Composer, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
+import { HookPickerCard } from './HookPickerCard';
 import { OverloadChoice } from './OverloadChoice';
 import { PitchCard } from './PitchCard';
 import { ProposalCard } from './ProposalCard';
@@ -172,7 +173,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                 <Message
                   role={m.role}
                   after={
-                    (changes.length > 0 || briefs.length > 0 || m.choice || (m.pitches && m.pitches.length > 0) || retryPrompt || m.usage) && (
+                    (changes.length > 0 || briefs.length > 0 || m.choice || (m.pitches && m.pitches.length > 0) || Boolean(m.hookPicker?.options.length) || retryPrompt || m.usage) && (
                       <>
                         {m.usage && (
                           <Text variant="caption" tone="faint" mono>
@@ -189,6 +190,9 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                         {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Fill my week around this brief' }) : undefined} />)}
                         {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {m.choice?.kind === 'proposal' && <ProposalCard thread={thread} messageId={m.id} db={data} choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
+                        {m.hookPicker && m.hookPicker.options.length > 0 && (
+                          <HookPickerCard pieceId={m.hookPicker.pieceId} options={m.hookPicker.options} db={data} />
+                        )}
                         {m.pitches && m.pitches.length > 0 && (
                           <PitchCard
                             items={m.pitches}

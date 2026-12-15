@@ -545,8 +545,23 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       const options = asStrings(body.options);
       if (options.length === 0) throw new Error('propose_variations requires { pieceId, options } or { pieceId, kind: "thumbnails" }.');
       const change = proposeHooks(store, pieceId, options);
-      announce(`piece:${pieceId}`, `Proposed ${change.detail}.`, change);
-      return { change };
+      const savedHooks = store.read().scripts[pieceId]?.hookOptions ?? [];
+      store.write((tx) => {
+        const id = newId('msg');
+        tx.put('messages', id, {
+          id,
+          thread: customThread ?? `piece:${pieceId}`,
+          role: 'agent',
+          text: 'Pick a hook below to apply it straight to your script:',
+          changeIds: [change.id],
+          hookPicker: {
+            pieceId,
+            options: savedHooks.map((o) => ({ id: o.id, text: o.text })),
+          },
+          at: serviceNow(store),
+        });
+      });
+      return { change, data: { options: savedHooks } };
     }
 
     case 'set_shot_list': {

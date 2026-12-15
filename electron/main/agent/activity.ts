@@ -5,8 +5,9 @@ const TOOL_LABELS: Record<string, string> = {
   save_find: 'Saving a find…',
   propose_plan: 'Planning your week…',
   make_pieces: 'Making pieces…',
-  suggest_ideas: 'Adding an idea…',
+  suggest_ideas: 'Pitching ideas…',
   write_brief: 'Updating research…',
+  update_idea: 'Updating the idea…',
   create_content: 'Drafting the script…',
   add_output: 'Adding a post…',
   reschedule: 'Moving a post…',
@@ -18,8 +19,12 @@ const TOOL_LABELS: Record<string, string> = {
   add_task: 'Adding a task…',
   enter_results: 'Recording results…',
   get_analytics: 'Checking your results…',
+  search_workspace: 'Checking your workspace…',
+  update_strategy: 'Updating your strategy…',
   WebSearch: 'Searching the web…',
   WebFetch: 'Reading a page…',
+  search_web: 'Searching the web…',
+  read_url_content: 'Reading a page…',
 };
 
 /** Maps a raw MCP/CLI tool name into a calm, plain-English status line for creators. */

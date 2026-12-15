@@ -97,6 +97,7 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
         },
         title: { type: 'string', description: 'Only when the creator explicitly asks to save one idea directly to the Ideas bank.' },
         notes: { type: 'string', description: 'Optional brief description or notes to save with the idea.' },
+        pillarId: { type: 'string', description: 'Optional content pillar ID.' },
         suggestedFormat: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
       },
     },
@@ -110,6 +111,20 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
         notes: { type: 'string', description: 'Brief description or notes to add to the idea.' },
         sources: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, note: { type: 'string' }, url: { type: 'string' } }, required: ['title'] } },
         prep: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, note: { type: 'string' }, url: { type: 'string' } }, required: ['text'] } },
+      },
+      required: ['ideaId'],
+    },
+  },
+  update_idea: {
+    description: 'Update an existing idea’s title, suggested format, content pillar, or lists (with receipt and Undo).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ideaId: { type: 'string' },
+        title: { type: 'string' },
+        suggestedFormat: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
+        pillarId: { type: 'string', description: 'Content pillar ID, or empty string to clear.' },
+        listIds: { type: 'array', items: { type: 'string' } },
       },
       required: ['ideaId'],
     },
@@ -163,13 +178,19 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   save_draft: {
-    description: 'Draft or update a post’s caption/title (or fix teaser link order). Attaches a suggestion instead of overwriting user-edited fields.',
+    description:
+      'Draft or update a post’s Publish Kit fields (caption, title, description, subtitle, coverText, hashtags, tags) or fix teaser link order. Attaches a suggestion instead of overwriting user-edited text fields.',
     inputSchema: {
       type: 'object',
       properties: {
         outputId: { type: 'string' },
         caption: { type: 'string' },
         title: { type: 'string' },
+        description: { type: 'string', description: 'YouTube video description.' },
+        subtitle: { type: 'string', description: 'Medium article subtitle.' },
+        coverText: { type: 'string', description: 'Carousel or photo cover text.' },
+        hashtags: { type: 'array', items: { type: 'string' }, description: 'Hashtags without or with leading #.' },
+        tags: { type: 'array', items: { type: 'string' }, description: 'YouTube tags.' },
         fixLinkOrder: { type: 'boolean' },
       },
       required: ['outputId'],
@@ -267,6 +288,51 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     inputSchema: {
       type: 'object',
       properties: {},
+    },
+  },
+  search_workspace: {
+    description:
+      'Read-only lookup across the creator’s workspace (ideas, board pieces, scripts, posts, finds, pillars, and brand voice). Use this to check for overlap, read another piece’s script, or inspect an idea before editing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Optional keyword filter across titles, notes, and text.' },
+        scope: {
+          type: 'string',
+          enum: ['all', 'ideas', 'pieces', 'scripts', 'outputs', 'finds', 'strategy'],
+          description: 'Which slice of the workspace to inspect (default: all).',
+        },
+        pieceId: { type: 'string', description: 'Optional specific piece ID to return full script, shots, and outputs for.' },
+        ideaId: { type: 'string', description: 'Optional specific idea ID to return full notes, sources, and prep for.' },
+      },
+    },
+  },
+  update_strategy: {
+    description: 'Add content pillars, update guardrails, or refine the creator’s brand voice in Workspace > Content.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        addPillars: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              description: { type: 'string' },
+            },
+            required: ['name'],
+          },
+        },
+        guardrails: { type: 'array', items: { type: 'string' }, description: 'Topics or angles to avoid.' },
+        voice: {
+          type: 'object',
+          properties: {
+            audience: { type: 'string' },
+            rules: { type: 'array', items: { type: 'string' } },
+            avoid: { type: 'array', items: { type: 'string' } },
+          },
+        },
+      },
     },
   },
 };

@@ -307,5 +307,49 @@ describe('P2.4 Local HTTP API', () => {
     expect(rAnalytics.status).toBe(200);
     expect(rAnalytics.json.change).toBeUndefined();
     expect(typeof rAnalytics.json.data?.resultCount).toBe('number');
+
+    // 18. update_strategy (pillars + voice)
+    const rStrat = await callTool('update_strategy', {
+      addPillars: [{ name: 'ML Theory', description: 'Deep dives on math and generalization' }],
+      guardrails: ['No clickbait'],
+      voice: { audience: 'ML engineers and grad students' },
+    });
+    expect(rStrat.status).toBe(200);
+    const mlPillar = store.read().settings.strategy.pillars.find((p) => p.name === 'ML Theory');
+    expect(mlPillar).toBeDefined();
+    expect(store.read().settings.voice.audience).toBe('ML engineers and grad students');
+
+    // 19. update_idea + write_brief with notes
+    const rUpdIdea = await callTool('update_idea', {
+      ideaId,
+      title: 'Double descent explained',
+      suggestedFormat: 'long-video',
+      pillarId: mlPillar?.id,
+    });
+    expect(rUpdIdea.status).toBe(200);
+    expect(store.read().ideas[ideaId]?.title).toBe('Double descent explained');
+    expect(store.read().ideas[ideaId]?.pillarId).toBe(mlPillar?.id);
+
+    const rNotes = await callTool('write_brief', { ideaId, notes: 'Cover Belkin 2019 and Nakkiran 2019.' });
+    expect(rNotes.status).toBe(200);
+    expect(store.read().ideas[ideaId]?.notes).toContain('Belkin 2019');
+
+    // 20. search_workspace (read-only) + save_draft extended fields
+    const rSearch = await callTool('search_workspace', { query: 'Double descent', scope: 'ideas' });
+    expect(rSearch.status).toBe(200);
+    expect(rSearch.json.change).toBeUndefined();
+    expect(Array.isArray(rSearch.json.data?.ideas)).toBe(true);
+    expect((rSearch.json.data?.ideas as { id: string }[]).some((i) => i.id === ideaId)).toBe(true);
+
+    const rDraftExt = await callTool('save_draft', {
+      outputId: outId,
+      description: 'Full YouTube description with chapters.',
+      hashtags: ['#mltheory', 'ai'],
+      tags: ['machine learning', 'double descent'],
+    });
+    expect(rDraftExt.status).toBe(200);
+    expect(store.read().outputs[outId]?.description).toBe('Full YouTube description with chapters.');
+    expect(store.read().outputs[outId]?.hashtags).toEqual(['mltheory', 'ai']);
+    expect(store.read().outputs[outId]?.tags).toEqual(['machine learning', 'double descent']);
   });
 });

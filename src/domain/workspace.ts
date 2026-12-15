@@ -72,8 +72,9 @@ export const AGENT_PROVIDERS: { id: AgentProviderId; label: string; shortLabel: 
 export const providerLabel = (id: AgentProviderId | undefined): string =>
   AGENT_PROVIDERS.find((p) => p.id === (id ?? 'claude'))?.shortLabel ?? 'Claude Code';
 
-/** The agent's tools (docs/DOMAIN.md). The real cde-mcp will expose the same names. */
+/** The agent's tools (docs/DOMAIN.md). The real cde-mcp exposes the same names. */
 export const AGENT_TOOLS = [
-  'research_topic', 'save_find', 'propose_plan', 'make_pieces', 'suggest_ideas', 'write_brief', 'create_content', 'add_output', 'reschedule',
+  'research_topic', 'save_find', 'propose_plan', 'make_pieces', 'suggest_ideas', 'write_brief', 'update_idea', 'create_content', 'add_output', 'reschedule',
   'save_draft', 'suggest_edit', 'propose_variations', 'set_shot_list', 'set_cut_list', 'add_task', 'enter_results', 'get_analytics',
+  'search_workspace', 'update_strategy',
 ] as const;

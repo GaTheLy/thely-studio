@@ -1,6 +1,6 @@
 # CDE product spec
 
-This is what to build and how to know each screen is right. The rules in `CLAUDE.md` apply everywhere and aren't repeated here. In Phase 2, these screens run inside a native Electron Mac window (with **Window → Open Phone Window** opening `/m` at 390 px wide, live-synced through the main process) as well as in the browser demo. Folder picking, live clip watching, file drop, and B-roll exports use real macOS dialogs and disk I/O in the Mac app.
+This is what to build and how to know each screen is right. The rules in `CLAUDE.md` apply everywhere and aren't repeated here. CDE runs as an installable Mac app (`CDE.app` / `.dmg`) powered by the creator's own Claude Code (your Claude plan or `ANTHROPIC_API_KEY`) over `cde-mcp` with per-thread memory, receipts, and safe Undo—with **Window → Open Phone Window** opening `/m` at 390 px wide, live-synced through the main process. The browser demo (`npm run dev`) continues to run against the scripted mock agent.
 
 ## Who it's for
 

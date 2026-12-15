@@ -18,5 +18,6 @@ export const queryClient = new QueryClient({
 api.subscribe((e) => {
   if (e.type === 'changed') void queryClient.invalidateQueries({ queryKey: keys.all });
   else if (e.type === 'agent') queryClient.setQueryData(keys.agentState(e.thread), e.state);
+  else if (e.type === 'activity') queryClient.setQueryData(keys.activity(e.thread), e.activity);
   else queryClient.setQueryData(keys.progress(e.thread), e.progress);
 });

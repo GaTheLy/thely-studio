@@ -2,7 +2,7 @@
 
 `src/domain/types.ts` is the source of truth for types; this section is the readable summary. Collections are maps keyed by id (scripts by `pieceId`, results by `outputId`), so an undo patch can restore any row.
 
-In the Mac app (Phase 2), Electron's main process owns the single SQLite database (`<userData>/cde.sqlite`, managed via `better-sqlite3` and Drizzle migrations in `electron/main/db/`), exposes a token-protected local HTTP API on `127.0.0.1` (port and token written to `<userData>/api.json` with mode `0600`), and reads/watches real Mac folders and writes exports to disk (`electron/main/files.ts`). In the browser demo (`npm run dev`), the same store and scripted agent run in memory persisted to `localStorage`.
+In the Mac app (Phase 2–3), Electron's main process owns the single SQLite database (`<userData>/cde.sqlite`, 15 tables including `agent_sessions`, managed via `better-sqlite3` and Drizzle migrations in `electron/main/db/`), exposes a token-protected 17-tool local HTTP API on `127.0.0.1` (port and token written to `<userData>/api.json` with mode `0600`), runs `cde-mcp` (`out/main/mcp.js`) + `ClaudeProvider` (`electron/main/agent/`) with per-thread session resume and strict MCP-only write guardrails, and reads/watches real Mac folders and writes exports to disk (`electron/main/files.ts`). User workspaces use the real Mac date; demo seed data keeps fixed `2026-12-12`. In the browser demo (`npm run dev`), the same store and scripted agent run in memory persisted to `localStorage`.
 
 Types go in `src/domain/types.ts`. Rules go in `src/domain/*.ts` as pure functions with tests.
 

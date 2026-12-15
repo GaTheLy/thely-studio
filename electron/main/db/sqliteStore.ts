@@ -30,6 +30,7 @@ import type { DbEvent } from '../../../src/api/types';
 import { mockNow } from '../../../src/api/mock/clock';
 import { emptyDb, seedDb } from '../../../src/api/mock/seed';
 import { newId, Tx, type ChangeMeta, type Store } from '../../../src/api/mock/store';
+import { localIsoDateTime } from '../clock';
 import * as schema from './schema';
 
 const TABLE_NAMES: TableName[] = [
@@ -49,7 +50,10 @@ const TABLE_NAMES: TableName[] = [
 
 function resolveMigrationsFolder(): string {
   const currentDir = dirname(fileURLToPath(import.meta.url));
+  const unpackedDir = currentDir.replace('app.asar', 'app.asar.unpacked');
   const candidates = [
+    join(unpackedDir, 'migrations'),
+    join(unpackedDir, '../../electron/main/db/migrations'),
     join(currentDir, 'migrations'),
     join(currentDir, '../../electron/main/db/migrations'),
     join(process.cwd(), 'electron/main/db/migrations'),
@@ -267,6 +271,10 @@ function loadFullDb(orm: DrizzleDb): Db | undefined {
 }
 
 export interface SqliteStore extends Store {
+  getAgentSession(thread: string, provider: string): string | undefined;
+  setAgentSession(thread: string, provider: string, sessionId: string): void;
+  clearAgentSession(thread: string): void;
+  clearAgentSessions(): void;
   close(): void;
 }
 
@@ -314,10 +322,11 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
     let record: AgentChange | undefined;
     if (change) {
       const after = (p: Patch) => structuredClone((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+      const at = db.meta.demoClock ? mockNow() : localIsoDateTime();
       record = {
         ...change,
         id: newId('ch'),
-        at: mockNow(),
+        at,
         undo: tx.patches.map((p) => ({ ...p, after: after(p) })),
         undone: false,
       };
@@ -406,9 +415,41 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
 
   function reset(mode: 'seed' | 'empty') {
     const next = mode === 'seed' ? seedDb() : emptyDb();
-    sqlite.transaction(() => writeFullDb(orm, next))();
+    sqlite.transaction(() => {
+      writeFullDb(orm, next);
+      orm.delete(schema.agentSessions).run();
+    })();
     db = next;
     emit({ type: 'changed' });
+  }
+
+  function getAgentSession(thread: string, provider: string): string | undefined {
+    const row = orm
+      .select({ sessionId: schema.agentSessions.sessionId, provider: schema.agentSessions.provider })
+      .from(schema.agentSessions)
+      .where(eq(schema.agentSessions.thread, thread))
+      .get();
+    return row && row.provider === provider ? row.sessionId : undefined;
+  }
+
+  function setAgentSession(thread: string, provider: string, sessionId: string) {
+    const updatedAt = new Date().toISOString();
+    orm
+      .insert(schema.agentSessions)
+      .values({ thread, provider, sessionId, updatedAt })
+      .onConflictDoUpdate({
+        target: schema.agentSessions.thread,
+        set: { provider, sessionId, updatedAt },
+      })
+      .run();
+  }
+
+  function clearAgentSession(thread: string) {
+    orm.delete(schema.agentSessions).where(eq(schema.agentSessions.thread, thread)).run();
+  }
+
+  function clearAgentSessions() {
+    orm.delete(schema.agentSessions).run();
   }
 
   function reload() {
@@ -430,6 +471,10 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
       listeners.add(l);
       return () => listeners.delete(l);
     },
+    getAgentSession,
+    setAgentSession,
+    clearAgentSession,
+    clearAgentSessions,
     close() {
       sqlite.close();
     },

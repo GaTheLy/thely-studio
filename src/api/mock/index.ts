@@ -1,6 +1,6 @@
-import type { AgentChange, ISODate } from '../../domain/types';
+import type { AgentChange, ISODate, ISODateTime } from '../../domain/types';
 import { AGENT_TOOLS } from '../../domain/workspace';
-import type { CdeApi, LocalApiStatus } from '../types';
+import type { AgentActivity, AgentStatus, CdeApi, LocalApiStatus } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -18,13 +18,20 @@ export interface MockOptions {
   latency?: [number, number];
   /** ms range before the agent replies. */
   agentDelay?: [number, number];
-  today?: ISODate;
+  today?: ISODate | (() => ISODate);
+  now?: () => ISODateTime;
   /** Optional pre-built store (e.g. SQLite in Electron's main process). */
   store?: Store;
   /** What a brand-new empty storage starts with. Browser demo: 'seed'; Mac app: 'empty'. */
   initial?: 'seed' | 'empty';
   /** Optional status provider for the local HTTP API (Mac app only). */
   getLocalApiStatus?: () => LocalApiStatus;
+  /** Optional status provider for the real agent (Mac app only). */
+  getAgentStatus?: () => Promise<AgentStatus>;
+  /** Optional real agent turn runner (Mac app only; returns undefined to fall back to scripted mock). */
+  getRealAgentRunner?: () => ((thread: string, text: string, onActivity: (a: AgentActivity) => void) => Promise<{ text: string; changeIds: string[] }>) | undefined;
+  /** Optional real agent stop handler. */
+  stopRealAgent?: (thread: string) => void;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native save-export override (Electron main process). */
@@ -35,12 +42,14 @@ const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, m
 const between = ([lo, hi]: [number, number]) => () => sleep(lo + Math.random() * (hi - lo));
 
 export function createMockApi(opts: MockOptions = {}): CdeApi {
-  const today = opts.today ?? MOCK_TODAY;
+  const todayOpt = opts.today;
+  const getToday: () => ISODate = typeof todayOpt === 'function' ? todayOpt : () => todayOpt ?? MOCK_TODAY;
+  const getNow: () => ISODateTime = opts.now ?? mockNow;
   const store = opts.store ?? createStore(opts.storage, opts.initial);
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
-  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today });
-  const writes = { ...userWrites(store), ...ideaWrites(store, today), ...phoneWrites(store) };
+  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today: getToday() });
+  const writes = { ...userWrites(store), ...ideaWrites(store, getToday()), ...phoneWrites(store) };
   const delayed =
     <A extends unknown[], R>(fn: (...a: A) => R) =>
     async (...a: A): Promise<Awaited<R>> => {
@@ -75,13 +84,13 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     if (!pieceId) return change;
     store.write((tx) => {
       const id = newId('msg');
-      tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'agent', text, changeIds: [change.id], at: mockNow() });
+      tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'agent', text, changeIds: [change.id], at: getNow() });
     });
     return change;
   };
 
   return {
-    today: () => today,
+    today: () => getToday(),
     getSnapshot: delayed(() => store.snapshot()),
     // Messages are append-only, so insertion order is conversation order.
     getThread: delayed((thread: string) => Object.values(store.snapshot().messages).filter((m) => m.thread === thread)),
@@ -103,7 +112,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       store.write((tx) => {
         tx.put('scripts', pieceId, { ...(tx.must('scripts', pieceId)), blocks: tx.must('scripts', pieceId).blocks.map((b) => (b.id === blockId ? { ...b, comments: b.comments?.map((c) => (c.id === commentId ? { ...c, sentToAgent: true } : c)) } : b)) });
         const id = newId('msg');
-        tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'user', text: `On "${block.audio}": ${comment.text}`, changeIds: [], at: mockNow() });
+        tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'user', text: `On "${block.audio}": ${comment.text}`, changeIds: [], at: getNow() });
       });
       void agent.comment(pieceId, blockId, commentId);
     }),
@@ -135,7 +144,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     resolveSlip: delayed((slipId: string, optionId: string) => {
       awake();
       const pieceId = store.read().tasks[slipId]?.pieceId;
-      const change = resolveSlip(store, slipId, optionId, today);
+      const change = resolveSlip(store, slipId, optionId, getToday());
       return announce(pieceId, `Done: ${change.detail.charAt(0).toLowerCase()}${change.detail.slice(1)}. Undo puts it all back.`, change);
     }),
 
@@ -143,9 +152,38 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       const asleep = !!store.read().meta.macAsleep;
       store.write((tx) => {
         const id = newId('msg');
-        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: mockNow(), ...(asleep && { waiting: true as const }) });
+        tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: getNow(), ...(asleep && { waiting: true as const }) });
       });
-      if (!asleep) void agent.reply(thread, text);
+      if (asleep) return;
+      const runner = opts.getRealAgentRunner?.();
+      if (runner) {
+        void (async () => {
+          store.emit({ type: 'agent', thread, state: 'working' });
+          store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label: 'Thinking…' } });
+          try {
+            const reply = await runner(thread, text, (activity) => {
+              store.emit({ type: 'activity', thread, activity });
+            });
+            if (reply.text || reply.changeIds.length) {
+              store.write((tx) => {
+                const id = newId('msg');
+                tx.put('messages', id, { id, thread, role: 'agent', text: reply.text, changeIds: reply.changeIds, at: getNow() });
+              });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            store.write((tx) => {
+              const id = newId('msg');
+              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], at: getNow() });
+            });
+          } finally {
+            store.emit({ type: 'activity', thread, activity: null });
+            store.emit({ type: 'agent', thread, state: 'idle' });
+          }
+        })();
+        return;
+      }
+      void agent.reply(thread, text);
     }),
     setMacAsleep: delayed(async (asleep: boolean) => {
       if (asleep === !!store.read().meta.macAsleep) return;
@@ -160,10 +198,26 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (!choice || choice.resolved) throw new Error('That choice is already made.');
       void agent.choose(messageId, optionId);
     }),
-    stopAgent: delayed((thread: string) => agent.stop(thread)),
+    stopAgent: delayed((thread: string) => {
+      opts.stopRealAgent?.(thread);
+      agent.stop(thread);
+    }),
     undoChange: delayed((id: string) => store.undo(id)),
     subscribe: (listener) => store.subscribe(listener),
     getLocalApiStatus: delayed(() => opts.getLocalApiStatus?.() ?? { running: false, toolCount: AGENT_TOOLS.length }),
+    getAgentStatus: delayed(async (): Promise<AgentStatus> => {
+      if (opts.getAgentStatus) return opts.getAgentStatus();
+      const s = store.read().settings.agent;
+      return {
+        provider: 'mock',
+        installed: true,
+        signedIn: s.signedIn,
+        mode: s.mode,
+        detail: s.signedIn
+          ? 'You signed in through Claude Code itself. CDE never sees your login.'
+          : 'Signed out. Open Claude Code and sign in there; CDE picks it up.',
+      };
+    }),
     resetDemo: delayed((mode: 'seed' | 'empty') => {
       store.reset(mode);
       agent.morning();

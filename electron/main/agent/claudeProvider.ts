@@ -1,0 +1,310 @@
+import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
+import { existsSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import type { AgentStatus } from '../../../src/api/types';
+import { AGENT_TOOLS } from '../../../src/domain/workspace';
+import { serviceToday } from '../clock';
+import type { SqliteStore } from '../db/sqliteStore';
+import { activityForTool } from './activity';
+import { buildSystemPrompt } from './context';
+import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
+
+export const CLAUDE_ALLOWED_TOOLS: string[] = [
+  // Product rule 4: make_pieces is NEVER auto-approved for autonomous calls; users approve via Proposal card.
+  ...AGENT_TOOLS.filter((t) => t !== 'make_pieces').map((t) => `mcp__cde__${t}`),
+  'WebSearch',
+  'WebFetch',
+];
+
+export const CLAUDE_DISALLOWED_TOOLS: string[] = [
+  'mcp__cde__make_pieces',
+  'Bash',
+  'Edit',
+  'Write',
+  'NotebookEdit',
+  'Read',
+  'Glob',
+  'Grep',
+];
+
+/**
+ * Resolves the `claude` CLI binary even when CDE is launched from Finder
+ * (where macOS GUI apps don't inherit Homebrew/nvm/local PATH entries).
+ */
+export function findClaudeExecutable(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const pathDirs = (env['PATH'] ?? '').split(':').filter(Boolean);
+  const home = homedir();
+  const candidates = [
+    ...pathDirs.map((d) => join(d, 'claude')),
+    join(home, '.local', 'bin', 'claude'),
+    '/opt/homebrew/bin/claude',
+    '/usr/local/bin/claude',
+    join(home, '.npm-global', 'bin', 'claude'),
+    join(home, '.claude', 'local', 'claude'),
+  ];
+  for (const p of candidates) {
+    if (existsSync(p)) return p;
+  }
+  return undefined;
+}
+
+export function hasClaudePlanCredentials(home: string = homedir()): boolean {
+  return (
+    existsSync(join(home, '.claude', '.credentials.json')) ||
+    existsSync(join(home, '.claude.json'))
+  );
+}
+
+export function buildClaudeEnv(mode: AgentMode, baseEnv: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...baseEnv };
+  // Ensure common macOS user binary dirs are on PATH for child processes
+  const home = homedir();
+  const extra = [join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'];
+  const current = (env['PATH'] ?? '').split(':').filter(Boolean);
+  env['PATH'] = [...new Set([...current, ...extra])].join(':');
+
+  if (mode === 'plan') {
+    // In "Your Claude plan" mode, omit ANTHROPIC_API_KEY so Claude Code uses the user's Claude subscription.
+    delete env['ANTHROPIC_API_KEY'];
+  }
+  return env;
+}
+
+export interface BuildQueryParams {
+  thread: string;
+  mode: AgentMode;
+  systemPrompt: string;
+  workspaceDir: string;
+  apiInfoPath: string;
+  mcpScriptPath: string;
+  resumeSessionId?: string;
+  claudePath?: string;
+  abortController: AbortController;
+}
+
+/** Pure builder for Claude Agent SDK options (unit-tested for guardrails, cwd isolation, MCP wiring, and auth mode). */
+export function buildClaudeQueryOptions(params: BuildQueryParams): Options {
+  const env = buildClaudeEnv(params.mode);
+  return {
+    cwd: params.workspaceDir,
+    settingSources: [],
+    abortController: params.abortController,
+    ...(params.claudePath ? { pathToClaudeCodeExecutable: params.claudePath } : {}),
+    ...(params.resumeSessionId ? { resume: params.resumeSessionId } : {}),
+    systemPrompt: params.systemPrompt,
+    allowedTools: CLAUDE_ALLOWED_TOOLS,
+    disallowedTools: CLAUDE_DISALLOWED_TOOLS,
+    permissionMode: 'dontAsk',
+    env,
+    mcpServers: {
+      cde: {
+        command: process.execPath,
+        args: [params.mcpScriptPath],
+        env: {
+          ELECTRON_RUN_AS_NODE: '1',
+          CDE_API_INFO: params.apiInfoPath,
+          CDE_THREAD: params.thread,
+          CDE_SILENT_RECEIPTS: '1',
+        },
+      },
+    },
+  };
+}
+
+export function translateClaudeError(err: unknown, mode: AgentMode): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (/abort/i.test(raw)) return 'Stopped.';
+  if (/ENOENT|not found|executable/i.test(raw)) {
+    return 'Claude Code is not installed on this Mac yet. Install it from claude.ai/code, then try again.';
+  }
+  if (/401|auth|login|credential|api key/i.test(raw)) {
+    return mode === 'api-key'
+      ? 'No valid ANTHROPIC_API_KEY found in your environment. Set it in your shell or switch to your Claude plan in Setup.'
+      : 'Claude Code is signed out. Open Terminal, run `claude` to sign in, then try again.';
+  }
+  if (/429|rate limit|overloaded/i.test(raw)) {
+    return 'Claude is temporarily busy or rate-limited. Wait a moment and try again.';
+  }
+  return raw || "Couldn't reach Claude Code. Check Workspace > Setup.";
+}
+
+export interface ClaudeProviderOptions {
+  store: SqliteStore;
+  workspaceDir: string;
+  apiInfoPath: string;
+  mcpScriptPath: string;
+}
+
+/**
+ * Claude Code provider using @anthropic-ai/claude-agent-sdk (T3 Code pattern).
+ * Supports per-thread session resume, strict MCP-only write guardrails,
+ * and both "Your Claude plan" and "API key" modes.
+ */
+export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider {
+  const running = new Map<string, AbortController>();
+
+  async function checkStatus(mode: AgentMode): Promise<AgentStatus> {
+    const claudePath = findClaudeExecutable();
+    if (!claudePath) {
+      return {
+        provider: 'claude',
+        installed: false,
+        signedIn: false,
+        mode,
+        detail: 'Claude Code CLI not found on this Mac. Install it, then check again.',
+      };
+    }
+    if (mode === 'api-key') {
+      const hasKey = Boolean(process.env['ANTHROPIC_API_KEY']?.trim());
+      return {
+        provider: 'claude',
+        installed: true,
+        signedIn: hasKey,
+        mode,
+        executablePath: claudePath,
+        detail: hasKey
+          ? 'Using ANTHROPIC_API_KEY from your environment. CDE never stores your key.'
+          : 'No ANTHROPIC_API_KEY found in your environment. Set it in your shell or switch to your Claude plan.',
+      };
+    }
+    const signedIn = hasClaudePlanCredentials();
+    return {
+      provider: 'claude',
+      installed: true,
+      signedIn,
+      mode,
+      executablePath: claudePath,
+      detail: signedIn
+        ? 'You signed in through Claude Code itself. CDE never sees your login.'
+        : 'Signed out. Open Terminal, run `claude` to sign in, then press Check again.',
+    };
+  }
+
+  async function runTurn(req: AgentTurnRequest): Promise<AgentTurnResult> {
+    const claudePath = findClaudeExecutable();
+    if (!claudePath) {
+      throw new Error(translateClaudeError(new Error('ENOENT'), req.mode));
+    }
+    if (req.mode === 'api-key' && !process.env['ANTHROPIC_API_KEY']?.trim()) {
+      throw new Error(translateClaudeError(new Error('Missing API key'), req.mode));
+    }
+
+    // Abort any earlier in-flight turn in the same thread so turns never race.
+    const prev = running.get(req.thread);
+    if (prev) prev.abort();
+
+    const abortController = new AbortController();
+    running.set(req.thread, abortController);
+
+    mkdirSync(opts.workspaceDir, { recursive: true });
+    req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
+
+    const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
+    const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
+
+    const execute = async (resumeSessionId: string | undefined): Promise<string> => {
+      const options = buildClaudeQueryOptions({
+        thread: req.thread,
+        mode: req.mode,
+        systemPrompt,
+        workspaceDir: opts.workspaceDir,
+        apiInfoPath: opts.apiInfoPath,
+        mcpScriptPath: opts.mcpScriptPath,
+        resumeSessionId,
+        claudePath,
+        abortController,
+      });
+
+      let text = '';
+      const stream = query({ prompt: req.prompt, options });
+      for await (const msg of stream) {
+        if ('session_id' in msg && typeof msg.session_id === 'string' && msg.session_id) {
+          opts.store.setAgentSession(req.thread, 'claude', msg.session_id);
+        }
+        if (msg.type === 'result') {
+          if ('is_error' in msg && msg.is_error) {
+            const errMsg =
+              'errors' in msg && Array.isArray(msg.errors) && msg.errors.length
+                ? String(msg.errors[0])
+                : 'result' in msg && typeof msg.result === 'string'
+                  ? msg.result
+                  : 'Claude Code returned an error.';
+            throw new Error(errMsg);
+          }
+          if ('result' in msg && typeof msg.result === 'string') {
+            text = msg.result.trim();
+          }
+        } else if (msg.type === 'assistant' && 'message' in msg) {
+          const content = (msg.message as { content?: unknown[] })?.content;
+          if (Array.isArray(content)) {
+            let sawTool = false;
+            let sawThinking = false;
+            const parts: string[] = [];
+            for (const b of content) {
+              if (!b || typeof b !== 'object') continue;
+              const block = b as { type?: unknown; name?: unknown; text?: unknown };
+              if (block.type === 'tool_use' && typeof block.name === 'string') {
+                sawTool = true;
+                req.onActivity?.(activityForTool(block.name));
+              } else if (block.type === 'thinking') {
+                sawThinking = true;
+              } else if (block.type === 'text' && typeof block.text === 'string') {
+                parts.push(block.text);
+              }
+            }
+            if (parts.length) {
+              text = parts.join('\n').trim();
+              if (!sawTool) req.onActivity?.({ phase: 'writing', label: 'Writing a reply…' });
+            } else if (sawThinking && !sawTool) {
+              req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
+            }
+          }
+        }
+      }
+      return text;
+    };
+
+    const resumeSessionId = opts.store.getAgentSession(req.thread, 'claude');
+    let finalText: string;
+    try {
+      try {
+        finalText = await execute(resumeSessionId);
+      } catch (err) {
+        // If resuming a stale/invalid session failed, clear it and retry once fresh.
+        if (resumeSessionId && !abortController.signal.aborted) {
+          opts.store.clearAgentSession(req.thread);
+          finalText = await execute(undefined);
+        } else {
+          throw err;
+        }
+      }
+    } catch (err) {
+      if (abortController.signal.aborted) {
+        const createdBeforeAbort = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+        return { text: createdBeforeAbort.length ? 'Stopped.' : '', changeIds: createdBeforeAbort };
+      }
+      throw new Error(translateClaudeError(err, req.mode), { cause: err });
+    } finally {
+      if (running.get(req.thread) === abortController) {
+        running.delete(req.thread);
+      }
+    }
+
+    const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+    return {
+      text: finalText || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
+      changeIds: afterChangeIds,
+    };
+  }
+
+  function stop(thread: string) {
+    const ac = running.get(thread);
+    if (ac) {
+      ac.abort();
+      running.delete(thread);
+    }
+  }
+
+  return { id: 'claude', checkStatus, runTurn, stop };
+}

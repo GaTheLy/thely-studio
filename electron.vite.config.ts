@@ -7,8 +7,18 @@ export default defineConfig({
   main: {
     build: {
       outDir: 'out/main',
+      // Bundle @modelcontextprotocol/sdk into mcp.mjs so it runs standalone under ELECTRON_RUN_AS_NODE=1 inside app.asar.unpacked.
+      externalizeDeps: {
+        exclude: ['@modelcontextprotocol/sdk'],
+      },
       rollupOptions: {
-        input: { index: resolve('electron/main/index.ts') },
+        input: {
+          index: resolve('electron/main/index.ts'),
+          mcp: resolve('electron/mcp/index.ts'),
+        },
+        output: {
+          entryFileNames: (chunk) => (chunk.name === 'mcp' ? 'mcp.mjs' : '[name].js'),
+        },
       },
     },
   },

@@ -1,7 +1,9 @@
 import { isCdeCallMethod } from '../../src/api/bridge';
 import { createMockApi } from '../../src/api/mock';
-import type { CdeApi, LocalApiStatus } from '../../src/api/types';
+import type { AgentStatus, CdeApi, LocalApiStatus } from '../../src/api/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
+import type { AgentProvider } from './agent/provider';
+import { serviceNow, serviceToday } from './clock';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
 
 export interface CdeServiceOptions {
@@ -12,6 +14,7 @@ export interface CdeServiceOptions {
   getLocalApiStatus?: () => LocalApiStatus;
   chooseFolder?: CdeApi['chooseFolder'];
   saveExport?: CdeApi['saveExport'];
+  agentProvider?: AgentProvider;
 }
 
 export type IpcCallResult =
@@ -20,20 +23,42 @@ export type IpcCallResult =
 
 /**
  * Main-process backend service.
- * Owns the single SQLite Store, domain rules, named tools, and scripted agent.
- * Every renderer window (Mac and Phone) calls into this service over IPC.
+ * Owns the single SQLite Store, domain rules, named tools, and active AgentProvider
+ * (ClaudeProvider in Phase 3, or scripted mock when CDE_AGENT=mock / in tests).
  */
 export function createCdeService(opts: CdeServiceOptions = {}) {
   const store: SqliteStore = createSqliteStore(opts.dbPath ?? ':memory:', opts.initial ?? 'empty');
   let statusProvider = opts.getLocalApiStatus;
   let folderPicker = opts.chooseFolder;
   let exportSaver = opts.saveExport;
+  let provider: AgentProvider | undefined = opts.agentProvider;
+
   const api: CdeApi = createMockApi({
     store,
     latency: [0, 0],
     agentDelay: opts.agentDelay,
     initial: opts.initial ?? 'empty',
+    today: () => serviceToday(store),
+    now: () => serviceNow(store),
     getLocalApiStatus: () => statusProvider?.() ?? { running: false, toolCount: AGENT_TOOLS.length },
+    getAgentStatus: async (): Promise<AgentStatus> => {
+      const mode = store.read().settings.agent.mode;
+      if (provider) return provider.checkStatus(mode);
+      return {
+        provider: 'mock',
+        installed: true,
+        signedIn: store.read().settings.agent.signedIn,
+        mode,
+        detail: 'Running the scripted offline agent (CDE_AGENT=mock).',
+      };
+    },
+    getRealAgentRunner: () => {
+      if (!provider) return undefined;
+      const active = provider;
+      return (thread, text, onActivity) =>
+        active.runTurn({ thread, prompt: text, mode: store.read().settings.agent.mode, onActivity });
+    },
+    stopRealAgent: (thread) => provider?.stop(thread),
     chooseFolder: (kind) => {
       if (!folderPicker) throw new Error('Folder picker is not available.');
       return folderPicker(kind);
@@ -68,6 +93,9 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     setFileHandlers(handlers: { chooseFolder: CdeApi['chooseFolder']; saveExport: CdeApi['saveExport'] }) {
       folderPicker = handlers.chooseFolder;
       exportSaver = handlers.saveExport;
+    },
+    setAgentProvider(next: AgentProvider | undefined) {
+      provider = next;
     },
     close: () => store.close(),
   };

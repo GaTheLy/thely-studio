@@ -353,5 +353,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 10; lastMorning?: ISODate; macAsleep?: boolean };
+  meta: { version: 10; lastMorning?: ISODate; macAsleep?: boolean; demoClock?: boolean };
 };

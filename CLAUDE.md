@@ -6,24 +6,21 @@ It is niche-agnostic. A baker, a fitness coach and a tech reviewer should all fe
 
 ## Status (15 Dec 2026)
 
-Phase 1 (M0–M9 and M8b) and Phase 2 (P2.1–P2.6, the Mac desktop app with SQLite, IPC, local HTTP API, and real Mac files) are done on branch `phase2-desktop`. Next up is Phase 3 (swapping the scripted mock agent for real Claude Code + `cde-mcp`, and packaging as `.dmg`). Design: `docs/superpowers/specs/2026-12-15-phase2-desktop-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase2-desktop.md`.
+Phase 1 (M0–M9, M8b), Phase 2 (P2.1–P2.6), and Phase 3 (P3.1–P3.6: real Claude Code agent via `AgentProvider` + `cde-mcp`, API-key mode, and installable Mac `.dmg`) are done on branch `phase3-real-agent`. Next up is **Phase 3b** (adding GPT / Codex and Gemini / Antigravity behind the same `AgentProvider` interface). Design: `docs/superpowers/specs/2026-12-15-phase3-real-agent-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase3-real-agent.md`.
 
-## Current phase: Phase 2 complete — Mac desktop app (ready for Phase 3)
+## Current phase: Phase 3 complete — real Claude Code agent + Mac .dmg (ready for Phase 3b)
 
-CDE runs as a native Mac app started from the terminal (`npm run dev:app` or `npm run start:app`), backed by Electron's main process, SQLite (`better-sqlite3` + Drizzle), a single typed IPC bridge (`cde:call` / `cde:event`), a token-protected local HTTP API on `127.0.0.1`, and real Mac folders/exports. The browser demo (`npm run dev`) continues to work against the in-browser mock.
-
-Still in place until Phase 3:
-- Started from the terminal. No `.dmg`, signing or notarisation (last step of Phase 3).
-- The scripted mock agent stays. The real Claude Code agent is Phase 3.
-- The screens still talk only through `CdeApi` (`src/api/types.ts`).
+CDE runs as an installable Mac app (`npm run dist:mac` → `release/CDE-*.dmg`, or `npm run dev:app` / `npm run start:app` from the terminal) backed by SQLite + Drizzle, a single typed IPC bridge, a token-protected 17-tool Local HTTP API (`127.0.0.1`), `cde-mcp` (stdio MCP server), and `ClaudeProvider` (`@anthropic-ai/claude-agent-sdk` with per-thread SQLite sessions and strict MCP-only write guardrails). The browser demo (`npm run dev`) and `CDE_AGENT=mock` keep the scripted mock agent available for offline testing and demos.
 
 Read `docs/ROADMAP.md` for the build order. Work one milestone at a time.
 
 ## Stack
 
-- Electron + electron-vite (main process in `electron/main/`, preload in `electron/preload/`).
+- Electron + electron-vite + electron-builder (main process in `electron/main/`, preload in `electron/preload/`, stdio MCP server in `electron/mcp/`).
+- SQLite via `better-sqlite3` + Drizzle (`electron/main/db/`).
+- `@anthropic-ai/claude-agent-sdk` (`AgentProvider` pattern, ready for Phase 3b Codex & Gemini providers) + `@modelcontextprotocol/sdk` (`cde-mcp`).
 - Vite, React, TypeScript (strict), React Router, TanStack Query, Tailwind CSS.
-- Vitest for unit tests of `src/domain`, the mock backend, and main-process modules.
+- Vitest for unit tests of `src/domain`, the mock backend, and main-process/MCP modules.
 - Fonts: Geist and Geist Mono, self-hosted through Fontsource.
 - Pin exact versions in `package.json`. Choose current stable releases, not betas.
 - Add a dependency only when it clearly saves work. Ask before adding anything large.
@@ -32,10 +29,11 @@ Read `docs/ROADMAP.md` for the build order. Work one milestone at a time.
 
 Keep these working at all times:
 - `npm run dev`: start the browser demo
-- `npm run dev:app`: start the Mac app in dev mode (with hot reload)
+- `npm run dev:app`: start the Mac app in dev mode (with hot reload; set `CDE_AGENT=mock` for offline mock agent)
 - `npm run build`: browser production build
-- `npm run build:app`: Electron Mac app build
+- `npm run build:app`: Electron Mac app build (includes `out/main/mcp.mjs`)
 - `npm run start:app`: run the built Mac app
+- `npm run dist:mac`: build installable Mac `.dmg` in `release/`
 - `npm run typecheck`: `tsc --noEmit && tsc -p tsconfig.node.json --noEmit`
 - `npm test`: Vitest
 - `npm run lint`: ESLint
@@ -44,7 +42,8 @@ Keep these working at all times:
 
 ```
 electron/
-  main/        Mac app main process: BrowserWindows, CdeService, SQLite + Drizzle (`db/`), IPC (`ipc.ts`), local HTTP API (`httpApi.ts`), real Mac files & watcher (`files.ts`, `fsHelpers.ts`)
+  main/        Mac app main process: BrowserWindows, CdeService, SQLite + Drizzle (`db/`), IPC (`ipc.ts`), 17-tool Local HTTP API (`httpApi.ts`, `httpTools.ts`), real Mac files & watcher (`files.ts`, `fsHelpers.ts`), and multi-provider agent (`agent/`)
+  mcp/         Standalone stdio MCP server (`cde-mcp`, built to `out/main/mcp.js`) exposing all 17 CDE tools over the Local HTTP API
   preload/     Sandboxed preload bridge exposing `window.cde` (`call`, `on`, `today`, `pathForFile`)
 src/
   domain/      types and pure rules: planner, capacity, calendar derivation, validation. No React, no I/O. Unit tested.

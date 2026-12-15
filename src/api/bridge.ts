@@ -75,6 +75,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   stopAgent: true,
   undoChange: true,
   getLocalApiStatus: true,
+  getAgentStatus: true,
   resetDemo: true,
 };
 

@@ -1,14 +1,16 @@
-import type { LucideIcon } from 'lucide-react';
+import { Loader2, type LucideIcon } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
 
-type Variant = 'default' | 'primary' | 'ghost';
+type Variant = 'default' | 'primary' | 'ghost' | 'destructive' | 'destructive-ghost';
 type Size = 'lg' | 'md' | 'sm';
 
 const VARIANT: Record<Variant, string> = {
-  default: 'bg-surface text-ink shadow-ring-strong hover:bg-raised',
-  primary: 'bg-ink text-surface hover:bg-ink-2',
-  ghost: 'text-ink-2 hover:bg-hover hover:text-ink',
+  default: 'bg-surface text-ink shadow-ring-strong hover:bg-raised active:bg-hover',
+  primary: 'bg-cta text-cta-ink hover:bg-cta-hover',
+  ghost: 'text-ink-2 hover:bg-hover hover:text-ink active:bg-sunken',
+  destructive: 'bg-danger text-surface hover:bg-danger-hover',
+  'destructive-ghost': 'text-ink-2 hover:bg-danger-tint hover:text-danger',
 };
 const SIZE: Record<Size, string> = {
   // The phone's size: a 44 px tap target.
@@ -19,25 +21,25 @@ const SIZE: Record<Size, string> = {
 const ICON_ONLY: Record<Size, string> = { lg: 'w-11 px-0', md: 'w-9 px-0', sm: 'w-7 px-0' };
 
 export function buttonClass(variant: Variant = 'default', size: Size = 'md', iconOnly = false) {
-  return `inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap select-none disabled:pointer-events-none disabled:text-ink-4 disabled:shadow-ring ${
-    variant === 'primary' ? 'disabled:bg-raised' : ''
-  } ${VARIANT[variant]} ${SIZE[size]} ${iconOnly ? `${ICON_ONLY[size]} touch:min-w-touch` : ''} touch:min-h-touch`;
+  return `pressable inline-flex shrink-0 cursor-pointer items-center justify-center font-medium whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${SIZE[size]} ${iconOnly ? `${ICON_ONLY[size]} touch:min-w-touch` : ''} touch:min-h-touch`;
 }
 
 interface Common {
   variant?: Variant;
   size?: Size;
   icon?: LucideIcon;
+  loading?: boolean;
 }
 /** Icon-only buttons must say what they do. */
 type Content = { children: ReactNode; 'aria-label'?: string } | { children?: undefined; 'aria-label': string };
 
 export type ButtonProps = Common & Content & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'>;
 
-export function Button({ variant, size = 'md', icon: Icon, children, type = 'button', ...rest }: ButtonProps) {
+export function Button({ variant, size = 'md', icon: Icon, loading = false, disabled, children, type = 'button', ...rest }: ButtonProps) {
+  const iconSize = size === 'sm' ? 14 : 16;
   return (
-    <button type={type} className={buttonClass(variant, size, !children)} {...rest}>
-      {Icon && <Icon size={size === 'sm' ? 14 : 16} strokeWidth={1.75} aria-hidden />}
+    <button type={type} disabled={disabled || loading} aria-busy={loading || undefined} className={buttonClass(variant, size, !children)} {...rest}>
+      {loading ? <Loader2 size={iconSize} className="animate-spin" aria-hidden /> : Icon && <Icon size={iconSize} strokeWidth={1.75} aria-hidden />}
       {children}
     </button>
   );

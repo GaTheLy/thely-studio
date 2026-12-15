@@ -1,10 +1,11 @@
-import { PanelLeftOpen, PanelRightOpen } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { PanelLeftOpen, PanelRightOpen, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation, useMatches } from 'react-router';
 import { useDb } from '../hooks/useDb';
 import { useStoredFlag } from '../hooks/useStoredFlag';
-import { Button } from '../ui';
+import { Button, TheLyLogo, Tooltip, TooltipProvider } from '../ui';
 import { AgentPanel } from './AgentPanel';
+import { QuickSwitcher } from './QuickSwitcher';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { ToastHost } from './Toasts';
@@ -14,11 +15,17 @@ function useAgentPanelRoute() {
   return useMatches().some((m) => (m.handle as { agentPanel?: boolean } | undefined)?.agentPanel);
 }
 
+function isNarrowViewport(breakpoint: number) {
+  return typeof window !== 'undefined' && window.innerWidth < breakpoint;
+}
+
 export function AppShell() {
   const agentRoute = useAgentPanelRoute();
-  const [sidebarOpen, setSidebarOpen] = useStoredFlag('cde.layout.sidebar', true);
-  const [agentOpen, setAgentOpen] = useStoredFlag('cde.layout.agent', true);
+  const [sidebarOpen, setSidebarOpen] = useStoredFlag('cde.layout.sidebar', !isNarrowViewport(1024));
+  const [agentOpen, setAgentOpen] = useStoredFlag('cde.layout.agent', !isNarrowViewport(1280));
+  const [searchOpen, setSearchOpen] = useState(false);
   const showAgent = agentRoute && agentOpen;
+
   // A new page starts at its top, not where the last one was scrolled to. A piece's tabs
   // (/pieces/:id/:tab) are the same page, so only the first two parts of the path count.
   const main = useRef<HTMLElement>(null);
@@ -27,33 +34,84 @@ export function AppShell() {
     // A block body: newer browsers return a promise from scrollTo, which React would take as a cleanup.
     main.current?.scrollTo(0, 0);
   }, [page]);
+
   // A new creator (an empty db, after "Start empty") starts at first run.
   const firstRun = useDb((db) => !db.settings.firstRunDone);
   if (firstRun.data) return <Navigate to="/welcome" replace />;
 
+  const closeSidebarOnNarrow = () => {
+    if (isNarrowViewport(1024)) setSidebarOpen(false);
+  };
+
   return (
-    <ToastHost>
-      <div className="flex h-full flex-col">
-        <div className="flex min-h-0 flex-1">
-          {sidebarOpen && <Sidebar onClose={() => setSidebarOpen(false)} />}
-          <main ref={main} className="relative min-w-0 flex-1 overflow-auto bg-bg p-8">
-            {/* Reopen buttons sit in the page's top corners, clear of the header. */}
-            {!sidebarOpen && (
-              <div className="absolute top-2 left-2">
-                <Button variant="ghost" size="sm" icon={PanelLeftOpen} aria-label="Show sidebar" onClick={() => setSidebarOpen(true)} />
-              </div>
+    <TooltipProvider>
+      <ToastHost>
+        <div className="flex h-full flex-col bg-bg text-ink">
+          {/* Compact top utility bar on mobile / narrow viewports when sidebar is collapsed */}
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-line bg-raised px-3 lg:hidden">
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" icon={PanelLeftOpen} aria-label="Show sidebar" onClick={() => setSidebarOpen(true)} />
+              <TheLyLogo size={20} />
+              <span className="text-card tracking-tight text-ink">TheLy</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="sm" icon={Search} aria-label="Search" onClick={() => setSearchOpen(true)} />
+              {agentRoute && (
+                <Button variant="ghost" size="sm" icon={PanelRightOpen} aria-label="Show agent panel" onClick={() => setAgentOpen(!agentOpen)} />
+              )}
+            </div>
+          </div>
+
+          <div className="relative flex min-h-0 flex-1">
+            {/* Left Rail: docked on >= lg, off-canvas drawer on < lg */}
+            {sidebarOpen && (
+              <>
+                <div className="fixed inset-0 z-30 bg-scrim lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />
+                <div className="fixed inset-y-0 left-0 z-40 flex lg:static lg:z-auto">
+                  <Sidebar
+                    onClose={() => setSidebarOpen(false)}
+                    onOpenSearch={() => setSearchOpen(true)}
+                    onNavigate={closeSidebarOnNarrow}
+                  />
+                </div>
+              </>
             )}
-            {agentRoute && !agentOpen && (
-              <div className="absolute top-2 right-2">
-                <Button variant="ghost" size="sm" icon={PanelRightOpen} aria-label="Show agent panel" onClick={() => setAgentOpen(true)} />
-              </div>
+
+            {/* Main Studio Canvas (@container enables container-aware inner layouts) */}
+            <main ref={main} className="@container relative min-w-0 flex-1 overflow-auto bg-bg p-4 sm:p-6 lg:p-8">
+              {/* Desktop reopen triggers when rails are hidden */}
+              {!sidebarOpen && (
+                <div className="absolute top-3 left-3 z-10 hidden lg:block">
+                  <Tooltip content="Show sidebar" side="right">
+                    <Button variant="default" size="sm" icon={PanelLeftOpen} aria-label="Show sidebar" onClick={() => setSidebarOpen(true)} />
+                  </Tooltip>
+                </div>
+              )}
+              {agentRoute && !agentOpen && (
+                <div className="absolute top-3 right-3 z-10 hidden xl:block">
+                  <Tooltip content="Show agent panel" side="left">
+                    <Button variant="default" size="sm" icon={PanelRightOpen} aria-label="Show agent panel" onClick={() => setAgentOpen(true)} />
+                  </Tooltip>
+                </div>
+              )}
+              <Outlet />
+            </main>
+
+            {/* Right Agent Panel: docked on >= xl, off-canvas drawer on < xl */}
+            {showAgent && (
+              <>
+                <div className="fixed inset-0 z-30 bg-scrim xl:hidden" onClick={() => setAgentOpen(false)} aria-hidden />
+                <div className="fixed inset-y-0 right-0 z-40 flex max-w-full xl:static xl:z-auto">
+                  <AgentPanel onClose={() => setAgentOpen(false)} />
+                </div>
+              </>
             )}
-            <Outlet />
-          </main>
-          {showAgent && <AgentPanel onClose={() => setAgentOpen(false)} />}
+          </div>
+
+          <StatusBar />
+          <QuickSwitcher open={searchOpen} onOpenChange={setSearchOpen} />
         </div>
-        <StatusBar />
-      </div>
-    </ToastHost>
+      </ToastHost>
+    </TooltipProvider>
   );
 }

@@ -25,10 +25,7 @@ export function ShotRow({ shot, n, task, taskChanged, unlinked, onMove, onDrop }
         }}
       >
         <Td>
-          <span className="flex flex-col items-center">
-            <DragHandle id={shot.id} label={`shot ${num}`} onMove={onMove} />
-            <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Delete shot ${num}`} onClick={() => remove.mutate(shot.id)} />
-          </span>
+          <DragHandle id={shot.id} label={`shot ${num}`} onMove={onMove} />
         </Td>
         <Td mono><span className="flex items-center gap-1 pt-1.5">{num}{shot.suggestion && <AgentCaret kind="suggested" />}</span></Td>
         <Td><div className="w-34"><FramingSelect label={`Framing, shot ${num}`} value={shot.framing} onChange={(framing) => set({ framing })} /></div></Td>
@@ -50,7 +47,12 @@ export function ShotRow({ shot, n, task, taskChanged, unlinked, onMove, onDrop }
           </div>
         </Td>
         <Td><ClipCell shot={shot} n={`shot ${num}`} unlinked={unlinked} /></Td>
-        <Td><span className="block pt-1.5"><Checkbox label={<span className="sr-only">Shot {num} done</span>} checked={shot.done} onChange={() => set({ done: !shot.done })} /></span></Td>
+        <Td>
+          <div className="flex items-center gap-1 pt-1">
+            <Checkbox label={<span className="sr-only">Shot {num} done</span>} checked={shot.done} onChange={() => set({ done: !shot.done })} />
+            <Button size="sm" variant="destructive-ghost" icon={Trash2} aria-label={`Delete shot ${num}`} onClick={() => remove.mutate(shot.id)} />
+          </div>
+        </Td>
       </Tr>
       {shot.suggestion && (
         <Tr>

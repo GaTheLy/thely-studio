@@ -1,9 +1,10 @@
-import { RotateCw } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Loader2, RotateCw, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDay, timePart } from '../../domain/dates';
 import { useAgentActivity, useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
 import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
-import { Banner, Button, Composer, EmptyState, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
+import { Banner, Button, Composer, Message, MessageTime, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
 import { useChangeLink } from '../useChangeLink';
 import { BriefCard } from './BriefCard';
 import { OverloadChoice } from './OverloadChoice';
@@ -11,13 +12,93 @@ import { PitchCard } from './PitchCard';
 import { ProposalCard } from './ProposalCard';
 import { ResearchCard } from './ResearchCard';
 
-const EMPTY: Record<string, string> = {
-  ideas: 'Ask for ideas from this morning\'s finds, "Research: a question", or "Fill my week".',
-  idea: 'Ask me to research this idea: sources, a reading list and what to get first. The writing happens on its pieces.',
-  photo: 'Ask me to draft the caption. It goes on the post, where you can edit it.',
-  piece: 'Ask me for a first draft, to tighten the script, give you three hooks, read it without changing anything, make a shot list from your filming notes, draft captions or suggest thumbnails.',
-  board: 'Ask the agent to move a post. Name the piece and the day, for example "Move the desk tour to Friday".',
+const EMPTY_SUBTITLE: Record<string, string> = {
+  ideas: 'Pick a quick action or ask for ideas, research, or a weekly plan.',
+  idea: 'Research this idea, sharpen the angle, or gather references.',
+  photo: 'Draft a caption or hook variations for this post.',
+  piece: 'Draft the script, test hook variations, tighten pacing, or generate captions.',
+  board: 'Ask about your weekly load or reschedule pieces.',
 };
+
+const QUICK_PROMPTS: Record<string, string[]> = {
+  ideas: ['Brainstorm 6 video ideas', 'Fill my week', "Pitch 3 ideas from this morning's finds"],
+  idea: ['Build a research brief & reading list', 'Give me 3 sharp angles for this idea'],
+  photo: ['Draft a caption for this post', 'Give me 3 hook captions'],
+  piece: ['Write a first draft of the script.', 'Give me 3 hook options', 'Tighten pacing without losing my voice', 'Draft captions for all posts'],
+  board: ['Check my weekly load', 'What is at risk this week?'],
+};
+
+/** Collapsible live step-by-step execution timeline while the agent is running. */
+function LiveAgentTimeline({ label, stopping, onStop }: { label: string; stopping: boolean; onStop: () => void }) {
+  const [expanded, setExpanded] = useState(true);
+  const [steps, setSteps] = useState<string[]>(() => [label]);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  if (steps.at(-1) !== label) {
+    setSteps([...steps, label]);
+  }
+
+  useEffect(() => {
+    const start = Date.now();
+    const id = window.setInterval(() => setElapsedSec(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const completed = steps.slice(0, -1);
+  const current = steps.at(-1) ?? label;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -4 }}
+      transition={{ duration: 0.16 }}
+      role="status"
+      aria-live="polite"
+      className="overflow-hidden rounded-card bg-raised shadow-ring"
+    >
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+        >
+          {expanded ? <ChevronDown size={14} className="shrink-0 text-ink-3" aria-hidden /> : <ChevronRight size={14} className="shrink-0 text-ink-3" aria-hidden />}
+          <span className="size-2 shrink-0 animate-pulse rounded-full bg-cta" aria-hidden />
+          <span className="truncate text-small font-medium text-ink">{current}</span>
+        </button>
+        <span className="shrink-0 font-mono text-micro tabular-nums text-ink-3">{elapsedSec}s</span>
+        <Button size="sm" variant="ghost" loading={stopping} onClick={onStop}>Stop</Button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="border-t border-line px-3 py-2"
+          >
+            <ol className="flex flex-col gap-1.5">
+              {completed.map((step, idx) => (
+                <li key={`${idx}-${step}`} className="flex items-center gap-2 text-caption text-ink-3">
+                  <Check size={12} strokeWidth={2.25} className="shrink-0 text-ok" aria-hidden />
+                  <span className="truncate">{step}</span>
+                </li>
+              ))}
+              <li className="flex items-center gap-2 text-caption font-medium text-ink">
+                <Loader2 size={12} className="shrink-0 animate-spin text-cta" aria-hidden />
+                <span className="truncate">{current}</span>
+              </li>
+            </ol>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
 
 /** The conversation for one thread: messages, research progress, errors and the composer. Fills its parent. `body` replaces the messages (the terminal log), keeping the composer. `voice` gives the composer a mic (the phone's). */
 export function ThreadView({ thread, context, body, voice }: { thread: string; context: string; body?: ReactNode; voice?: Voice }) {
@@ -40,9 +121,13 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   // New or growing messages scroll into view, unless a caret asked for a specific receipt.
   useEffect(() => {
     if (!link.selected) end.current?.scrollIntoView({ block: 'end' });
-  }, [last?.id, last?.text, progress.data?.pagesRead, link.selected]);
+  }, [last?.id, last?.text, progress.data?.pagesRead, working, link.selected]);
 
   const list = messages.data ?? [];
+  const promptKey = db.data?.pieces[thread.slice(6)]?.format === 'photo' ? 'photo' : (thread.split(':')[0] ?? 'board');
+  const starters = QUICK_PROMPTS[promptKey] ?? QUICK_PROMPTS.board ?? [];
+  const emptySubtitle = EMPTY_SUBTITLE[promptKey] ?? EMPTY_SUBTITLE.board;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4">
@@ -50,7 +135,26 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
         {!messages.data || !db.data ? (
           <Skeleton rows={4} label="Loading the conversation" />
         ) : list.length === 0 && !progress.data ? (
-          <EmptyState>{(db.data.pieces[thread.slice(6)]?.format === 'photo' ? EMPTY.photo : EMPTY[thread.split(':')[0] ?? 'board']) ?? EMPTY.board}</EmptyState>
+          <div className="flex flex-col gap-3 rounded-card bg-raised p-4 shadow-ring">
+            <div className="flex items-center gap-1.5 text-caption font-medium text-ink">
+              <Sparkles size={13} strokeWidth={1.75} className="text-cta" aria-hidden />
+              <span>Quick actions</span>
+            </div>
+            <Text variant="small" tone="muted">{emptySubtitle}</Text>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {starters.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={working || send.isPending}
+                  onClick={() => send.mutate({ thread, text: prompt })}
+                  className="pressable cursor-pointer rounded-control bg-surface px-2.5 py-1.5 text-left text-caption font-medium text-ink-2 shadow-ring hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
         ) : (
           list.map((m, i) => {
             const data = db.data;
@@ -130,22 +234,31 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
           })
         )}
         {progress.data && <ResearchCard progress={progress.data} stopping={stop.isPending} onStop={() => stop.mutate(thread)} />}
-        {working && !progress.data && (
-          <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-card border border-line bg-raised px-3 py-2">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="size-2 shrink-0 animate-pulse rounded-full bg-ink-3" aria-hidden />
-              <Text variant="small" tone="secondary">{activity.data?.label ?? 'Thinking…'}</Text>
-            </span>
-            <Button size="sm" variant="ghost" disabled={stop.isPending} onClick={() => stop.mutate(thread)}>Stop</Button>
-          </div>
-        )}
+        <AnimatePresence>
+          {working && !progress.data && (
+            <LiveAgentTimeline
+              key="live-timeline"
+              label={activity.data?.label ?? 'Thinking…'}
+              stopping={stop.isPending}
+              onStop={() => stop.mutate(thread)}
+            />
+          )}
+        </AnimatePresence>
         {error && <Banner>{error}</Banner>}
         </>)}
         <div ref={end} />
       </div>
 
-      <div className="p-4">
-        <Composer context={`Context: ${context}`} disabled={working || !messages.data} voice={voice} onSend={(text) => send.mutate({ thread, text })} />
+      <div className="border-t border-line p-3">
+        <Composer
+          context={`Context: ${context}`}
+          working={working}
+          stopping={stop.isPending}
+          onStop={() => stop.mutate(thread)}
+          disabled={!messages.data}
+          voice={voice}
+          onSend={(text) => send.mutate({ thread, text })}
+        />
       </div>
     </div>
   );

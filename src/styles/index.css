@@ -21,6 +21,14 @@
     content: attr(data-placeholder);
     color: var(--color-ink-4);
   }
+  /* Tiptap inline script editor placeholder */
+  .tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--color-ink-4);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
   :focus-visible {
     outline: 2px solid var(--color-cta);
     outline-offset: 2px;

@@ -1,4 +1,4 @@
-import { Check, MessageSquare, Plus } from 'lucide-react';
+import { Check, ExternalLink, MessageSquare, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { FORMAT_NAMES } from '../../domain/format';
 import type { Db, IdeaPitch } from '../../domain/types';
@@ -51,6 +51,33 @@ export function PitchCard({
                   {item.angle}
                 </Text>
               )}
+              {item.referenceUrl && /^https?:\/\//i.test(item.referenceUrl) && (
+                <div className="pt-0.5">
+                  <a
+                    href={item.referenceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex max-w-full items-center gap-1 rounded-chip bg-raised px-2 py-0.5 text-caption text-ink-2 shadow-ring transition-colors hover:text-ink"
+                  >
+                    <ExternalLink className="size-3 shrink-0" aria-hidden />
+                    <span className="truncate font-mono">
+                      {[
+                        item.referenceSource ||
+                          (() => {
+                            try {
+                              return new URL(item.referenceUrl).hostname.replace(/^www\./, '');
+                            } catch {
+                              return 'Reference';
+                            }
+                          })(),
+                        item.referenceMetric,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </a>
+                </div>
+              )}
               <div className="flex items-center gap-1.5 pt-1">
                 {savedId ? (
                   <Link
@@ -71,6 +98,9 @@ export function PitchCard({
                           title: item.title,
                           notes: item.angle || undefined,
                           suggestedFormat: item.suggestedFormat,
+                          referenceUrl: item.referenceUrl,
+                          referenceSource: item.referenceSource,
+                          referenceMetric: item.referenceMetric,
                         },
                         { onSuccess: () => toast({ text: `Saved "${item.title}" to Ideas.` }) },
                       )

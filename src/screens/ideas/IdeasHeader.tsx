@@ -1,18 +1,28 @@
-import { Plus } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toMake } from '../../domain/ideas';
 import type { Db } from '../../domain/types';
 import { Button, Chip, LinkButton, PageHeader, Tabs, Text } from '../../ui';
 import { NewIdeaSheet } from './NewIdeaSheet';
+import { RemixVideoSheet } from './RemixVideoSheet';
 
-/** Shared top of the Ideas pages: title, New idea, the strategy strip and the tabs. */
+/** Shared top of the Ideas pages: title, New idea, Remix a video, the strategy strip and the tabs. */
 export function IdeasHeader({ db }: { db: Db }) {
   const [creating, setCreating] = useState(false);
+  const [remixing, setRemixing] = useState(false);
   const { pillars, guardrails } = db.settings.strategy;
   const finds = Object.values(db.finds).length;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Ideas" actions={<Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>New idea</Button>} />
+      <PageHeader
+        title="Ideas"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button icon={Sparkles} onClick={() => setRemixing(true)}>Remix a video</Button>
+            <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>New idea</Button>
+          </div>
+        }
+      />
       <div className="flex flex-wrap items-center gap-2">
         {pillars.length === 0 ? (
           <Text as="span" variant="small" tone="muted">No pillars yet. Set them up so ideas stay on topic.</Text>
@@ -36,6 +46,7 @@ export function IdeasHeader({ db }: { db: Db }) {
         ]}
       />
       <NewIdeaSheet db={db} open={creating} onClose={() => setCreating(false)} />
+      <RemixVideoSheet open={remixing} onClose={() => setRemixing(false)} />
     </div>
   );
 }

@@ -36,6 +36,10 @@ export interface MockOptions {
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native save-export override (Electron main process). */
   saveExport?: CdeApi['saveExport'];
+  /** Optional CapCut ordered folder exporter (Electron main process). */
+  exportCapCutFolder?: CdeApi['exportCapCutFolder'];
+  /** Optional native HTML print handler (Electron main process). */
+  printHtml?: CdeApi['printHtml'];
   /** Optional real research feed checker (Electron main process). */
   checkResearch?: () => Promise<ResearchCheckResult>;
 }
@@ -134,6 +138,18 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       a.click();
       URL.revokeObjectURL(url);
       return { saved: true };
+    },
+    exportCapCutFolder: async (pieceId) => {
+      if (opts.exportCapCutFolder) return opts.exportCapCutFolder(pieceId);
+      return { saved: false, count: 0 };
+    },
+    printHtml: async (title, html) => {
+      if (opts.printHtml) return opts.printHtml(title, html);
+      const w = window.open('', '_blank', 'width=720,height=900');
+      if (!w) return;
+      w.document.write(`<title>${title.replace(/</g, '&lt;')}</title>${html}`);
+      w.document.close();
+      w.print();
     },
     checkResearch: delayed(async (): Promise<ResearchCheckResult> => {
       if (opts.checkResearch) return opts.checkResearch();

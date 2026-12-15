@@ -1,26 +1,23 @@
-import { Download, Play, Printer } from 'lucide-react';
+import { Download, FolderOutput, Play, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { fmtDay } from '../../../domain/dates';
 import { brollCsv, brollRows, exportSlots, fmtDuration, roughCutSec, type BrollRow } from '../../../domain/edit';
 import { slipFor } from '../../../domain/slips';
+import { fcpxmlTimeline, premiereXmlTimeline } from '../../../domain/timelines';
 import type { Db, Piece } from '../../../domain/types';
-import { useSaveExport, useToday, useUpdatePiece } from '../../../hooks/useDb';
+import { useExportCapCutFolder, usePrintHtml, useSaveExport, useToday, useUpdatePiece } from '../../../hooks/useDb';
 import { useToast } from '../../../shell/Toasts';
 import { Button, EmptyState, FileDrop, Input, LinkButton, Section, Table, Td, Text, Th, Tr } from '../../../ui';
 import { FolderBar } from '../FolderBar';
 import { guessMediaKind, MediaPreview, type PreviewItem } from './MediaPreview';
 import { SlipPanel } from './SlipPanel';
 
-/** Prints just the B-roll list, in a plain page of its own. */
-const printList = (title: string, rows: BrollRow[]) => {
-  const w = window.open('', '_blank', 'width=720,height=900');
-  if (!w) return;
+/** Plain printable HTML table for the B-roll list. */
+const brollPrintHtml = (title: string, rows: BrollRow[]) => {
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  w.document.write(`<title>${esc(title)}: B-roll</title><h2>${esc(title)}: B-roll</h2><table border="1" cellpadding="6" cellspacing="0"><tr><th>#</th><th>Shot</th><th>Where it goes</th><th>Clip</th></tr>${rows
-    .map((r) => `<tr><td>${String(r.n).padStart(2, '0')}</td><td>${esc(r.description)}</td><td>${r.at ?? ''}</td><td>${esc(r.clip ? `${r.clip} (${r.take ?? ''})` : 'Not shot yet')}</td></tr>`)
-    .join('')}</table>`);
-  w.document.close();
-  w.print();
+  return `<h2>${esc(title)}: B-roll</h2><table><tr><th>#</th><th>Shot</th><th>Where it goes</th><th>Clip</th></tr>${rows
+    .map((r) => `<tr><td>${String(r.n).padStart(2, '0')}</td><td>${esc(r.description)}</td><td>${r.at ?? ''}</td><td>${esc(r.clip ? `${r.clip}${r.durationSec ? ` (${fmtDuration(r.durationSec)})` : ''}` : 'Not shot yet')}</td></tr>`)
+    .join('')}</table>`;
 };
 
 /** Editing prep for a video: the slip if there is one, the B-roll list, the hand-off, exports, and live preview. */
@@ -28,10 +25,13 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   const today = useToday();
   const update = useUpdatePiece();
   const saveExport = useSaveExport();
+  const exportCapCut = useExportCapCutFolder();
+  const printHtml = usePrintHtml();
   const toast = useToast();
   const [selectedPreview, setSelectedPreview] = useState<string>();
   const slip = slipFor(db, today, piece.id);
   const rows = brollRows(db, piece.id);
+  const hasLinkedClips = rows.some((r) => Boolean(r.clip));
   const totalSec = roughCutSec(rows);
   const slots = exportSlots(db, piece.id);
   const footageByName = new Map((piece.footage ?? []).map((f) => [f.name, f]));
@@ -110,27 +110,74 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
         </Section>
 
         <Section title="Hand-off">
-          <Text variant="small" tone="muted">The B-roll list for whoever edits: each shot, where it goes and which take to use.</Text>
+          <Text variant="small" tone="muted">Export your kept takes in script order into your editor, or share a B-roll sheet.</Text>
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              icon={Download}
+              disabled={!hasLinkedClips || saveExport.isPending}
+              onClick={() =>
+                saveExport.mutate(fcpxmlTimeline(piece, rows), {
+                  onSuccess: (res) => {
+                    if (res.saved && res.path) toast({ text: `Saved ${res.path.split('/').pop() ?? res.path}.` });
+                  },
+                })
+              }
+            >
+              Final Cut / Resolve (.fcpxml)
+            </Button>
+            <Button
+              icon={Download}
+              disabled={!hasLinkedClips || saveExport.isPending}
+              onClick={() =>
+                saveExport.mutate(premiereXmlTimeline(piece, rows), {
+                  onSuccess: (res) => {
+                    if (res.saved && res.path) toast({ text: `Saved ${res.path.split('/').pop() ?? res.path}.` });
+                  },
+                })
+              }
+            >
+              Premiere (.xml)
+            </Button>
+            <Button
+              icon={FolderOutput}
+              disabled={!hasLinkedClips || exportCapCut.isPending}
+              onClick={() =>
+                exportCapCut.mutate(piece.id, {
+                  onSuccess: (res) => {
+                    if (res.saved) toast({ text: `Exported ${res.count} numbered clips for CapCut.` });
+                  },
+                  onError: (e) => toast({ text: e instanceof Error ? e.message : String(e) }),
+                })
+              }
+            >
+              CapCut folder
+            </Button>
+            <Button
+              variant="ghost"
               icon={Download}
               disabled={rows.length === 0 || saveExport.isPending}
               onClick={() =>
                 saveExport.mutate(brollCsv(piece, rows), {
                   onSuccess: (res) => {
-                    if (res.saved && res.path) {
-                      const name = res.path.split('/').pop() ?? res.path;
-                      toast({ text: `Saved ${name}.` });
-                    }
+                    if (res.saved && res.path) toast({ text: `Saved ${res.path.split('/').pop() ?? res.path}.` });
                   },
                 })
               }
             >
-              Download the B-roll list
+              B-roll CSV
             </Button>
-            <Button icon={Printer} disabled={rows.length === 0} onClick={() => printList(piece.title, rows)}>Print</Button>
+            <Button
+              variant="ghost"
+              icon={Printer}
+              disabled={rows.length === 0 || printHtml.isPending}
+              onClick={() => printHtml.mutate({ title: `${piece.title}: B-roll`, html: brollPrintHtml(piece.title, rows) })}
+            >
+              Print
+            </Button>
           </div>
-          <Text variant="caption" tone="muted">Timelines for CapCut, Premiere, Final Cut and Resolve come once CDE can read your footage.</Text>
+          {!hasLinkedClips && rows.length > 0 && (
+            <Text variant="caption" tone="muted">Link clips to your shots first to unlock editor timelines.</Text>
+          )}
         </Section>
 
         <Section title="Exports">

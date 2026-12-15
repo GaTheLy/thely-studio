@@ -1,8 +1,10 @@
-import { app, dialog } from 'electron';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { app, BrowserWindow, dialog } from 'electron';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { Store } from '../../src/api/mock/store';
-import type { FootageFile } from '../../src/domain/types';
+import { brollRows } from '../../src/domain/edit';
+import { capcutManifest } from '../../src/domain/timelines';
+import type { FootageFile, ID } from '../../src/domain/types';
 import { createFolderWatcher, scanFolder, writeExportFile } from './fsHelpers';
 
 interface SavedBookmark {
@@ -30,6 +32,8 @@ function saveBookmark(filePath: string, entry: SavedBookmark) {
 export interface FileManager {
   chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null>;
   saveExport(file: { filename: string; mime: string; content: string }): Promise<{ saved: boolean; path?: string }>;
+  exportCapCutFolder(pieceId: ID): Promise<{ saved: boolean; path?: string; count: number }>;
+  printHtml(title: string, html: string): Promise<void>;
   refreshFolder(folderPath: string): void;
   close(): void;
 }
@@ -86,6 +90,67 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     return writeExportFile(result.filePath, file.content);
   }
 
+  async function exportCapCutFolder(pieceId: ID): Promise<{ saved: boolean; path?: string; count: number }> {
+    const db = store.read();
+    const piece = db.pieces[pieceId];
+    if (!piece) throw new Error("Couldn't find that piece.");
+    const rows = brollRows(db, pieceId);
+    const manifest = capcutManifest(piece, rows);
+    if (manifest.entries.length === 0) {
+      throw new Error('Link at least one clip to a shot first.');
+    }
+    const result = await dialog.showOpenDialog({
+      title: `Choose where to create "${manifest.folderName}"`,
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    const baseDir = result.filePaths[0];
+    if (result.canceled || !baseDir) return { saved: false, count: 0 };
+
+    const destDir = join(baseDir, manifest.folderName);
+    mkdirSync(destDir, { recursive: true });
+    writeFileSync(join(destDir, 'shot-map.txt'), manifest.shotMapText, 'utf8');
+
+    let linked = 0;
+    if (piece.footageFolder) {
+      for (const entry of manifest.entries) {
+        const src = join(piece.footageFolder, entry.sourceName);
+        if (!existsSync(src)) continue;
+        const dst = join(destDir, entry.targetName);
+        if (existsSync(dst)) {
+          linked++;
+          continue;
+        }
+        try {
+          linkSync(src, dst);
+          linked++;
+        } catch {
+          try {
+            copyFileSync(src, dst);
+            linked++;
+          } catch {
+            // Skip unreadable file
+          }
+        }
+      }
+    }
+    return { saved: true, path: destDir, count: linked };
+  }
+
+  async function printHtml(title: string, html: string): Promise<void> {
+    const win = new BrowserWindow({
+      show: false,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    });
+    const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/</g, '&lt;')}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#111}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px}</style></head><body>${html}</body></html>`;
+    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(doc)}`);
+    await new Promise<void>((resolve) => {
+      win.webContents.print({}, () => {
+        if (!win.isDestroyed()) win.destroy();
+        resolve();
+      });
+    });
+  }
+
   function close() {
     watcher.close();
     for (const stop of stopBookmarkAccess) {
@@ -98,5 +163,5 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     stopBookmarkAccess.length = 0;
   }
 
-  return { chooseFolder, saveExport, refreshFolder: watcher.refreshFolder, close };
+  return { chooseFolder, saveExport, exportCapCutFolder, printHtml, refreshFolder: watcher.refreshFolder, close };
 }

@@ -149,7 +149,12 @@ void app.whenReady().then(async () => {
   const service = createCdeService({ dbPath, initial: 'empty' });
   protocol.handle('cde-media', createMediaProtocolHandler(service.store));
   const files = createFileManager(service.store, { bookmarksPath: join(userData, 'folders.json') });
-  service.setFileHandlers({ chooseFolder: files.chooseFolder, saveExport: files.saveExport });
+  service.setFileHandlers({
+    chooseFolder: files.chooseFolder,
+    saveExport: files.saveExport,
+    exportCapCutFolder: files.exportCapCutFolder,
+    printHtml: files.printHtml,
+  });
   const researchScheduler = startMorningResearchScheduler(service.store);
   const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
 

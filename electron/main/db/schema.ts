@@ -132,3 +132,10 @@ export const appState = sqliteTable('app_state', {
   key: text('key').primaryKey(),
   data: text('data').notNull(),
 });
+
+export const agentSessions = sqliteTable('agent_sessions', {
+  thread: text('thread').primaryKey(),
+  provider: text('provider').notNull(),
+  sessionId: text('session_id').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});

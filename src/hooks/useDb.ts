@@ -28,6 +28,10 @@ export function useLocalApiStatus() {
   return useQuery({ queryKey: ['local-api'] as const, queryFn: () => api.getLocalApiStatus(), staleTime: Infinity });
 }
 
+export function useAgentStatus() {
+  return useQuery({ queryKey: ['agent-status'] as const, queryFn: () => api.getAgentStatus(), staleTime: 10_000 });
+}
+
 /** "idle" or "working" for a thread, pushed by the agent. */
 export function useAgentState(thread: string) {
   return useQuery({ queryKey: keys.agentState(thread), queryFn: () => 'idle' as 'idle' | 'working', initialData: 'idle', staleTime: Infinity });

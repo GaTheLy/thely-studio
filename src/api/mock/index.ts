@@ -1,6 +1,6 @@
 import type { AgentChange, ISODate } from '../../domain/types';
 import { AGENT_TOOLS } from '../../domain/workspace';
-import type { CdeApi, LocalApiStatus } from '../types';
+import type { AgentStatus, CdeApi, LocalApiStatus } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -25,6 +25,12 @@ export interface MockOptions {
   initial?: 'seed' | 'empty';
   /** Optional status provider for the local HTTP API (Mac app only). */
   getLocalApiStatus?: () => LocalApiStatus;
+  /** Optional status provider for the real agent (Mac app only). */
+  getAgentStatus?: () => Promise<AgentStatus>;
+  /** Optional real agent turn runner (Mac app only; replaces scripted agent when set). */
+  runAgentTurn?: (thread: string, text: string) => Promise<{ text: string; changeIds: string[] }>;
+  /** Optional real agent stop handler. */
+  stopRealAgent?: (thread: string) => void;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native save-export override (Electron main process). */
@@ -146,7 +152,32 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
         const id = newId('msg');
         tx.put('messages', id, { id, thread, role: 'user', text, changeIds: [], at: mockNow(), ...(asleep && { waiting: true as const }) });
       });
-      if (!asleep) void agent.reply(thread, text);
+      if (asleep) return;
+      if (opts.runAgentTurn) {
+        const runner = opts.runAgentTurn;
+        void (async () => {
+          store.emit({ type: 'agent', thread, state: 'working' });
+          try {
+            const reply = await runner(thread, text);
+            if (reply.text || reply.changeIds.length) {
+              store.write((tx) => {
+                const id = newId('msg');
+                tx.put('messages', id, { id, thread, role: 'agent', text: reply.text, changeIds: reply.changeIds, at: mockNow() });
+              });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            store.write((tx) => {
+              const id = newId('msg');
+              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], at: mockNow() });
+            });
+          } finally {
+            store.emit({ type: 'agent', thread, state: 'idle' });
+          }
+        })();
+        return;
+      }
+      void agent.reply(thread, text);
     }),
     setMacAsleep: delayed(async (asleep: boolean) => {
       if (asleep === !!store.read().meta.macAsleep) return;
@@ -161,10 +192,26 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (!choice || choice.resolved) throw new Error('That choice is already made.');
       void agent.choose(messageId, optionId);
     }),
-    stopAgent: delayed((thread: string) => agent.stop(thread)),
+    stopAgent: delayed((thread: string) => {
+      opts.stopRealAgent?.(thread);
+      agent.stop(thread);
+    }),
     undoChange: delayed((id: string) => store.undo(id)),
     subscribe: (listener) => store.subscribe(listener),
     getLocalApiStatus: delayed(() => opts.getLocalApiStatus?.() ?? { running: false, toolCount: AGENT_TOOLS.length }),
+    getAgentStatus: delayed(async (): Promise<AgentStatus> => {
+      if (opts.getAgentStatus) return opts.getAgentStatus();
+      const s = store.read().settings.agent;
+      return {
+        provider: 'mock',
+        installed: true,
+        signedIn: s.signedIn,
+        mode: s.mode,
+        detail: s.signedIn
+          ? 'You signed in through Claude Code itself. CDE never sees your login.'
+          : 'Signed out. Open Claude Code and sign in there; CDE picks it up.',
+      };
+    }),
     resetDemo: delayed((mode: 'seed' | 'empty') => {
       store.reset(mode);
       agent.morning();

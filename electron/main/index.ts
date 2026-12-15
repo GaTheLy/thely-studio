@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptio
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { createClaudeProvider } from './agent/claudeProvider';
 import { createFileManager } from './files';
 import { startLocalHttpApi, type LocalHttpApi } from './httpApi';
 import { registerIpc } from './ipc';
@@ -142,12 +143,19 @@ void app.whenReady().then(async () => {
   const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
 
   let httpApi: LocalHttpApi | null = null;
+  const apiInfoPath = join(userData, 'api.json');
   try {
-    httpApi = await startLocalHttpApi(service.store, { apiInfoPath: join(userData, 'api.json') });
+    httpApi = await startLocalHttpApi(service.store, { apiInfoPath });
     const port = httpApi.port;
     service.setLocalApiStatusProvider(() => ({ running: true, port, toolCount: AGENT_TOOLS.length }));
   } catch (err) {
     console.error('Failed to start local HTTP API:', err);
+  }
+
+  // Use real ClaudeProvider unless offline testing with CDE_AGENT=mock.
+  if (process.env['CDE_AGENT'] !== 'mock') {
+    const mcpScriptPath = join(currentDir, 'mcp.js').replace('app.asar', 'app.asar.unpacked');
+    service.setAgentProvider(createClaudeProvider({ store: service.store, apiInfoPath, mcpScriptPath }));
   }
 
   app.on('will-quit', () => {

@@ -27,6 +27,7 @@ describe('P4b.3 Editor timeline exports', () => {
     const out = fcpxmlTimeline(PIECE, ROWS);
     expect(out.filename).toBe('double-descent-overfitting.fcpxml');
     expect(out.content).toContain('<fcpxml version="1.10">');
+    expect(out.content).toContain('<media-rep kind="original-media" src="file:///Users/creator/Movies/Double%20Descent/SC01_T2.mp4" />');
     expect(out.content).toContain('Double Descent &amp; Overfitting');
     expect(out.content).toContain('duration="36s"');
     expect(out.content).toContain('offset="0s"');

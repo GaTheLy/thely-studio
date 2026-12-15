@@ -172,6 +172,9 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     readScreenshot: delayed(async (pieceId: string, filePath?: string) => {
       const runner = opts.getRealAgentRunner?.();
       if (runner && opts.prepareScreenshot) {
+        awake();
+        const hasPosted = Object.values(store.read().outputs).some((o) => o.pieceId === pieceId && o.status === 'posted');
+        if (!hasPosted) throw new Error('Mark at least one post as out before reading 48-hour numbers.');
         const stagedRelPath = await opts.prepareScreenshot(filePath);
         if (!stagedRelPath) return null;
         const thread = `piece:${pieceId}`;

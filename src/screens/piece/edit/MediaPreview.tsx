@@ -1,4 +1,5 @@
 import { Film, Image as ImageIcon } from 'lucide-react';
+import { useState } from 'react';
 import { fmtDuration } from '../../../domain/edit';
 import { Button, Card, EmptyState, Text } from '../../../ui';
 
@@ -38,9 +39,11 @@ export function MediaPreview({
   selectedId?: string;
   onSelect: (id: string) => void;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string>();
   const active = items.find((i) => i.id === selectedId) ?? items[0];
   const src = mediaUrlFor(active?.path);
   const inMacApp = typeof window !== 'undefined' && Boolean(window.cde);
+  const failed = Boolean(src && failedSrc === src);
 
   return (
     <Card>
@@ -82,22 +85,28 @@ export function MediaPreview({
           <EmptyState>
             Drop the local file for <Text as="span" variant="caption" mono>{active.label}</Text> to preview it here.
           </EmptyState>
+        ) : failed ? (
+          <EmptyState>
+            Couldn&apos;t preview <Text as="span" variant="caption" mono>{active.name}</Text> here — it may have moved or use a codec macOS doesn&apos;t play in-app.
+          </EmptyState>
         ) : active.kind === 'photo' ? (
           <div className="overflow-hidden rounded-card border border-line bg-raised">
-            <img src={src} alt={active.label} className="max-h-96 w-full object-contain" />
+            <img src={src} alt={active.label} onError={() => setFailedSrc(src)} className="max-h-96 w-full object-contain" />
           </div>
         ) : (
           <div className="overflow-hidden rounded-card border border-line bg-ink">
-            <video key={src} src={src} controls playsInline preload="metadata" className="max-h-96 w-full" />
+            <video key={src} src={src} controls playsInline preload="metadata" onError={() => setFailedSrc(src)} className="max-h-96 w-full" />
           </div>
         )}
 
         {active && (
-          <div className="flex items-center gap-2 text-ink-3">
+          <div className="flex min-w-0 items-center gap-2 text-ink-3">
             {active.kind === 'photo' ? <ImageIcon className="size-3.5 shrink-0" aria-hidden /> : <Film className="size-3.5 shrink-0" aria-hidden />}
-            <Text variant="caption" tone="muted" mono>
-              {active.name}
-            </Text>
+            <span className="min-w-0 truncate">
+              <Text as="span" variant="caption" tone="muted" mono>
+                {active.name}
+              </Text>
+            </span>
           </div>
         )}
       </div>

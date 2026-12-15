@@ -1,5 +1,5 @@
 import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs';
-import { extname, isAbsolute, join } from 'node:path';
+import { basename, extname, isAbsolute, join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { Store } from '../../../src/api/mock/store';
 
@@ -45,6 +45,7 @@ export function resolveAllowedMediaPath(store: Store, requestedPath: string): st
   for (const piece of pieces) {
     if (piece.footageFolder) {
       for (const f of piece.footage ?? []) {
+        if (!f.name || basename(f.name) !== f.name) continue;
         const candidate = safeRealPath(join(piece.footageFolder, f.name));
         if (candidate === target) return target;
       }
@@ -82,16 +83,43 @@ export function createMediaProtocolHandler(store: Store) {
     }
 
     const mime = mediaMimeType(allowed) ?? 'application/octet-stream';
-    const size = statSync(allowed).size;
-    const rangeHeader = request.headers.get('range');
+    let size: number;
+    try {
+      size = statSync(allowed).size;
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
 
+    if (request.method === 'HEAD') {
+      return new Response(null, {
+        status: 200,
+        headers: {
+          'Content-Type': mime,
+          'Content-Length': String(size),
+          'Accept-Ranges': 'bytes',
+        },
+      });
+    }
+
+    const rangeHeader = request.headers.get('range');
     if (rangeHeader) {
       const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-      if (!match) {
+      if (!match || (!match[1] && !match[2])) {
         return new Response('Invalid range', { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
       }
-      const start = match[1] ? Number(match[1]) : 0;
-      const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+      let start: number;
+      let end: number;
+      if (!match[1]) {
+        const suffix = Number(match[2]);
+        if (!Number.isFinite(suffix) || suffix <= 0 || size === 0) {
+          return new Response('Range not satisfiable', { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+        }
+        start = Math.max(0, size - suffix);
+        end = size - 1;
+      } else {
+        start = Number(match[1]);
+        end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+      }
       if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= size) {
         return new Response('Range not satisfiable', { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
       }

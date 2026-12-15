@@ -120,6 +120,7 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
                   onSuccess: (res) => {
                     if (res.saved && res.path) toast({ text: `Saved ${res.path.split('/').pop() ?? res.path}.` });
                   },
+                  onError: (e) => toast({ text: e instanceof Error ? e.message : String(e) }),
                 })
               }
             >
@@ -133,6 +134,7 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
                   onSuccess: (res) => {
                     if (res.saved && res.path) toast({ text: `Saved ${res.path.split('/').pop() ?? res.path}.` });
                   },
+                  onError: (e) => toast({ text: e instanceof Error ? e.message : String(e) }),
                 })
               }
             >
@@ -161,6 +163,7 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
                   onSuccess: (res) => {
                     if (res.saved && res.path) toast({ text: `Saved ${res.path.split('/').pop() ?? res.path}.` });
                   },
+                  onError: (e) => toast({ text: e instanceof Error ? e.message : String(e) }),
                 })
               }
             >
@@ -170,7 +173,12 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
               variant="ghost"
               icon={Printer}
               disabled={rows.length === 0 || printHtml.isPending}
-              onClick={() => printHtml.mutate({ title: `${piece.title}: B-roll`, html: brollPrintHtml(piece.title, rows) })}
+              onClick={() =>
+                printHtml.mutate(
+                  { title: `${piece.title}: B-roll`, html: brollPrintHtml(piece.title, rows) },
+                  { onError: (e) => toast({ text: e instanceof Error ? e.message : String(e) }) },
+                )
+              }
             >
               Print
             </Button>

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import type { Store } from '../../src/api/mock/store';
 import { fileKind } from '../../src/domain/footage';
 import type { FootageFile } from '../../src/domain/types';
+import { probeMediaFile } from './media/probe';
 
 const localTimestamp = (ms: number) => {
   const d = new Date(ms);
@@ -28,8 +29,18 @@ export function scanFolder(folderPath: string): FootageFile[] {
     const kind = fileKind(entry.name);
     if (!kind) continue;
     try {
-      const st = statSync(join(folderPath, entry.name));
-      files.push({ name: entry.name, kind, at: localTimestamp(st.mtimeMs) });
+      const fullPath = join(folderPath, entry.name);
+      const st = statSync(fullPath);
+      const meta = probeMediaFile(fullPath, { mtimeMs: st.mtimeMs, size: st.size });
+      files.push({
+        name: entry.name,
+        kind,
+        ...(meta.durationSec !== undefined ? { durationSec: meta.durationSec } : {}),
+        ...(meta.fps !== undefined ? { fps: meta.fps } : {}),
+        ...(meta.width !== undefined ? { width: meta.width } : {}),
+        ...(meta.height !== undefined ? { height: meta.height } : {}),
+        at: localTimestamp(st.mtimeMs),
+      });
     } catch {
       // Skip files that disappeared mid-scan
     }

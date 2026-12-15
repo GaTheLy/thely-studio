@@ -1,10 +1,12 @@
-import { app, BrowserWindow, ipcMain, Menu, protocol, shell, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, protocol, safeStorage, shell, type MenuItemConstructorOptions } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { createAntigravityProvider } from './agent/antigravityProvider';
 import { createClaudeProvider } from './agent/claudeProvider';
 import { createCodexProvider } from './agent/codexProvider';
+import { createDirectApiProvider } from './agent/directApiProvider';
+import { createApiKeyStore, createElectronSafeStorageCipher } from './agent/keyStore';
 import { createProviderRegistry } from './agent/registry';
 import { createFileManager } from './files';
 import { startLocalHttpApi, type LocalHttpApi } from './httpApi';
@@ -178,16 +180,30 @@ void app.whenReady().then(async () => {
     console.error('Failed to start local HTTP API:', err);
   }
 
-  // Register Claude Code, OpenAI Codex, and Google Antigravity unless offline testing with CDE_AGENT=mock.
+  const keyStore = createApiKeyStore({
+    filePath: join(userData, 'keys.json'),
+    cipher: createElectronSafeStorageCipher(safeStorage),
+  });
+  service.setKeyStore(keyStore);
+
+  // Register Claude Code, OpenAI Codex, and Google Antigravity (CLI plan mode + Direct HTTPS API key mode).
   if (process.env['CDE_AGENT'] !== 'mock') {
     const mcpScriptPath = join(currentDir, 'mcp.mjs').replace('app.asar', 'app.asar.unpacked');
     const sharedOpts = { store: service.store, workspaceDir, apiInfoPath, mcpScriptPath };
     service.setProviderRegistry(
-      createProviderRegistry({
-        claude: createClaudeProvider(sharedOpts),
-        codex: createCodexProvider(sharedOpts),
-        antigravity: createAntigravityProvider(sharedOpts),
-      }),
+      createProviderRegistry(
+        {
+          claude: createClaudeProvider(sharedOpts),
+          codex: createCodexProvider(sharedOpts),
+          antigravity: createAntigravityProvider(sharedOpts),
+        },
+        'claude',
+        {
+          claude: createDirectApiProvider({ provider: 'claude', store: service.store, keyStore }),
+          codex: createDirectApiProvider({ provider: 'codex', store: service.store, keyStore }),
+          antigravity: createDirectApiProvider({ provider: 'antigravity', store: service.store, keyStore }),
+        },
+      ),
     );
   }
 

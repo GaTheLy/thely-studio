@@ -1,6 +1,15 @@
 import type { AgentActivity, AgentStatus } from '../../../src/api/types';
+import type { AgentProviderId } from '../../../src/domain/types';
 
 export type AgentMode = 'plan' | 'api-key';
+
+export interface AgentTurnUsage {
+  inputTokens: number;
+  outputTokens: number;
+  provider: AgentProviderId;
+  mode: AgentMode;
+  model?: string;
+}
 
 export interface AgentTurnRequest {
   thread: string;
@@ -12,6 +21,7 @@ export interface AgentTurnRequest {
 export interface AgentTurnResult {
   text: string;
   changeIds: string[];
+  usage?: AgentTurnUsage;
 }
 
 /**

@@ -10,6 +10,8 @@ export interface CdeServiceOptions {
   initial?: 'seed' | 'empty';
   agentDelay?: [number, number];
   getLocalApiStatus?: () => LocalApiStatus;
+  chooseFolder?: CdeApi['chooseFolder'];
+  saveExport?: CdeApi['saveExport'];
 }
 
 export type IpcCallResult =
@@ -24,12 +26,22 @@ export type IpcCallResult =
 export function createCdeService(opts: CdeServiceOptions = {}) {
   const store: SqliteStore = createSqliteStore(opts.dbPath ?? ':memory:', opts.initial ?? 'empty');
   let statusProvider = opts.getLocalApiStatus;
+  let folderPicker = opts.chooseFolder;
+  let exportSaver = opts.saveExport;
   const api: CdeApi = createMockApi({
     store,
     latency: [0, 0],
     agentDelay: opts.agentDelay,
     initial: opts.initial ?? 'empty',
     getLocalApiStatus: () => statusProvider?.() ?? { running: false, toolCount: AGENT_TOOLS.length },
+    chooseFolder: (kind) => {
+      if (!folderPicker) throw new Error('Folder picker is not available.');
+      return folderPicker(kind);
+    },
+    saveExport: (file) => {
+      if (!exportSaver) throw new Error('Export saving is not available.');
+      return exportSaver(file);
+    },
   });
 
   async function dispatch(method: string, args: unknown[]): Promise<IpcCallResult> {
@@ -52,6 +64,10 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     dispatch,
     setLocalApiStatusProvider(fn: () => LocalApiStatus) {
       statusProvider = fn;
+    },
+    setFileHandlers(handlers: { chooseFolder: CdeApi['chooseFolder']; saveExport: CdeApi['saveExport'] }) {
+      folderPicker = handlers.chooseFolder;
+      exportSaver = handlers.saveExport;
     },
     close: () => store.close(),
   };

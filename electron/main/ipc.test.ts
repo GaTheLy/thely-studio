@@ -20,6 +20,7 @@ function makeBridge(service: CdeService): CdeBridge {
     on(listener) {
       return service.api.subscribe(listener);
     },
+    pathForFile: (file) => file.name,
   };
 }
 

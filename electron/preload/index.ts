@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import type { CdeBridge, CdeCallMethod } from '../../src/api/bridge';
 import type { CdeApi, DbEvent } from '../../src/api/types';
 import type { ISODate } from '../../src/domain/types';
@@ -22,6 +22,13 @@ const bridge: CdeBridge = {
     const handler = (_event: IpcRendererEvent, payload: DbEvent) => listener(payload);
     ipcRenderer.on('cde:event', handler);
     return () => ipcRenderer.removeListener('cde:event', handler);
+  },
+  pathForFile(file: File): string {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return file.name;
+    }
   },
 };
 

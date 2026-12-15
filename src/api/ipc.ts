@@ -1,5 +1,4 @@
 import { CDE_CALL_METHODS, type CdeBridge, type CdeCallMethod } from './bridge';
-import { chooseFolder } from './mock/folders';
 import type { CdeApi } from './types';
 
 /**
@@ -16,8 +15,6 @@ export function createIpcApi(bridge: CdeBridge): CdeApi {
 
   return {
     ...(calls as unknown as Omit<CdeApi, 'today' | 'subscribe'>),
-    // Until P2.5 wires the native Mac folder dialog in the main process, keep the renderer picker.
-    chooseFolder: (kind) => chooseFolder(kind),
     today: () => bridge.today(),
     subscribe: (listener) => bridge.on(listener),
   };

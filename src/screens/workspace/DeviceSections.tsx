@@ -1,5 +1,5 @@
 import { Check, Copy, FolderOpen, QrCode, Smartphone } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PhonePairingInfo } from '../../api/types';
 import { fmtDay, timePart } from '../../domain/dates';
 import type { Settings } from '../../domain/types';
@@ -20,10 +20,22 @@ export function PhoneSection({ settings }: { settings: Settings }) {
   const startPairing = useStartPhonePairing();
   const unpair = useUnpairPhone();
   const toast = useToast();
-  const [pairing, setPairing] = useState<PhonePairingInfo>();
+  const [pairing, setPairing] = useState<{ info: PhonePairingInfo; syncAtStart?: string }>();
   const [copied, setCopied] = useState(false);
   const { phone } = settings;
   const inMacApp = typeof window !== 'undefined' && Boolean(window.cde);
+
+  // Clear the consumed one-time QR code as soon as the phone finishes pairing.
+  const pairingCompleted = Boolean(
+    pairing && phone.paired && (phone.lastSync !== pairing.syncAtStart || !pairing.syncAtStart),
+  );
+  const visiblePairing = pairingCompleted ? undefined : pairing?.info;
+
+  useEffect(() => {
+    if (pairingCompleted) {
+      void status.refetch();
+    }
+  }, [pairingCompleted, status]);
 
   const onPair = () => {
     if (!inMacApp) {
@@ -32,7 +44,7 @@ export function PhoneSection({ settings }: { settings: Settings }) {
     }
     startPairing.mutate(undefined, {
       onSuccess: (info) => {
-        setPairing(info);
+        setPairing({ info, syncAtStart: phone.lastSync });
         void status.refetch();
       },
       onError: (e) => toast({ text: e instanceof Error ? e.message : String(e) }),
@@ -98,13 +110,11 @@ export function PhoneSection({ settings }: { settings: Settings }) {
           </div>
         )}
 
-        {pairing && (
+        {visiblePairing && (
           <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center">
-            <div
-              className="w-fit shrink-0 overflow-hidden rounded-card border border-line bg-surface p-2"
-              aria-label="Phone pairing QR code"
-              dangerouslySetInnerHTML={{ __html: pairing.qrSvg }}
-            />
+            <div className="w-fit shrink-0 overflow-hidden rounded-card border border-line bg-surface p-2">
+              <img src={visiblePairing.qrDataUrl} alt="Phone pairing QR code" width={180} height={180} className="block" />
+            </div>
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Text variant="small">Scan with your phone camera</Text>
               <Text variant="caption" tone="muted">
@@ -112,13 +122,13 @@ export function PhoneSection({ settings }: { settings: Settings }) {
               </Text>
               <div className="flex flex-wrap items-center gap-2">
                 <Text as="span" variant="caption" tone="secondary" mono>
-                  {pairing.url.replace(/\?code=.+$/, '')}
+                  {visiblePairing.url.replace(/\?code=.+$/, '')}
                 </Text>
-                <Button size="sm" variant="ghost" icon={copied ? Check : Copy} onClick={() => copyUrl(pairing.url)}>
+                <Button size="sm" variant="ghost" icon={copied ? Check : Copy} onClick={() => copyUrl(visiblePairing.url)}>
                   {copied ? 'Copied' : 'Copy pairing link'}
                 </Button>
               </div>
-              {pairing.tailscaleUrl && (
+              {visiblePairing.tailscaleUrl && (
                 <Text variant="caption" tone="muted">
                   Away from home? Tailscale is also available on this Mac.
                 </Text>

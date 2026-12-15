@@ -16,30 +16,60 @@ export function createRemoteApi(baseUrl = ''): CdeApi {
   let cachedToday: ISODate = localToday();
   const listeners = new Set<(ev: DbEvent) => void>();
   let es: EventSource | null = null;
+  let hadOpen = false;
 
-  // Fetch Mac's authoritative today date in the background.
-  void fetch(`${baseUrl}/api/today`, { credentials: 'include' })
-    .then((r) => (r.ok ? (r.json() as Promise<{ ok?: boolean; today?: string }>) : null))
-    .then((json) => {
-      if (json?.ok && typeof json.today === 'string') {
-        cachedToday = json.today;
+  const emitAll = (ev: DbEvent) => {
+    for (const fn of listeners) fn(ev);
+  };
+
+  function refreshToday() {
+    void fetch(`${baseUrl}/api/today`, { credentials: 'include' })
+      .then((r) => (r.ok ? (r.json() as Promise<{ ok?: boolean; today?: string }>) : null))
+      .then((json) => {
+        if (json?.ok && typeof json.today === 'string' && json.today !== cachedToday) {
+          cachedToday = json.today;
+          emitAll({ type: 'changed' });
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  refreshToday();
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        refreshToday();
+        if (listeners.size > 0) {
+          ensureEventSource();
+          emitAll({ type: 'changed' });
+        }
       }
-    })
-    .catch(() => undefined);
+    });
+  }
 
   function ensureEventSource() {
     if (es || typeof EventSource === 'undefined') return;
-    es = new EventSource(`${baseUrl}/api/events`, { withCredentials: true });
-    es.onmessage = (msg) => {
+    const source = new EventSource(`${baseUrl}/api/events`, { withCredentials: true });
+    es = source;
+    source.onopen = () => {
+      if (hadOpen) {
+        refreshToday();
+        emitAll({ type: 'changed' });
+      }
+      hadOpen = true;
+    };
+    source.onmessage = (msg) => {
       try {
-        const ev = JSON.parse(msg.data) as DbEvent;
-        for (const fn of listeners) fn(ev);
+        emitAll(JSON.parse(msg.data) as DbEvent);
       } catch {
         // Ignore malformed event
       }
     };
-    es.onerror = () => {
-      // Browser EventSource reconnects automatically when Mac wakes up
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED && es === source) {
+        es = null;
+      }
     };
   }
 
@@ -53,9 +83,14 @@ export function createRemoteApi(baseUrl = ''): CdeApi {
     if (res.status === 401) {
       throw new Error('This phone is no longer paired. Scan a fresh QR code in CDE on your Mac.');
     }
-    const json = (await res.json()) as { ok: boolean; value?: unknown; error?: string };
-    if (!res.ok || !json.ok) {
-      throw new Error(json.error ?? `Request failed (${res.status}).`);
+    let json: { ok?: boolean; value?: unknown; error?: string } | null = null;
+    try {
+      json = (await res.json()) as { ok?: boolean; value?: unknown; error?: string };
+    } catch {
+      // Non-JSON error body
+    }
+    if (!res.ok || !json?.ok) {
+      throw new Error(json?.error ?? `Request failed (${res.status}).`);
     }
     return json.value;
   }

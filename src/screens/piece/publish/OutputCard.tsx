@@ -4,7 +4,7 @@ import { datePart, fmtDay, timePart } from '../../../domain/dates';
 import { chapters, feedPreview, mediumHtml } from '../../../domain/publish';
 import type { Db, Output, Piece } from '../../../domain/types';
 import { useMarkPosted, useUpdateOutput } from '../../../hooks/useDb';
-import { AgentCaret, Button, Card, Chip, CopyButton, FeedPreview, Radio, Text } from '../../../ui';
+import { AgentCaret, Button, Card, Chip, CopyButton, FeedPreview, PlatformIcon, Radio, Text } from '../../../ui';
 import { ListField, PostField } from './PostField';
 import { ThumbnailConcepts } from './ThumbnailConcepts';
 
@@ -30,7 +30,10 @@ export function OutputCard({ db, piece, output: o, changed }: { db: Db; piece: P
   return (
     <Card>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-raised shadow-ring">
+            <PlatformIcon platform={o.platform} size={15} />
+          </span>
           <Text as="span" variant="card">{o.label}</Text>
           {o.label !== PLATFORM_NAMES[o.platform] && <Text as="span" variant="small" tone="muted">{PLATFORM_NAMES[o.platform]}</Text>}
           {changed && <AgentCaret />}
@@ -95,17 +98,21 @@ export function OutputCard({ db, piece, output: o, changed }: { db: Db; piece: P
           </>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
           {o.platform === 'medium' ? (
-            <CopyButton label="Copy as HTML" text={mediumHtml(o.title || piece.title, o.subtitle ?? '', body, original && PLATFORM_NAMES[original.platform])} />
+            <CopyButton
+              label="Copy as HTML"
+              toastText={`${o.label} HTML copied to clipboard.`}
+              text={mediumHtml(o.title || piece.title, o.subtitle ?? '', body, original && PLATFORM_NAMES[original.platform])}
+            />
           ) : (
-            <CopyButton text={clipText(o)} />
+            <CopyButton toastText={`${o.label} copied to clipboard.`} text={clipText(o)} />
           )}
           <span className="flex-1" />
           {o.status === 'posted' ? (
             <Text as="span" variant="caption" tone="muted">Posted{o.postedAt ? ` ${fmtDay(datePart(o.postedAt))}, ${timePart(o.postedAt)}` : ''}</Text>
           ) : (
-            <Button size="sm" icon={CheckCircle2} onClick={() => posted.mutate(o.id)}>I posted it</Button>
+            <Button size="sm" icon={CheckCircle2} loading={posted.isPending} onClick={() => posted.mutate(o.id)}>I posted it</Button>
           )}
         </div>
       </div>

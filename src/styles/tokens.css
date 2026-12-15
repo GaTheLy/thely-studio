@@ -115,6 +115,8 @@
   /* The smallest tap target on the phone (`touch:min-h-touch`, the `tap` utility). */
   --spacing-touch: 44px;
   --container-*: initial;
+  --container-2xl: 42rem;
+  --container-5xl: 64rem;
   --container-ideas: 720px;
   --container-doc: 680px;
 }

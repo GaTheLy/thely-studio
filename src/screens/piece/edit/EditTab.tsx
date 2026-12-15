@@ -67,7 +67,7 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
   }
 
   return (
-    <div className="flex flex-col gap-8 xl:flex-row xl:items-start">
+    <div className="flex flex-col gap-8 @5xl:flex-row @5xl:items-start">
       <div className="flex min-w-0 max-w-doc flex-1 flex-col gap-10">
         {slip && <SlipPanel key={slip.id} slip={slip} />}
 
@@ -241,9 +241,11 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
         </Section>
       </div>
 
-      <div className="w-full shrink-0 xl:sticky xl:top-6 xl:w-96">
-        <MediaPreview items={previewItems} selectedId={selectedPreview} onSelect={setSelectedPreview} />
-      </div>
+      {previewItems.length > 0 && (
+        <div className="w-full shrink-0 @5xl:sticky @5xl:top-6 @5xl:w-88">
+          <MediaPreview items={previewItems} selectedId={selectedPreview} onSelect={setSelectedPreview} />
+        </div>
+      )}
     </div>
   );
 }

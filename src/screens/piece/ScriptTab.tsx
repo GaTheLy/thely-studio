@@ -4,7 +4,7 @@ import { changedToday } from '../../domain/changes';
 import { timePart } from '../../domain/dates';
 import { afterChanges, estimateTimes, hookBlock, isHeading, readAloud, reviewSummary, scriptRows, wordCount, type ScriptRow } from '../../domain/script';
 import type { Db, ID, Piece, ScriptStyle, Task } from '../../domain/types';
-import { useMakeShotList, useReviewChanges, useSendMessage, useSetScriptStyle, useToday } from '../../hooks/useDb';
+import { useAgentState, useMakeShotList, useReviewChanges, useSendMessage, useSetScriptStyle, useToday } from '../../hooks/useDb';
 import { Button, EmptyState, ReviewBar, Segmented, SelectionBar, Text } from '../../ui';
 import { ScriptCompare } from './ScriptCompare';
 import { ScriptDoc } from './ScriptDoc';
@@ -40,6 +40,7 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
   const review = useReviewChanges();
   const makeShots = useMakeShotList();
   const send = useSendMessage();
+  const agentWorking = useAgentState(`piece:${piece.id}`).data === 'working';
   const [active, setActive] = useState<ID>();
   const [commenting, setCommenting] = useState<LinesProps['commenting']>();
   const [byHand, setByHand] = useState(false);
@@ -153,7 +154,9 @@ export function ScriptTab({ db, piece, phone = false }: { db: Db; piece: Piece; 
             <div className="flex flex-wrap gap-2">
               <Button icon={Plus} onClick={() => ops.addAfter(null)}>Start writing</Button>
               {/* The same request as typing it in the panel: the draft arrives with a receipt and Undo. */}
-              <Button variant="ghost" icon={Sparkles} disabled={send.isPending} onClick={() => send.mutate({ thread: `piece:${piece.id}`, text: 'Write a first draft' })}>Write a first draft</Button>
+              <Button variant="ghost" icon={Sparkles} disabled={send.isPending || agentWorking} onClick={() => send.mutate({ thread: `piece:${piece.id}`, text: 'Write a first draft' })}>
+                {agentWorking ? 'Writing a draft…' : 'Write a first draft'}
+              </Button>
             </div>
           }
         >

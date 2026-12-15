@@ -22,6 +22,8 @@ import type {
 } from '../../src/domain/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { serviceNow, serviceToday } from './clock';
+import { safeHttpUrl } from './research/feeds';
+import { fetchVideoReference } from './research/videoRef';
 
 export type AgentToolName = (typeof AGENT_TOOLS)[number];
 
@@ -80,8 +82,19 @@ function asStrings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : [];
 }
 
+/** Async wrapper around `runNamedTool` supporting network-backed read tools like `fetch_video_reference`. */
+export async function runNamedToolAsync(store: Store, name: string, body: Record<string, unknown>): Promise<ToolRunResult> {
+  if (name === 'fetch_video_reference') {
+    const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+    if (!rawUrl) throw new Error('fetch_video_reference requires a url.');
+    const data = await fetchVideoReference(rawUrl);
+    return { data };
+  }
+  return runNamedTool(store, name, body);
+}
+
 /**
- * Runs any of CDE's 17 named tools against the Store, enforcing Product Rules 1-14,
+ * Runs any of CDE's named tools against the Store, enforcing Product Rules 1-14,
  * recording receipts with Undo patches, and posting receipts to the relevant thread.
  */
 export function runNamedTool(store: Store, name: string, body: Record<string, unknown>): ToolRunResult {
@@ -235,7 +248,18 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
             if (!pTitle) return null;
             const angle = typeof o.angle === 'string' ? o.angle.trim() : '';
             const suggestedFormat = isFormat(o.suggestedFormat) ? o.suggestedFormat : undefined;
-            return { id: newId('pitch'), title: pTitle, angle, ...(suggestedFormat ? { suggestedFormat } : {}) };
+            const referenceUrl = typeof o.referenceUrl === 'string' ? safeHttpUrl(o.referenceUrl) : undefined;
+            const referenceSource = typeof o.referenceSource === 'string' && o.referenceSource.trim() ? o.referenceSource.trim().slice(0, 80) : undefined;
+            const referenceMetric = typeof o.referenceMetric === 'string' && o.referenceMetric.trim() ? o.referenceMetric.trim().slice(0, 60) : undefined;
+            return {
+              id: newId('pitch'),
+              title: pTitle,
+              angle,
+              ...(suggestedFormat ? { suggestedFormat } : {}),
+              ...(referenceUrl ? { referenceUrl } : {}),
+              ...(referenceSource ? { referenceSource } : {}),
+              ...(referenceMetric ? { referenceMetric } : {}),
+            };
           })
           .filter((x): x is NonNullable<typeof x> => x !== null);
         if (items.length === 0) throw new Error('suggest_ideas pitches must include at least one { title, angle }.');

@@ -1,4 +1,4 @@
-import { RefreshCw, Trash2, X } from 'lucide-react';
+import { RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { fmtDay } from '../../domain/dates';
@@ -8,6 +8,7 @@ import { useCheckResearch, useClearUnusedFinds, useDeleteFind, useSendMessage } 
 import { useToast } from '../../shell/Toasts';
 import { Button, Chip, EmptyState, LinkButton, ListGroup, Text } from '../../ui';
 import { NewIdeaSheet, type NewIdeaInitial } from './NewIdeaSheet';
+import { buildRemixPrompt } from './RemixVideoSheet';
 
 /**
  * Every find and research brief. "Make it an idea" opens New idea with the find filled in; "Talk about this" asks the agent.
@@ -116,6 +117,20 @@ export function FindsList({ db }: { db: Db }) {
                       Make it an idea
                     </Button>
                   )
+                )}
+                {f.url && /(?:youtube\.com|youtu\.be)/i.test(f.url) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Sparkles}
+                    onClick={() => {
+                      if (!f.url) return;
+                      send.mutate({ thread: 'ideas', text: buildRemixPrompt(f.url, { title: f.title }) });
+                      if (phone) navigate('/m/agent/ideas');
+                    }}
+                  >
+                    Remix in my voice
+                  </Button>
                 )}
                 <Button
                   size="sm"

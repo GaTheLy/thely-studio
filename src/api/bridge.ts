@@ -88,6 +88,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   saveProviderApiKey: true,
   clearProviderApiKey: true,
   testProviderConnection: true,
+  loginProviderCli: true,
   listProviderModels: true,
   getPhoneSyncStatus: true,
   startPhonePairing: true,

@@ -1,5 +1,5 @@
-import { CheckCircle2, ChevronDown, ChevronRight, KeyRound, RefreshCw, Terminal, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, ChevronDown, ChevronRight, KeyRound, LogIn, RefreshCw, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ProviderFullStatus } from '../../api/types';
 import { AGENT_PROVIDERS, AGENT_TOOLS } from '../../domain/workspace';
@@ -8,6 +8,7 @@ import {
   useAllProviderStatuses,
   useClearProviderApiKey,
   useLocalApiStatus,
+  useLoginProviderCli,
   useResetDemo,
   useSaveProviderApiKey,
   useTestProviderConnection,
@@ -75,6 +76,7 @@ function ProviderConfigRow({
   const saveKey = useSaveProviderApiKey();
   const clearKey = useClearProviderApiKey();
   const testConn = useTestProviderConnection();
+  const loginCli = useLoginProviderCli();
   const toast = useToast();
   const [draftKey, setDraftKey] = useState('');
   const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
@@ -155,21 +157,45 @@ function ProviderConfigRow({
 
       {expanded && (
         <div className="flex flex-col gap-3.5 border-t border-line pt-3">
-          {/* CLI status */}
+          {/* Account sign-in (opens browser OAuth, zero Terminal needed) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2 text-caption text-ink-2">
-              <Terminal size={13} strokeWidth={1.75} className="shrink-0 text-ink-3" aria-hidden />
+              <span className={`size-2 shrink-0 rounded-full ${cliReady ? 'bg-ok' : 'bg-ink-4'}`} aria-hidden />
               <span className="truncate">
-                {cliReady
-                  ? `CLI signed in (${help.cliCmd})`
-                  : status?.cli.installed
-                    ? `CLI installed — run \`${help.cliCmd}\` in Terminal to sign in`
-                    : `CLI not installed on this Mac`}
+                {loginCli.isPending
+                  ? `Waiting for ${label} sign-in in your browser…`
+                  : cliReady
+                    ? `Signed in with your ${label} account`
+                    : status?.cli.installed
+                      ? `Not signed in yet`
+                      : `${label} app not installed on this Mac (use an API key below)`}
               </span>
             </span>
-            <Button size="sm" icon={RefreshCw} loading={refreshing} onClick={onRefresh}>
-              Recheck
-            </Button>
+            <div className="flex items-center gap-1.5">
+              {!cliReady && status?.cli.installed && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon={LogIn}
+                  loading={loginCli.isPending}
+                  onClick={() => {
+                    setTestResult(null);
+                    loginCli.mutate(provider, {
+                      onSuccess: (res) => {
+                        setTestResult(res);
+                        if (res.ok) toast({ text: res.detail });
+                      },
+                      onError: (err) => setTestResult({ ok: false, detail: err instanceof Error ? err.message : 'Sign-in failed.' }),
+                    });
+                  }}
+                >
+                  {loginCli.isPending ? 'Signing in…' : 'Sign in'}
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" icon={RefreshCw} loading={refreshing} onClick={onRefresh}>
+                Recheck
+              </Button>
+            </div>
           </div>
 
           {/* API key */}
@@ -275,6 +301,13 @@ export function SetupTab({ settings }: { settings: Settings }) {
   const [advanced, setAdvanced] = useState(false);
   const [expanded, setExpanded] = useState<AgentProviderId | null>(null);
   const { advanced: adv } = settings;
+
+  // Automatically recheck account statuses when the creator returns to TheLy from their browser.
+  useEffect(() => {
+    const onFocus = () => void allStatuses.refetch();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [allStatuses]);
 
   return (
     <div className="flex flex-col gap-10">

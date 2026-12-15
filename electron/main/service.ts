@@ -3,6 +3,7 @@ import { createMockApi } from '../../src/api/mock';
 import type { AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderFullStatus, ProviderKeyStatus } from '../../src/api/types';
 import type { AgentProviderId } from '../../src/domain/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { startCliBrowserLogin } from './agent/cliAuth';
 import { testDirectApiConnection } from './agent/directApiProvider';
 import type { ApiKeyStore } from './agent/keyStore';
 import { listLiveProviderModels } from './agent/models';
@@ -147,6 +148,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       const st = await registry.checkStatus(provider, 'plan');
       return { ok: st.installed && st.signedIn, detail: st.detail };
     },
+    loginProviderCli: (provider: AgentProviderId) => startCliBrowserLogin(provider),
     listProviderModels: (provider: AgentProviderId, force?: boolean) => {
       const { mode, modes } = store.read().settings.agent;
       const effectiveMode = modes?.[provider] ?? mode;

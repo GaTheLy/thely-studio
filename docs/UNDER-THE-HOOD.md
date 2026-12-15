@@ -173,8 +173,15 @@ What makes TheLy feel like a studio co-editor rather than a generic chatbot wrap
    - *Fix:* Rule 6 now applies **only to chat status commentary**. Creative outputs (scripts, hooks, titles, captions) are explicitly freed to match the creator's content language, speaking register, and energy.
 
 ### Human-Agent Interaction Patterns
-- **Interactive `PitchCard` (`src/shell/agent/PitchCard.tsx`):** Instead of dumping 8 unvetted ideas straight into the Ideas bank, `suggest_ideas({ pitches })` renders an interactive card in chat with **Talk** (discuss the angle first) and **Save** (save only the 1–3 winners).
+- **Proof-Backed Interactive `PitchCard` (`src/shell/agent/PitchCard.tsx`):** Instead of dumping 8 unvetted ideas straight into the Ideas bank, `suggest_ideas({ pitches })` renders an interactive card in chat with **Talk** (discuss the angle first), **Save** (save only the 1–3 winners), and clickable proof-reference chips (`referenceUrl`, `referenceSource`, `referenceMetric`, e.g. `@mattdavella · 436k views`). Clicking **Save** carries that link straight into `Idea.brief.sources` and `Idea.whyNow` (which is also clickable on `IdeaBankScreen.tsx`).
+- **Inline `RemixVideoDock` for ATM Remix (`src/screens/ideas/RemixVideoSheet.tsx` + `ThreadView.tsx`):**
+  - *UX Lesson 1 — Place agent actions inside the chat sidebar:* Putting **Remix YouTube** in the Ideas page header felt out of place because it triggers an agent turn. Moving it into the right Agent sidebar right above the composer keeps the Ideas header clean and puts the action where the response appears.
+  - *UX Lesson 2 — Dock inline instead of popping a slide-over drawer:* Triggering a full-height slide-over Sheet from inside a sidebar feels jarring. Replacing it with an inline `RemixVideoDock` card (same pattern as `AskHookDock`) keeps the entire flow inside the chat pane.
+  - *UX Lesson 3 — Keep user chat bubbles human:* Never dump 10 lines of internal prompt engineering into the user's visible chat bubble. Send a crisp 1-line `Remix this video in my voice: <url>` and keep the detailed ATM instructions in `context.ts` Rule 10.
 - **Docked `askUser`-style `AskHookDock` (`src/shell/agent/HookPickerCard.tsx` + `ThreadView.tsx`):** When the agent generates 3 hook variations via `propose_variations`, they dock directly above the chat composer (like Claude Code / Antigravity's `askUser` prompt) so they never scroll off-screen, with 1-click **Use this hook**, **Copy**, or **Dismiss**.
+- **Pinned `LiveAgentTimeline` & Long-URL Bubble Wrapping (`ThreadView.tsx`, `Message.tsx`):**
+  - *Bug we caught:* When `LiveAgentTimeline` (`"Thinking…"`) lived inside the scrollable message list, its `framer-motion` height animation expanded below the scroll fold after `scrollIntoView` fired — making it look like nothing was happening. Pinning `LiveAgentTimeline` directly above the composer makes `"Thinking…"` / `"Inspecting reference video…"` and Stop impossible to miss.
+  - *Bug we caught:* Long unbroken URLs (like TikTok query links) pushed flex message bubbles past the container width and clipped text on the left. Fixed with `max-w-full min-w-0 break-words` + `overflowWrap: 'anywhere'` and `overflow-x-hidden` on the scroller.
 - **In-Place Retry (`src/api/mock/index.ts` + `ThreadView.tsx`):** When a turn fails, clicking **Retry** passes `retryMessageId` to remove the failed error bubble and re-run against the existing user message — zero duplicate user bubbles.
 
 ---
@@ -188,6 +195,18 @@ What makes TheLy feel like a studio co-editor rather than a generic chatbot wrap
   - For `@handle`, fetches the public channel page to extract `channel_id`, then fetches `https://www.youtube.com/feeds/videos.xml?channel_id=...` (public Atom feed with titles, videoIds, dates, and view counts).
 - **Localized Google News:** Automatically switches between `hl=id&gl=ID&ceid=ID:id` (Bahasa Indonesia) and `hl=en-US&gl=US&ceid=US:en` (English).
 - **Indonesia-Safe Defaults:** Stops suggesting ISP-blocked Reddit by default when workspace language is `id`.
+
+### Video Reference Ingestion & Platform Reality (`electron/main/research/videoRef.ts`, `httpTools.ts`)
+- **Async Tool Execution (`runNamedToolAsync`):** Most tools mutate SQLite synchronously (`runNamedTool`), while `fetch_video_reference` performs outbound HTTP requests. Wrapping `runNamedTool` with `runNamedToolAsync` lets both `httpApi.ts` (for MCP) and `directApiProvider.ts` (for Direct API) support async network tools cleanly without rewriting synchronous tools.
+- **How YouTube Extraction Works (Zero API Key):**
+  - Parses watch, Shorts, `youtu.be`, and embed URLs via `extractYouTubeVideoId`.
+  - Fetches the public watch page (SSRF-validated via `safeHttpUrl` + 10s `AbortController` timeout) and parses `ytInitialPlayerResponse` using **balanced-brace JSON scanning** (avoiding catastrophic regex backtracking on multi-megabyte HTML).
+  - Extracts real `title`, `author`, `lengthSeconds`, `viewCount`, `publishDate`, `shortDescription`, and selects the best public caption track (`id` manual → `en` manual → `id` ASR → `en` ASR → first available), stripping timedtext XML into clean text capped at 4,000 chars.
+  - If captions are disabled/unavailable, returns `transcriptStatus: 'unavailable'` honestly (Rule 10) instead of guessing.
+- **Why TikTok & Instagram Are Guarded (and Why Paid SaaS Tools Can Read Them):**
+  - TikTok's web pages sit behind JS + anti-bot challenges, its official oEmbed endpoint often omits captions/stats on reposted clips, and Instagram Reels requires login.
+  - Paid cloud SaaS tools (like SYCAI) bypass this by paying commercial scraping/transcription APIs (Apify, ScrapeCreators, Supadata) on their backend servers out of monthly subscription revenue.
+  - Rather than shipping a broken link-paste UX or adding paid backend dependencies, TheLy scopes **Remix YouTube** honestly to YouTube & Shorts (with clear platform icons) and plans full TikTok/Instagram support via **private local `.mp4` upload** in Sprint 6.
 
 ### Voice Language, Pacing & Reference Documents (`src/domain/workspace.ts`, `VoiceSection.tsx`)
 - **Language mode:** Supports `Auto` (default — follows whichever language you type in chat, seamlessly switching between Bahasa Indonesia and English without changing settings), `Bahasa Indonesia`, or `English`.
@@ -227,6 +246,8 @@ What makes TheLy feel like a studio co-editor rather than a generic chatbot wrap
 | **Subscription Quota %** | Official token & turn counts from CLI JSON / API responses | Scraping other CLIs' private OAuth tokens to hit undocumented web endpoints | Respects credential security boundaries and never breaks when providers change internal web APIs. |
 | **CLI Browser OAuth** | Let each CLI open macOS browser natively + Cancel button | Regex-scraping stdout chunks and calling `shell.openExternal` | Stdout chunks wrap/split long OAuth URLs, truncating `client_id` and breaking login. |
 | **Token Reduction** | Thread-scoped MCP tools + thread-scoped system prompt + Anthropic `cache_control` | Leaving all 20 tools + all voice docs on every thread | Cuts tool-schema tokens 30–50%, prevents voice docs from bloating Ideas/Board turns, and cuts multi-step API costs ~85%. |
+| **Video Remix Platforms** | YouTube & Shorts native link fetch; TikTok/IG deferred to local `.mp4` upload (Sprint 6) | Scraping TikTok/IG directly or forcing users to pay for scraper APIs | YouTube exposes metadata + captions publicly; TikTok/IG block automated link reads — honest UI beats dead-end failures. |
+| **Remix UI Placement** | Inline `RemixVideoDock` inside the right Agent chat sidebar | Button in Ideas header opening a full-height slide-over Sheet | Remix is an agent action; keeping it docked in chat avoids cluttering the Ideas header and avoids drawer-over-sidebar jank. |
 | **Phone Companion** | Local LAN `/m` web app + native SwiftUI iOS client (`ios/`) | Cloud sync backend or React Native | Zero cloud hosting cost, instant local Wi-Fi sync, native iOS polish when ready to resume mobile. |
 
 ---

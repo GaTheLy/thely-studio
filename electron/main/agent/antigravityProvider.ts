@@ -1,0 +1,353 @@
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import type { AgentActivity, AgentStatus } from '../../../src/api/types';
+import { serviceToday } from '../clock';
+import type { SqliteStore } from '../db/sqliteStore';
+import { activityForTool } from './activity';
+import { buildSystemPrompt } from './context';
+import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
+
+/** Resolves the `agy` (Google Antigravity) CLI binary even when CDE is launched from Finder. */
+export function findAgyExecutable(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const pathDirs = (env['PATH'] ?? '').split(':').filter(Boolean);
+  const home = homedir();
+  const candidates = [
+    ...pathDirs.map((d) => join(d, 'agy')),
+    join(home, '.local', 'bin', 'agy'),
+    '/opt/homebrew/bin/agy',
+    '/usr/local/bin/agy',
+  ];
+  for (const p of candidates) {
+    if (existsSync(p)) return p;
+  }
+  return undefined;
+}
+
+export function hasAgyCredentials(home: string = homedir()): boolean {
+  return (
+    existsSync(join(home, '.gemini', 'antigravity-cli')) ||
+    existsSync(join(home, '.gemini', 'oauth_creds.json')) ||
+    existsSync(join(home, '.config', 'agy'))
+  );
+}
+
+export interface BuildAgyArgsParams {
+  thread: string;
+  prompt: string;
+  apiInfoPath: string;
+  mcpScriptPath: string;
+  resumeSessionId?: string;
+}
+
+/** Pure CLI argument builder for `agy -p --output-format stream-json` with ephemeral session-only MCP settings. */
+export function buildAgyArgs(params: BuildAgyArgsParams): string[] {
+  const settingsJson = JSON.stringify({
+    mcpServers: {
+      cde: {
+        command: process.execPath,
+        args: [params.mcpScriptPath],
+        env: {
+          ELECTRON_RUN_AS_NODE: '1',
+          CDE_API_INFO: params.apiInfoPath,
+          CDE_THREAD: params.thread,
+          CDE_SILENT_RECEIPTS: '1',
+        },
+      },
+    },
+  });
+
+  const args = [
+    '-p',
+    params.prompt,
+    '--output-format',
+    'stream-json',
+    '--sandbox',
+    '--disable-slash-commands',
+    '--settings',
+    settingsJson,
+  ];
+  if (params.resumeSessionId) {
+    args.push('--resume', params.resumeSessionId);
+  }
+  return args;
+}
+
+export function buildAgyEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const home = homedir();
+  const extra = [join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', join(home, '.npm-global', 'bin')];
+  const current = (baseEnv['PATH'] ?? '').split(':').filter(Boolean);
+  return { ...baseEnv, PATH: [...new Set([...current, ...extra])].join(':') };
+}
+
+export interface ParsedAgyEvent {
+  sessionId?: string;
+  activity?: AgentActivity;
+  text?: string;
+  delta?: boolean;
+  error?: string;
+}
+
+/** Parses one NDJSON line emitted by `agy -p --output-format stream-json`. */
+export function parseAgyEventLine(line: string): ParsedAgyEvent | null {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('{')) return null;
+  let obj: Record<string, unknown>;
+  try {
+    obj = JSON.parse(trimmed) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+
+  const out: ParsedAgyEvent = {};
+  if (typeof obj.conversation_id === 'string' && obj.conversation_id) {
+    out.sessionId = obj.conversation_id;
+  } else if (typeof obj.session_id === 'string' && obj.session_id) {
+    out.sessionId = obj.session_id;
+  }
+
+  if (obj.type === 'error' || obj.is_error === true) {
+    out.error =
+      typeof obj.error === 'string'
+        ? obj.error
+        : typeof obj.message === 'string'
+          ? obj.message
+          : typeof obj.result === 'string'
+            ? obj.result
+            : 'Antigravity returned an error.';
+    return out;
+  }
+
+  if (obj.type === 'tool_use' || obj.type === 'tool_call') {
+    const name = typeof obj.name === 'string' ? obj.name : typeof obj.tool === 'string' ? obj.tool : '';
+    if (name) out.activity = activityForTool(name);
+  } else if (obj.type === 'result' && typeof obj.result === 'string' && obj.result.trim()) {
+    out.text = obj.result.trim();
+    out.activity = { phase: 'writing', label: 'Writing a reply…' };
+  } else if (obj.type === 'assistant' || obj.type === 'message') {
+    // Ignore echoed user/system messages so we never repeat the prompt back into the chat thread.
+    if (obj.role === 'user' || obj.role === 'system') return Object.keys(out).length > 0 ? out : null;
+    const isDelta = obj.delta === true;
+    const msg = (obj.message && typeof obj.message === 'object' ? obj.message : obj) as Record<string, unknown>;
+    if (msg.role === 'user' || msg.role === 'system') return Object.keys(out).length > 0 ? out : null;
+    if (typeof msg.text === 'string' && msg.text.length > 0) {
+      out.text = isDelta ? msg.text : msg.text.trim();
+      if (isDelta) out.delta = true;
+      out.activity = { phase: 'writing', label: 'Writing a reply…' };
+    } else if (typeof msg.content === 'string' && msg.content.length > 0) {
+      out.text = isDelta ? msg.content : msg.content.trim();
+      if (isDelta) out.delta = true;
+      out.activity = { phase: 'writing', label: 'Writing a reply…' };
+    } else if (Array.isArray(msg.content)) {
+      const texts: string[] = [];
+      for (const b of msg.content) {
+        if (!b || typeof b !== 'object') continue;
+        const block = b as { type?: unknown; name?: unknown; text?: unknown };
+        if (block.type === 'tool_use' && typeof block.name === 'string') {
+          out.activity = activityForTool(block.name);
+        } else if (block.type === 'thinking' && !out.activity) {
+          out.activity = { phase: 'thinking', label: 'Thinking…' };
+        } else if (block.type === 'text' && typeof block.text === 'string') {
+          texts.push(block.text);
+        }
+      }
+      if (texts.length) {
+        out.text = texts.join('\n').trim();
+        if (!out.activity) out.activity = { phase: 'writing', label: 'Writing a reply…' };
+      }
+    }
+  }
+
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+export function translateAgyError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (/abort/i.test(raw)) return 'Stopped.';
+  if (/ENOENT|not found/i.test(raw)) {
+    return 'Google Antigravity CLI (`agy`) is not installed on this Mac yet. Install it, then try again.';
+  }
+  if (/401|auth|login|unauthorized|sign in/i.test(raw)) {
+    return 'Antigravity is signed out. Open Terminal, run `agy login`, then try again.';
+  }
+  if (/429|rate limit|quota/i.test(raw)) {
+    return 'Antigravity is temporarily rate-limited. Wait a moment and try again.';
+  }
+  return raw || "Couldn't reach Antigravity. Check Workspace > Setup.";
+}
+
+export interface AntigravityProviderOptions {
+  store: SqliteStore;
+  workspaceDir: string;
+  apiInfoPath: string;
+  mcpScriptPath: string;
+}
+
+/**
+ * Google Antigravity provider (`agy -p --output-format stream-json --sandbox`),
+ * sharing CDE's isolated agent-workspace, cde-mcp tools, receipts, and Undo.
+ */
+export function createAntigravityProvider(opts: AntigravityProviderOptions): AgentProvider {
+  const running = new Map<string, AbortController>();
+
+  async function checkStatus(mode: AgentMode): Promise<AgentStatus> {
+    const agyPath = findAgyExecutable();
+    if (!agyPath) {
+      return {
+        provider: 'antigravity',
+        installed: false,
+        signedIn: false,
+        mode,
+        detail: 'Google Antigravity CLI (`agy`) not found on this Mac. Install it, then press Check again.',
+      };
+    }
+    const signedIn = hasAgyCredentials();
+    return {
+      provider: 'antigravity',
+      installed: true,
+      signedIn,
+      mode,
+      executablePath: agyPath,
+      detail: signedIn
+        ? 'You signed in through Antigravity itself. CDE never sees your login.'
+        : 'Signed out. Open Terminal, run `agy login`, then press Check again.',
+    };
+  }
+
+  async function runTurn(req: AgentTurnRequest): Promise<AgentTurnResult> {
+    const agyPath = findAgyExecutable();
+    if (!agyPath) {
+      throw new Error(translateAgyError(new Error('ENOENT')));
+    }
+
+    const prev = running.get(req.thread);
+    if (prev) prev.abort();
+
+    const abortController = new AbortController();
+    running.set(req.thread, abortController);
+    mkdirSync(opts.workspaceDir, { recursive: true });
+    req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
+
+    const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
+    const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
+    const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
+
+    const execute = (resumeSessionId: string | undefined): Promise<string> =>
+      new Promise((resolve, reject) => {
+        const args = buildAgyArgs({
+          thread: req.thread,
+          prompt: fullPrompt,
+          apiInfoPath: opts.apiInfoPath,
+          mcpScriptPath: opts.mcpScriptPath,
+          resumeSessionId,
+        });
+
+        const child = spawn(agyPath, args, {
+          cwd: opts.workspaceDir,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: buildAgyEnv(),
+        });
+
+        const onAbort = () => child.kill('SIGTERM');
+        abortController.signal.addEventListener('abort', onAbort, { once: true });
+
+        let buf = '';
+        let stderr = '';
+        let finalText = '';
+        let streamError: string | undefined;
+
+        child.stdout.setEncoding('utf8');
+        child.stdout.on('data', (chunk: string) => {
+          buf += chunk;
+          const lines = buf.split('\n');
+          buf = lines.pop() ?? '';
+          for (const line of lines) {
+            const ev = parseAgyEventLine(line);
+            if (!ev) continue;
+            if (ev.sessionId) opts.store.setAgentSession(req.thread, 'antigravity', ev.sessionId);
+            if (ev.activity) req.onActivity?.(ev.activity);
+            if (ev.text) finalText = ev.delta ? finalText + ev.text : ev.text;
+            if (ev.error) streamError = ev.error;
+          }
+        });
+
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk: string) => {
+          stderr += chunk;
+        });
+
+        child.once('error', (err) => {
+          abortController.signal.removeEventListener('abort', onAbort);
+          reject(err);
+        });
+
+        child.once('close', (code) => {
+          abortController.signal.removeEventListener('abort', onAbort);
+          if (buf.trim()) {
+            const ev = parseAgyEventLine(buf);
+            if (ev?.sessionId) opts.store.setAgentSession(req.thread, 'antigravity', ev.sessionId);
+            if (ev?.text) finalText = ev.text;
+            if (ev?.error) streamError = ev.error;
+          }
+          if (abortController.signal.aborted) {
+            resolve('');
+            return;
+          }
+          if (streamError) {
+            reject(new Error(streamError));
+            return;
+          }
+          if (code !== 0 && !finalText) {
+            reject(new Error(stderr.trim() || `Antigravity exited with code ${code ?? 'unknown'}.`));
+            return;
+          }
+          resolve(finalText);
+        });
+      });
+
+    const resumeSessionId = opts.store.getAgentSession(req.thread, 'antigravity');
+    let finalText: string;
+    try {
+      try {
+        finalText = await execute(resumeSessionId);
+      } catch (err) {
+        if (resumeSessionId && !abortController.signal.aborted) {
+          opts.store.clearAgentSession(req.thread);
+          finalText = await execute(undefined);
+        } else {
+          throw err;
+        }
+      }
+    } catch (err) {
+      if (abortController.signal.aborted) {
+        const createdBeforeAbort = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+        return { text: createdBeforeAbort.length ? 'Stopped.' : '', changeIds: createdBeforeAbort };
+      }
+      throw new Error(translateAgyError(err), { cause: err });
+    } finally {
+      if (running.get(req.thread) === abortController) {
+        running.delete(req.thread);
+      }
+    }
+
+    const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
+    if (abortController.signal.aborted) {
+      return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
+    }
+    return {
+      text: finalText.trim() || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
+      changeIds: afterChangeIds,
+    };
+  }
+
+  function stop(thread: string) {
+    const ac = running.get(thread);
+    if (ac) {
+      ac.abort();
+      running.delete(thread);
+    }
+  }
+
+  return { id: 'antigravity', checkStatus, runTurn, stop };
+}

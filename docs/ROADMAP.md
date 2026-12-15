@@ -133,10 +133,14 @@ Design: `docs/superpowers/specs/2026-12-15-phase3-real-agent-design.md`. Plan: `
 ### P3.6. Docs and the Phase 3 check (done)
 - Updated `CLAUDE.md`, `DOMAIN.md`, `PRODUCT.md`, `ROADMAP.md`, and `HANDOVER.md`; verified packaged `CDE.app`, browser demo, 182 tests, and fresh branch review.
 
-## Phase 3b: more AI providers (GPT / Codex, Gemini / Antigravity)
+## Phase 3b: more AI providers (done, 15 Dec 2026)
 
-- Add `CodexProvider` (OpenAI Codex / GPT) and `GeminiProvider` (Gemini CLI / Antigravity) behind Phase 3's `AgentProvider` interface, sharing `cde-mcp` and all 17 tools, receipts, and Undo.
-- Add a provider picker in Workspace › Setup.
+Design: `docs/superpowers/specs/2026-12-15-phase3b-multi-provider-design.md`. Plan: `docs/superpowers/plans/2026-12-15-phase3b-multi-provider.md`. Zero new npm dependencies.
+
+- **P3b.1** `ProviderRegistry`, backwards-compatible `settings.agent.provider`, and server-side Product Rule 4 check on `make_pieces`.
+- **P3b.2** `CodexProvider` (`codex exec --json` / `resume`, read-only sandbox, inline `cde-mcp` config).
+- **P3b.3** `AntigravityProvider` (`agy -p --output-format stream-json --sandbox --resume`, ephemeral `--settings` `cde-mcp` config).
+- **P3b.4** Multi-provider switcher in Workspace › Setup, Agent Panel header, and Status Bar.
 
 ## Phase 4: research, media, phone
 

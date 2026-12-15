@@ -105,6 +105,29 @@ export interface ParsedAgyEvent {
   text?: string;
   delta?: boolean;
   error?: string;
+  usage?: { inputTokens: number; outputTokens: number };
+}
+
+function extractUsage(raw: unknown): { inputTokens: number; outputTokens: number } | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const u = raw as Record<string, unknown>;
+  const inTok =
+    typeof u.input_tokens === 'number'
+      ? u.input_tokens
+      : typeof u.prompt_tokens === 'number'
+        ? u.prompt_tokens
+        : typeof u.promptTokenCount === 'number'
+          ? u.promptTokenCount
+          : 0;
+  const outTok =
+    typeof u.output_tokens === 'number'
+      ? u.output_tokens
+      : typeof u.completion_tokens === 'number'
+        ? u.completion_tokens
+        : typeof u.candidatesTokenCount === 'number'
+          ? u.candidatesTokenCount
+          : 0;
+  return inTok > 0 || outTok > 0 ? { inputTokens: inTok, outputTokens: outTok } : undefined;
 }
 
 /** Parses one NDJSON line emitted by `agy -p --output-format stream-json`. */
@@ -171,6 +194,8 @@ export function parseAgyEventLine(line: string): ParsedAgyEvent | null {
         out.text = res.response.trim();
         out.activity = { phase: 'writing', label: 'Writing a reply…' };
       }
+      const resUsage = extractUsage(res.usage ?? res.token_usage ?? obj.usage ?? obj.usageMetadata);
+      if (resUsage) out.usage = resUsage;
       return Object.keys(out).length > 0 ? out : null;
     }
 
@@ -314,7 +339,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
     const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
 
-    const execute = (resumeSessionId: string | undefined): Promise<string> =>
+    const execute = (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number }> =>
       new Promise((resolve, reject) => {
         writeAgyMcpPlugin(opts.workspaceDir, {
           thread: req.thread,
@@ -338,6 +363,8 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
         let buf = '';
         let stderr = '';
         let finalText = '';
+        let inputTokens = 0;
+        let outputTokens = 0;
         let streamError: string | undefined;
 
         child.stdout.setEncoding('utf8');
@@ -351,6 +378,10 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             if (ev.sessionId) opts.store.setAgentSession(req.thread, 'antigravity', ev.sessionId);
             if (ev.activity) req.onActivity?.(ev.activity);
             if (ev.text) finalText = ev.delta ? finalText + ev.text : ev.text;
+            if (ev.usage) {
+              inputTokens += ev.usage.inputTokens;
+              outputTokens += ev.usage.outputTokens;
+            }
             if (ev.error) streamError = ev.error;
           }
         });
@@ -371,10 +402,14 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             const ev = parseAgyEventLine(buf);
             if (ev?.sessionId) opts.store.setAgentSession(req.thread, 'antigravity', ev.sessionId);
             if (ev?.text) finalText = ev.text;
+            if (ev?.usage) {
+              inputTokens += ev.usage.inputTokens;
+              outputTokens += ev.usage.outputTokens;
+            }
             if (ev?.error) streamError = ev.error;
           }
           if (abortController.signal.aborted) {
-            resolve('');
+            resolve({ text: '', inputTokens, outputTokens });
             return;
           }
           if (streamError) {
@@ -392,19 +427,19 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             reject(new Error(stderr.trim() || "Antigravity didn't return a reply. Press Retry to try again."));
             return;
           }
-          resolve(finalText);
+          resolve({ text: finalText, inputTokens, outputTokens });
         });
       });
 
     const resumeSessionId = opts.store.getAgentSession(req.thread, 'antigravity');
-    let finalText: string;
+    let runResult: { text: string; inputTokens: number; outputTokens: number };
     try {
       try {
-        finalText = await execute(resumeSessionId);
+        runResult = await execute(resumeSessionId);
       } catch (err) {
         if (resumeSessionId && !abortController.signal.aborted) {
           opts.store.clearAgentSession(req.thread);
-          finalText = await execute(undefined);
+          runResult = await execute(undefined);
         } else {
           throw err;
         }
@@ -427,8 +462,14 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
       return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
     }
     return {
-      text: finalText.trim() || (afterChangeIds.length ? 'Done.' : postedCard ? '' : 'No reply received.'),
+      text: runResult.text.trim() || (afterChangeIds.length ? 'Done.' : postedCard ? '' : 'No reply received.'),
       changeIds: afterChangeIds,
+      usage: {
+        inputTokens: runResult.inputTokens,
+        outputTokens: runResult.outputTokens,
+        provider: 'antigravity',
+        mode: req.mode,
+      },
     };
   }
 

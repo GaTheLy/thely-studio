@@ -73,6 +73,7 @@ export interface ParsedCodexEvent {
   activity?: AgentActivity;
   text?: string;
   error?: string;
+  usage?: { inputTokens: number; outputTokens: number };
 }
 
 /** Parses one JSONL line emitted by `codex exec --json`. */
@@ -113,6 +114,13 @@ export function parseCodexEventLine(line: string): ParsedCodexEvent | null {
       out.text = item.text.trim();
       out.activity = { phase: 'writing', label: 'Writing a reply…' };
     }
+  }
+
+  if (obj.type === 'turn.completed' && obj.usage && typeof obj.usage === 'object') {
+    const u = obj.usage as { input_tokens?: unknown; output_tokens?: unknown; cached_input_tokens?: unknown };
+    const inTok = (typeof u.input_tokens === 'number' ? u.input_tokens : 0) + (typeof u.cached_input_tokens === 'number' ? u.cached_input_tokens : 0);
+    const outTok = typeof u.output_tokens === 'number' ? u.output_tokens : 0;
+    out.usage = { inputTokens: inTok, outputTokens: outTok };
   }
 
   return Object.keys(out).length > 0 ? out : null;
@@ -189,7 +197,7 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
     const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
 
-    const execute = (resumeSessionId: string | undefined): Promise<string> =>
+    const execute = (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number }> =>
       new Promise((resolve, reject) => {
         const args = buildCodexArgs({
           thread: req.thread,
@@ -211,6 +219,8 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
         let buf = '';
         let stderr = '';
         let finalText = '';
+        let inputTokens = 0;
+        let outputTokens = 0;
         let streamError: string | undefined;
 
         child.stdout.setEncoding('utf8');
@@ -224,6 +234,10 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
             if (ev.sessionId) opts.store.setAgentSession(req.thread, 'codex', ev.sessionId);
             if (ev.activity) req.onActivity?.(ev.activity);
             if (ev.text) finalText = ev.text;
+            if (ev.usage) {
+              inputTokens += ev.usage.inputTokens;
+              outputTokens += ev.usage.outputTokens;
+            }
             if (ev.error) streamError = ev.error;
           }
         });
@@ -244,10 +258,14 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
             const ev = parseCodexEventLine(buf);
             if (ev?.sessionId) opts.store.setAgentSession(req.thread, 'codex', ev.sessionId);
             if (ev?.text) finalText = ev.text;
+            if (ev?.usage) {
+              inputTokens += ev.usage.inputTokens;
+              outputTokens += ev.usage.outputTokens;
+            }
             if (ev?.error) streamError = ev.error;
           }
           if (abortController.signal.aborted) {
-            resolve('');
+            resolve({ text: '', inputTokens, outputTokens });
             return;
           }
           if (streamError) {
@@ -258,19 +276,19 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
             reject(new Error(stderr.trim() || `Codex exited with code ${code ?? 'unknown'}.`));
             return;
           }
-          resolve(finalText);
+          resolve({ text: finalText, inputTokens, outputTokens });
         });
       });
 
     const resumeSessionId = opts.store.getAgentSession(req.thread, 'codex');
-    let finalText: string;
+    let runResult: { text: string; inputTokens: number; outputTokens: number };
     try {
       try {
-        finalText = await execute(resumeSessionId);
+        runResult = await execute(resumeSessionId);
       } catch (err) {
         if (resumeSessionId && !abortController.signal.aborted) {
           opts.store.clearAgentSession(req.thread);
-          finalText = await execute(undefined);
+          runResult = await execute(undefined);
         } else {
           throw err;
         }
@@ -292,8 +310,14 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
       return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
     }
     return {
-      text: finalText || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
+      text: runResult.text || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
       changeIds: afterChangeIds,
+      usage: {
+        inputTokens: runResult.inputTokens,
+        outputTokens: runResult.outputTokens,
+        provider: 'codex',
+        mode: req.mode,
+      },
     };
   }
 

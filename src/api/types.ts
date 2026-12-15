@@ -46,9 +46,9 @@ export interface LocalApiStatus {
   toolCount: number;
 }
 
-/** Live status of the active AI agent provider (Claude Code in Phase 3; mock in browser demo). */
+/** Live status of the active AI agent provider (mock in browser demo). */
 export interface AgentStatus {
-  provider: 'claude' | 'mock';
+  provider: 'claude' | 'codex' | 'antigravity' | 'mock';
   installed: boolean;
   signedIn: boolean;
   mode: 'plan' | 'api-key';

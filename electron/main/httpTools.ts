@@ -189,7 +189,10 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     }
 
     case 'make_pieces': {
-      // Only for approved proposals (explicitly passes rows with ideaId, format, platforms, publishDate).
+      // Product rule 4: nothing reaches the board without user approval on a Proposal card.
+      if (body.approved !== true) {
+        throw new Error('Nothing reaches the board without approval. Use propose_plan first so the creator can approve it.');
+      }
       const rawRows = Array.isArray(body.rows) ? body.rows : [];
       if (rawRows.length === 0) throw new Error('make_pieces requires a non-empty rows array.');
       const db = store.read();

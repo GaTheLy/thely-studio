@@ -1,4 +1,4 @@
-import type { AgentStatus } from '../../../src/api/types';
+import type { AgentActivity, AgentStatus } from '../../../src/api/types';
 
 export type AgentMode = 'plan' | 'api-key';
 
@@ -6,6 +6,7 @@ export interface AgentTurnRequest {
   thread: string;
   prompt: string;
   mode: AgentMode;
+  onActivity?: (activity: AgentActivity) => void;
 }
 
 export interface AgentTurnResult {

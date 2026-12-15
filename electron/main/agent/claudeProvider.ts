@@ -1,11 +1,12 @@
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentStatus } from '../../../src/api/types';
 import { AGENT_TOOLS } from '../../../src/domain/workspace';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
+import { activityForTool } from './activity';
 import { buildSystemPrompt } from './context';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
@@ -74,6 +75,7 @@ export interface BuildQueryParams {
   thread: string;
   mode: AgentMode;
   systemPrompt: string;
+  workspaceDir: string;
   apiInfoPath: string;
   mcpScriptPath: string;
   resumeSessionId?: string;
@@ -81,10 +83,12 @@ export interface BuildQueryParams {
   abortController: AbortController;
 }
 
-/** Pure builder for Claude Agent SDK options (unit-tested for guardrails, MCP wiring, and auth mode). */
+/** Pure builder for Claude Agent SDK options (unit-tested for guardrails, cwd isolation, MCP wiring, and auth mode). */
 export function buildClaudeQueryOptions(params: BuildQueryParams): Options {
   const env = buildClaudeEnv(params.mode);
   return {
+    cwd: params.workspaceDir,
+    settingSources: [],
     abortController: params.abortController,
     ...(params.claudePath ? { pathToClaudeCodeExecutable: params.claudePath } : {}),
     ...(params.resumeSessionId ? { resume: params.resumeSessionId } : {}),
@@ -127,6 +131,7 @@ export function translateClaudeError(err: unknown, mode: AgentMode): string {
 
 export interface ClaudeProviderOptions {
   store: SqliteStore;
+  workspaceDir: string;
   apiInfoPath: string;
   mcpScriptPath: string;
 }
@@ -192,6 +197,9 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
     const abortController = new AbortController();
     running.set(req.thread, abortController);
 
+    mkdirSync(opts.workspaceDir, { recursive: true });
+    req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
+
     const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
 
@@ -200,6 +208,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
         thread: req.thread,
         mode: req.mode,
         systemPrompt,
+        workspaceDir: opts.workspaceDir,
         apiInfoPath: opts.apiInfoPath,
         mcpScriptPath: opts.mcpScriptPath,
         resumeSessionId,
@@ -229,10 +238,27 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
         } else if (msg.type === 'assistant' && 'message' in msg) {
           const content = (msg.message as { content?: unknown[] })?.content;
           if (Array.isArray(content)) {
-            const parts = content
-              .filter((b): b is { type: 'text'; text: string } => !!b && typeof b === 'object' && (b as { type?: unknown }).type === 'text' && typeof (b as { text?: unknown }).text === 'string')
-              .map((b) => b.text);
-            if (parts.length) text = parts.join('\n').trim();
+            let sawTool = false;
+            let sawThinking = false;
+            const parts: string[] = [];
+            for (const b of content) {
+              if (!b || typeof b !== 'object') continue;
+              const block = b as { type?: unknown; name?: unknown; text?: unknown };
+              if (block.type === 'tool_use' && typeof block.name === 'string') {
+                sawTool = true;
+                req.onActivity?.(activityForTool(block.name));
+              } else if (block.type === 'thinking') {
+                sawThinking = true;
+              } else if (block.type === 'text' && typeof block.text === 'string') {
+                parts.push(block.text);
+              }
+            }
+            if (parts.length) {
+              text = parts.join('\n').trim();
+              if (!sawTool) req.onActivity?.({ phase: 'writing', label: 'Writing a reply…' });
+            } else if (sawThinking && !sawTool) {
+              req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
+            }
           }
         }
       }

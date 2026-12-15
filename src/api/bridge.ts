@@ -48,6 +48,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   updateSettings: true,
   upsertTopic: true,
   deleteTopic: true,
+  checkResearch: true,
   finishFirstRun: true,
   createIdea: true,
   recordTake: true,

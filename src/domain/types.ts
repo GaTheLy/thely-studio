@@ -127,7 +127,7 @@ export interface Shot {
   suggestion?: { id: ID; field: 'line' | 'description' | 'framing'; text: string };
 }
 
-export interface Topic { id: ID; name: string; shortName: string; sources: string[]; newToday: number }
+export interface Topic { id: ID; name: string; shortName: string; sources: string[]; newToday: number; lastCheckedAt?: ISODateTime }
 
 export interface Find {
   id: ID;
@@ -355,5 +355,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 10; lastMorning?: ISODate; macAsleep?: boolean; demoClock?: boolean };
+  meta: { version: 10; lastMorning?: ISODate; macAsleep?: boolean; demoClock?: boolean; lastResearchCheck?: ISODateTime };
 };

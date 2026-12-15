@@ -16,6 +16,8 @@ export interface CdeServiceOptions {
   getLocalApiStatus?: () => LocalApiStatus;
   chooseFolder?: CdeApi['chooseFolder'];
   saveExport?: CdeApi['saveExport'];
+  exportCapCutFolder?: CdeApi['exportCapCutFolder'];
+  printHtml?: CdeApi['printHtml'];
   agentProvider?: AgentProvider;
   providerRegistry?: ProviderRegistry;
 }
@@ -34,6 +36,8 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   let statusProvider = opts.getLocalApiStatus;
   let folderPicker = opts.chooseFolder;
   let exportSaver = opts.saveExport;
+  let capCutExporter = opts.exportCapCutFolder;
+  let htmlPrinter = opts.printHtml;
   let registry: ProviderRegistry | undefined =
     opts.providerRegistry ?? (opts.agentProvider ? createProviderRegistry({ claude: opts.agentProvider }) : undefined);
 
@@ -73,6 +77,14 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       if (!exportSaver) throw new Error('Export saving is not available.');
       return exportSaver(file);
     },
+    exportCapCutFolder: (pieceId) => {
+      if (!capCutExporter) throw new Error('CapCut folder export is only available in the Mac app.');
+      return capCutExporter(pieceId);
+    },
+    printHtml: (title, html) => {
+      if (!htmlPrinter) throw new Error('Printing is not available.');
+      return htmlPrinter(title, html);
+    },
     checkResearch: () => checkTopicsNow(store),
   });
 
@@ -97,9 +109,16 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     setLocalApiStatusProvider(fn: () => LocalApiStatus) {
       statusProvider = fn;
     },
-    setFileHandlers(handlers: { chooseFolder: CdeApi['chooseFolder']; saveExport: CdeApi['saveExport'] }) {
+    setFileHandlers(handlers: {
+      chooseFolder: CdeApi['chooseFolder'];
+      saveExport: CdeApi['saveExport'];
+      exportCapCutFolder?: CdeApi['exportCapCutFolder'];
+      printHtml?: CdeApi['printHtml'];
+    }) {
       folderPicker = handlers.chooseFolder;
       exportSaver = handlers.saveExport;
+      capCutExporter = handlers.exportCapCutFolder;
+      htmlPrinter = handlers.printHtml;
     },
     setAgentProvider(next: AgentProvider | undefined) {
       registry = next ? createProviderRegistry({ claude: next }) : undefined;

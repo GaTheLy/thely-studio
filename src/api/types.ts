@@ -17,7 +17,12 @@ export interface FirstRunAnswers {
 /** Live research, shown while it runs and never stored. */
 export interface ResearchProgress { question: string; pagesRead: number; sources: { name: string; done: boolean }[] }
 
-/** Live turn activity shown to the creator while the agent is working (never stored). */
+/** Result of checking all research topics' sources. */
+export interface ResearchCheckResult {
+  added: number;
+  checkedTopics: number;
+  errors: string[];
+}
 export interface AgentActivity {
   phase: 'thinking' | 'tool' | 'writing';
   label: string;
@@ -120,6 +125,12 @@ export interface CdeApi {
   updateSettings(patch: Partial<Settings>): Promise<void>;
   upsertTopic(topic: Partial<Topic> & { name: string }): Promise<ID>;
   deleteTopic(id: ID): Promise<void>;
+  /** Checks all research topics' feeds now and saves any new finds (zero AI tokens). */
+  checkResearch(): Promise<ResearchCheckResult>;
+  /** Dismisses one find from Ideas > Finds. */
+  deleteFind(id: ID): Promise<void>;
+  /** Removes every find not linked to an idea or piece. Returns how many were cleared. */
+  clearUnusedFinds(): Promise<number>;
   /** Saves the first-run answers in one go and marks first run done; `null` is "Skip for now". */
   finishFirstRun(answers: FirstRunAnswers | null): Promise<void>;
 

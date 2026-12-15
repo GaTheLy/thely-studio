@@ -1,6 +1,6 @@
 import type { AgentChange, ISODate, ISODateTime } from '../../domain/types';
 import { AGENT_TOOLS } from '../../domain/workspace';
-import type { AgentActivity, AgentStatus, CdeApi, LocalApiStatus } from '../types';
+import type { AgentActivity, AgentStatus, CdeApi, LocalApiStatus, ResearchCheckResult } from '../types';
 import { createAgent } from './agent';
 import { MOCK_TODAY, mockNow } from './clock';
 import { createStore, newId, type Store } from './store';
@@ -36,6 +36,8 @@ export interface MockOptions {
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native save-export override (Electron main process). */
   saveExport?: CdeApi['saveExport'];
+  /** Optional real research feed checker (Electron main process). */
+  checkResearch?: () => Promise<ResearchCheckResult>;
 }
 
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
@@ -131,6 +133,18 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       URL.revokeObjectURL(url);
       return { saved: true };
     },
+    checkResearch: delayed(async (): Promise<ResearchCheckResult> => {
+      if (opts.checkResearch) return opts.checkResearch();
+      const topics = Object.values(store.read().topics);
+      const now = getNow();
+      store.write((tx) => {
+        for (const t of topics) {
+          tx.update('topics', t.id, { lastCheckedAt: now });
+        }
+        tx.db.meta = { ...tx.db.meta, lastResearchCheck: now };
+      });
+      return { added: 0, checkedTopics: topics.length, errors: [] };
+    }),
     fixLinkOrder: delayed((outputId: string) => {
       const change = fixLinkOrder(store, outputId);
       return announce(store.read().outputs[outputId]?.pieceId, `The ${change.summary} now ${change.detail.replace(', link task', ', and there is a task to add the link on')}.`, change);
@@ -174,7 +188,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
             const msg = err instanceof Error ? err.message : String(err);
             store.write((tx) => {
               const id = newId('msg');
-              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], at: getNow() });
+              tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: text, at: getNow() });
             });
           } finally {
             store.emit({ type: 'activity', thread, activity: null });

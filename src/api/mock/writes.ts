@@ -247,6 +247,23 @@ export function userWrites(store: Store) {
       return id;
     },
     deleteTopic: (id: ID) => w((tx) => tx.remove('topics', id)),
+    deleteFind: (id: ID) => w((tx) => tx.remove('finds', id)),
+    clearUnusedFinds(): number {
+      let removed = 0;
+      w((tx) => {
+        const used = new Set([
+          ...Object.values(tx.db.ideas).flatMap((i) => i.findIds),
+          ...Object.values(tx.db.pieces).flatMap((p) => p.findIds),
+        ]);
+        for (const f of Object.values(tx.db.finds)) {
+          if (f.kind === 'find' && !used.has(f.id)) {
+            tx.remove('finds', f.id);
+            removed++;
+          }
+        }
+      });
+      return removed;
+    },
     /** First run, all at once: template defaults, voice, hours, days off, durations and a first topic. `null` skips it all. */
     finishFirstRun: (a: FirstRunAnswers | null) =>
       w((tx) => {

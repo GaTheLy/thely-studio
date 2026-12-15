@@ -127,7 +127,7 @@ export interface Shot {
   suggestion?: { id: ID; field: 'line' | 'description' | 'framing'; text: string };
 }
 
-export interface Topic { id: ID; name: string; shortName: string; sources: string[]; newToday: number }
+export interface Topic { id: ID; name: string; shortName: string; sources: string[]; newToday: number; lastCheckedAt?: ISODateTime }
 
 export interface Find {
   id: ID;
@@ -236,12 +236,21 @@ export interface ProposalRow extends Omit<PlanSlot, 'id'> {
   tooSoon?: boolean;
 }
 
+/** One idea pitched by the agent in chat. Nothing enters the Ideas bank until the creator clicks Save. */
+export interface IdeaPitch {
+  id: ID;
+  title: string;
+  angle: string;
+  suggestedFormat?: Format;
+}
+
 /**
  * A decision the agent put to the user in chat. Nothing changes until they pick. Both kinds are
  * snapshots: an idea made (more pieces than `madeBefore`) or removed since is skipped at approval.
  * `proposal`: pieces to make (a week, or one idea), edited by the user, then made or dismissed.
  * `overload`: one piece that won't fit as asked, with choices and the load of each week it touches;
  * `resolved` is the option picked or "dismissed".
+ * `pitches`: brainstormed ideas to discuss (Talk) or selectively add (Save) without cluttering the bank.
  */
 export type ChatChoice =
   | { kind: 'proposal'; weekStart: ISODate; notes: string[]; rows: ProposalRow[]; resolved?: 'made' | 'dismissed'; /** Pieces actually made (stale rows are left). */ made?: number }
@@ -315,8 +324,12 @@ export interface ChatMessage {
   changeIds: ID[];
   attachments?: { kind: 'brief' | 'progress'; id: ID }[];
   choice?: ChatChoice;
+  /** Brainstormed ideas pitched by the agent to discuss (Talk) or selectively add (Save). */
+  pitches?: IdeaPitch[];
   /** Sent from the phone while the Mac was asleep; the agent answers when it wakes. */
   waiting?: true;
+  /** Set when an agent turn failed, storing the prompt so the user can retry in one click. */
+  failedPrompt?: string;
   at: ISODateTime;
 }
 
@@ -355,5 +368,5 @@ export interface AgentChange {
 export type Db = { [T in TableName]: Record<ID, Tables[T]> } & {
   settings: Settings;
   changes: Record<ID, AgentChange>;
-  meta: { version: 10; lastMorning?: ISODate; macAsleep?: boolean; demoClock?: boolean };
+  meta: { version: 10; lastMorning?: ISODate; macAsleep?: boolean; demoClock?: boolean; lastResearchCheck?: ISODateTime };
 };

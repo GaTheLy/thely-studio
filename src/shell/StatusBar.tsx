@@ -16,7 +16,9 @@ export function StatusBar() {
   const [error, setError] = useState<string>();
 
   const changes = db.data ? changesToday(db.data, today).reverse() : [];
-  const lastResearch = db.data && Object.values(db.data.finds).filter((f) => f.kind === 'find').map((f) => f.savedAt).filter((t) => t.startsWith(today)).sort().pop();
+  const latestFind = db.data && Object.values(db.data.finds).filter((f) => f.kind === 'find').map((f) => f.savedAt).filter((t) => t.startsWith(today)).sort().pop();
+  const checkedToday = db.data?.meta.lastResearchCheck?.startsWith(today) ? db.data.meta.lastResearchCheck : undefined;
+  const lastResearch = checkedToday ?? latestFind;
   const sync = db.data?.settings.phone.lastSync;
 
   const activeProvider = db.data?.settings.agent.provider ?? 'claude';

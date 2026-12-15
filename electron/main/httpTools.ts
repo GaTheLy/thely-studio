@@ -14,6 +14,7 @@ import type {
   ISODate,
   ISODateTime,
   Output,
+  OutputField,
   Platform,
   ProposalRow,
   ScriptBlock,
@@ -224,10 +225,48 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     }
 
     case 'suggest_ideas': {
+      // Interactive pitch card in chat: nothing enters the Ideas bank until the creator clicks Save.
+      if (Array.isArray(body.pitches) && body.pitches.length > 0) {
+        const items = body.pitches
+          .map((raw) => {
+            if (!raw || typeof raw !== 'object') return null;
+            const o = raw as Record<string, unknown>;
+            const pTitle = typeof o.title === 'string' ? o.title.trim() : '';
+            if (!pTitle) return null;
+            const angle = typeof o.angle === 'string' ? o.angle.trim() : '';
+            const suggestedFormat = isFormat(o.suggestedFormat) ? o.suggestedFormat : undefined;
+            return { id: newId('pitch'), title: pTitle, angle, ...(suggestedFormat ? { suggestedFormat } : {}) };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+        if (items.length === 0) throw new Error('suggest_ideas pitches must include at least one { title, angle }.');
+        const msgId = newId('msg');
+        const thread = customThread ?? 'ideas';
+        store.write((tx) => {
+          tx.put('messages', msgId, {
+            id: msgId,
+            thread,
+            role: 'agent',
+            text: `Here are ${items.length} ${items.length === 1 ? 'idea' : 'ideas'}. Talk through any of them, or save the ones you want to keep.`,
+            changeIds: [],
+            pitches: items,
+            at: serviceNow(store),
+          });
+        });
+        return { data: { messageId: msgId, count: items.length } };
+      }
+
       const title = typeof body.title === 'string' ? body.title.trim() : '';
       if (title) {
         const format = isFormat(body.suggestedFormat) ? body.suggestedFormat : 'short';
+        const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+        const pillarId =
+          typeof body.pillarId === 'string' && store.read().settings.strategy.pillars.some((p) => p.id === body.pillarId)
+            ? body.pillarId
+            : undefined;
         const { idea, change } = addIdea(store, title, format);
+        if (notes || pillarId) {
+          store.write((tx) => tx.update('ideas', idea.id, { ...(notes ? { notes } : {}), ...(pillarId ? { pillarId } : {}) }));
+        }
         announce('ideas', `Added idea: ${idea.title}.`, change);
         return { change, data: { ideaId: idea.id } };
       }
@@ -240,6 +279,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     case 'write_brief': {
       const ideaId = typeof body.ideaId === 'string' ? body.ideaId : '';
       if (!ideaId) throw new Error('write_brief requires { ideaId }.');
+      const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
       const sources = Array.isArray(body.sources)
         ? body.sources
             .filter((s): s is { title: string; note?: string; url?: string } => !!s && typeof s === 'object' && typeof (s as { title?: unknown }).title === 'string')
@@ -248,18 +288,86 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
         ? body.prep
             .filter((p): p is { text: string; note?: string; url?: string } => !!p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string')
         : [];
-      if (sources.length === 0 && prep.length === 0) {
-        throw new Error('write_brief requires sources or prep items.');
+      if (!notes && sources.length === 0 && prep.length === 0) {
+        throw new Error('write_brief requires notes, sources, or prep items.');
       }
       const idea = store.read().ideas[ideaId];
       if (!idea) throw new Error("Couldn't find that idea.");
+      if (notes && sources.length === 0 && prep.length === 0) {
+        const nextNotes = idea.notes.trim() ? `${idea.notes.trim()}\n\n${notes}` : notes;
+        const { change } = store.write(
+          (tx) => tx.update('ideas', ideaId, { notes: nextNotes }),
+          { tool: 'write_brief', summary: idea.title, detail: 'Added brief notes', target: { kind: 'idea', id: ideaId } },
+        );
+        if (!change) throw new Error('Nothing changed.');
+        announce(`idea:${ideaId}`, `Added notes to "${idea.title}".`, change);
+        return { change, data: { ideaId } };
+      }
+      const detailParts: string[] = [];
+      if (notes) detailParts.push('brief notes');
+      if (sources.length) detailParts.push(`${sources.length} sources`);
+      if (prep.length) detailParts.push(`${prep.length} prep items`);
       const { change } = writeBrief(store, ideaId, { sources, prep }, {
         tool: 'write_brief',
         summary: idea.title,
-        detail: `${sources.length} sources · ${prep.length} prep items`,
+        detail: detailParts.join(' · '),
       });
+      if (notes) {
+        const current = store.read().ideas[ideaId];
+        if (current) {
+          const nextNotes = current.notes.trim() ? `${current.notes.trim()}\n\n${notes}` : notes;
+          store.write((tx) => tx.update('ideas', ideaId, { notes: nextNotes }));
+        }
+      }
       announce(`idea:${ideaId}`, `Added research to ${idea.title}.`, change);
       return { change };
+    }
+
+    case 'update_idea': {
+      const ideaId = typeof body.ideaId === 'string' ? body.ideaId : '';
+      if (!ideaId) throw new Error('update_idea requires { ideaId }.');
+      const db = store.read();
+      const idea = db.ideas[ideaId];
+      if (!idea) throw new Error("Couldn't find that idea.");
+      const patch: Partial<typeof idea> = {};
+      const parts: string[] = [];
+      if (typeof body.title === 'string' && body.title.trim() && body.title.trim() !== idea.title) {
+        patch.title = body.title.trim();
+        parts.push('renamed');
+      }
+      if (isFormat(body.suggestedFormat) && body.suggestedFormat !== idea.suggestedFormat) {
+        patch.suggestedFormat = body.suggestedFormat;
+        parts.push(`format → ${body.suggestedFormat}`);
+      }
+      if (typeof body.pillarId === 'string') {
+        const trimmed = body.pillarId.trim();
+        if (!trimmed) {
+          if (idea.pillarId) {
+            patch.pillarId = undefined;
+            parts.push('cleared pillar');
+          }
+        } else {
+          const found = db.settings.strategy.pillars.find((p) => p.id === trimmed || p.name.toLowerCase() === trimmed.toLowerCase());
+          if (!found) throw new Error(`Couldn't find pillar "${trimmed}".`);
+          if (found.id !== idea.pillarId) {
+            patch.pillarId = found.id;
+            parts.push(`pillar → ${found.name}`);
+          }
+        }
+      }
+      if (Array.isArray(body.listIds)) {
+        const validLists = asStrings(body.listIds).filter((id) => Boolean(db.ideaLists[id]));
+        patch.listIds = [...new Set(validLists)];
+        parts.push('updated lists');
+      }
+      if (parts.length === 0) throw new Error('Nothing changed.');
+      const { change } = store.write(
+        (tx) => tx.put('ideas', ideaId, { ...idea, ...patch }),
+        { tool: 'update_idea', summary: patch.title ?? idea.title, detail: parts.join(' · '), target: { kind: 'idea', id: ideaId } },
+      );
+      if (!change) throw new Error('Nothing changed.');
+      announce(`idea:${ideaId}`, `Updated "${patch.title ?? idea.title}" (${parts.join(', ')}).`, change);
+      return { change, data: { ideaId } };
     }
 
     case 'create_content': {
@@ -374,11 +482,16 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
         announce(`piece:${piece.id}`, `Updated ${change.summary}: ${change.detail}.`, change);
         return { change };
       }
-      const updates: { field: 'caption' | 'title'; text: string }[] = [];
-      if (typeof body.caption === 'string') updates.push({ field: 'caption', text: body.caption });
-      if (typeof body.title === 'string') updates.push({ field: 'title', text: body.title });
-      if (updates.length === 0) {
-        throw new Error('save_draft requires caption, title, or fixLinkOrder.');
+      const updates: { field: OutputField; text: string }[] = [];
+      for (const field of ['caption', 'title', 'description', 'subtitle', 'coverText'] as const) {
+        if (typeof body[field] === 'string') updates.push({ field, text: body[field] as string });
+      }
+      const hashtags = Array.isArray(body.hashtags)
+        ? asStrings(body.hashtags).map((h) => h.replace(/^#+/, '').trim()).filter(Boolean)
+        : undefined;
+      const tags = Array.isArray(body.tags) ? asStrings(body.tags) : undefined;
+      if (updates.length === 0 && !hashtags && !tags) {
+        throw new Error('save_draft requires caption, title, description, subtitle, coverText, hashtags, tags, or fixLinkOrder.');
       }
       // Product rule 2: never overwrite a field the user edited; attach a suggestion instead.
       let next = output;
@@ -395,6 +508,8 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
           next = { ...next, [field]: text };
         }
       }
+      if (hashtags) next = { ...next, hashtags };
+      if (tags) next = { ...next, tags };
       if (next === output) throw new Error('Nothing changed.');
       const detail = suggested ? 'Suggested an edit on your draft' : 'Updated post draft';
       const { change } = store.write(
@@ -577,6 +692,155 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
           resultCount: resultsList.length,
           insights: computed,
           results: resultsList,
+        },
+      };
+    }
+
+    case 'search_workspace': {
+      const db = store.read();
+      const q = typeof body.query === 'string' ? body.query.trim().toLowerCase() : '';
+      const scope = typeof body.scope === 'string' ? body.scope : 'all';
+      const pieceId = typeof body.pieceId === 'string' ? body.pieceId.trim() : '';
+      const ideaId = typeof body.ideaId === 'string' ? body.ideaId.trim() : '';
+
+      if (pieceId) {
+        const piece = db.pieces[pieceId];
+        if (!piece) throw new Error(`Couldn't find piece "${pieceId}".`);
+        const script = db.scripts[pieceId];
+        const outputs = Object.values(db.outputs).filter((o) => o.pieceId === pieceId);
+        const shots = Object.values(db.shots).filter((s) => s.pieceId === pieceId).sort((a, b) => a.order - b.order);
+        const tasks = Object.values(db.tasks).filter((t) => t.pieceId === pieceId);
+        return { data: { piece, script, outputs, shots, tasks } };
+      }
+
+      if (ideaId) {
+        const idea = db.ideas[ideaId];
+        if (!idea) throw new Error(`Couldn't find idea "${ideaId}".`);
+        const pieces = Object.values(db.pieces).filter((p) => p.ideaId === ideaId);
+        return { data: { idea, pieces } };
+      }
+
+      const matches = (...fields: (string | undefined)[]) =>
+        !q || fields.some((f) => typeof f === 'string' && f.toLowerCase().includes(q));
+
+      const data: Record<string, unknown> = {};
+      if (scope === 'all' || scope === 'ideas') {
+        data.ideas = Object.values(db.ideas)
+          .filter((i) => matches(i.title, i.notes, i.whyNow?.text))
+          .slice(0, 30)
+          .map((i) => ({
+            id: i.id,
+            title: i.title,
+            notes: i.notes.slice(0, 300),
+            pillarId: i.pillarId,
+            suggestedFormat: i.suggestedFormat,
+            sourceCount: i.brief.sources.length,
+          }));
+      }
+      if (scope === 'all' || scope === 'pieces' || scope === 'scripts') {
+        data.pieces = Object.values(db.pieces)
+          .filter((p) => {
+            if (matches(p.title, p.stage, p.format)) return true;
+            if (scope === 'scripts') {
+              const s = db.scripts[p.id];
+              return Boolean(s?.blocks.some((b) => matches(b.audio, b.visual, b.section)));
+            }
+            return false;
+          })
+          .slice(0, 30)
+          .map((p) => ({
+            id: p.id,
+            title: p.title,
+            format: p.format,
+            stage: p.stage,
+            targetDate: p.targetDate,
+            ideaId: p.ideaId,
+            scriptLines: db.scripts[p.id]?.blocks.length ?? 0,
+          }));
+      }
+      if (scope === 'all' || scope === 'outputs') {
+        data.outputs = Object.values(db.outputs)
+          .filter((o) => matches(o.label, o.title, o.caption, o.description, o.platform))
+          .slice(0, 30)
+          .map((o) => ({
+            id: o.id,
+            pieceId: o.pieceId,
+            platform: o.platform,
+            kind: o.kind,
+            status: o.status,
+            scheduledAt: o.scheduledAt,
+            title: o.title,
+          }));
+      }
+      if (scope === 'finds') {
+        data.finds = Object.values(db.finds)
+          .filter((f) => matches(f.title, f.why, f.source))
+          .slice(0, 25)
+          .map((f) => ({ id: f.id, title: f.title, source: f.source, why: f.why, url: f.url, savedAt: f.savedAt }));
+      }
+      if (scope === 'all' || scope === 'strategy') {
+        data.strategy = db.settings.strategy;
+        data.voice = db.settings.voice;
+      }
+      return { data };
+    }
+
+    case 'update_strategy': {
+      const db = store.read();
+      const prevStrategy = db.settings.strategy;
+      const prevVoice = db.settings.voice;
+      const addedPillars: { id: ID; name: string; description: string }[] = [];
+
+      const rawAdd = Array.isArray(body.addPillars) ? body.addPillars : [];
+      const existingNames = new Set(prevStrategy.pillars.map((p) => p.name.trim().toLowerCase()));
+      for (const item of rawAdd) {
+        if (!item || typeof item !== 'object') continue;
+        const o = item as Record<string, unknown>;
+        const pName = typeof o.name === 'string' ? o.name.trim() : '';
+        if (!pName || existingNames.has(pName.toLowerCase())) continue;
+        existingNames.add(pName.toLowerCase());
+        addedPillars.push({
+          id: newId('pil'),
+          name: pName,
+          description: typeof o.description === 'string' ? o.description.trim() : '',
+        });
+      }
+
+      const guardrails = Array.isArray(body.guardrails) ? asStrings(body.guardrails) : undefined;
+      const rawVoice = body.voice && typeof body.voice === 'object' ? (body.voice as Record<string, unknown>) : undefined;
+      const nextVoice = rawVoice
+        ? {
+            ...prevVoice,
+            ...(typeof rawVoice.audience === 'string' ? { audience: rawVoice.audience.trim() } : {}),
+            ...(Array.isArray(rawVoice.rules) ? { rules: asStrings(rawVoice.rules) } : {}),
+            ...(Array.isArray(rawVoice.avoid) ? { avoid: asStrings(rawVoice.avoid) } : {}),
+          }
+        : prevVoice;
+
+      if (addedPillars.length === 0 && !guardrails && !rawVoice) {
+        throw new Error('update_strategy requires addPillars, guardrails, or voice.');
+      }
+
+      const nextStrategy = {
+        ...prevStrategy,
+        pillars: [...prevStrategy.pillars, ...addedPillars],
+        ...(guardrails ? { guardrails } : {}),
+      };
+
+      store.write((tx) => {
+        tx.db.settings = {
+          ...tx.db.settings,
+          strategy: nextStrategy,
+          voice: nextVoice,
+        };
+      });
+
+      return {
+        data: {
+          addedPillars,
+          pillarCount: nextStrategy.pillars.length,
+          guardrails: nextStrategy.guardrails,
+          voice: nextVoice,
         },
       };
     }

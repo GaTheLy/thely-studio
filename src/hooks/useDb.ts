@@ -242,6 +242,9 @@ export const useReadScreenshot = () => useAgentButton((pieceId: ID) => api.readS
 // Workspace and first run (M7)
 export const useUpsertTopic = () => useMutation({ mutationFn: (t: Parameters<typeof api.upsertTopic>[0]) => api.upsertTopic(t) });
 export const useDeleteTopic = () => useMutation({ mutationFn: (id: ID) => api.deleteTopic(id) });
+export const useCheckResearch = () => useMutation({ mutationFn: () => api.checkResearch() });
+export const useDeleteFind = () => useMutation({ mutationFn: (id: ID) => api.deleteFind(id) });
+export const useClearUnusedFinds = () => useMutation({ mutationFn: () => api.clearUnusedFinds() });
 export const useFinishFirstRun = () => useMutation({ mutationFn: (a: Parameters<typeof api.finishFirstRun>[0]) => api.finishFirstRun(a) });
 
 // Footage: linked from the folder, never copied

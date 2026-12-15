@@ -84,7 +84,7 @@ async function fetchOpenAiModels(apiKey: string): Promise<ModelOption[]> {
     .filter(
       (m): m is { id: string; created?: number } =>
         typeof m.id === 'string' &&
-        /^(gpt-5|gpt-4\.1|gpt-4o|o1|o3|o4|codex)/i.test(m.id) &&
+        /^(gpt-6|gpt-5|gpt-4\.1|gpt-4o|o1|o3|o4|codex)/i.test(m.id) &&
         !/audio|realtime|transcribe|tts|image|search|instruct/i.test(m.id),
     )
     .sort((a, b) => (b.created ?? 0) - (a.created ?? 0));

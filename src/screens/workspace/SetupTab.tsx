@@ -227,7 +227,10 @@ export function SetupTab({ settings }: { settings: Settings }) {
                       })
                     }
                   >
-                    {opt.label}
+                    <span>{opt.label}</span>
+                    {opt.id !== 'default' && (
+                      <span className="ml-1.5 font-mono text-micro opacity-75">{opt.id}</span>
+                    )}
                   </Button>
                 ))}
               </div>

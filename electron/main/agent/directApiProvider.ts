@@ -12,8 +12,8 @@ const MAX_TOOL_STEPS = 8;
 const TIMEOUT_MS = 90_000;
 
 export const DIRECT_API_MODELS: Record<AgentProviderId, string> = {
-  claude: process.env.CDE_ANTHROPIC_MODEL || 'claude-sonnet-4-5',
-  codex: process.env.CDE_OPENAI_MODEL || 'gpt-4.1',
+  claude: process.env.CDE_ANTHROPIC_MODEL || 'claude-sonnet-5-5',
+  codex: process.env.CDE_OPENAI_MODEL || 'gpt-6.2-sol',
   antigravity: process.env.CDE_GEMINI_MODEL || 'gemini-2.5-flash',
 };
 

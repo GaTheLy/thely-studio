@@ -246,7 +246,18 @@ export const useDeleteTopic = () => useMutation({ mutationFn: (id: ID) => api.de
 export const useCheckResearch = () => useMutation({ mutationFn: () => api.checkResearch() });
 export const useDeleteFind = () => useMutation({ mutationFn: (id: ID) => api.deleteFind(id) });
 export const useClearUnusedFinds = () => useMutation({ mutationFn: () => api.clearUnusedFinds() });
-export const useFinishFirstRun = () => useMutation({ mutationFn: (a: Parameters<typeof api.finishFirstRun>[0]) => api.finishFirstRun(a) });
+export const useFinishFirstRun = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: Parameters<typeof api.finishFirstRun>[0]) => api.finishFirstRun(a),
+    onSuccess: async () => {
+      qc.setQueryData<Db>(keys.snapshot, (prev) =>
+        prev ? { ...prev, settings: { ...prev.settings, firstRunDone: true } } : prev,
+      );
+      await qc.invalidateQueries({ queryKey: keys.snapshot });
+    },
+  });
+};
 
 // Footage: linked from the folder, never copied
 export const useLinkClip = () => useMutation({ mutationFn: (v: { shotId: ID; fileName: string }) => api.linkClip(v.shotId, v.fileName) });

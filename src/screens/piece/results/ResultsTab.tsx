@@ -25,7 +25,10 @@ export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
   const followUp = `${piece.title}, part 2`;
   const outputs = Object.values(db.outputs).filter((o) => o.pieceId === piece.id && o.status === 'posted');
   const list = insights(db, today);
-  const onRead = () => read.mutate(piece.id, { onError: (e) => setError(e.message) });
+  const onRead = (filePath?: string) => {
+    setError(undefined);
+    read.mutate({ pieceId: piece.id, filePath }, { onError: (e) => setError(e.message) });
+  };
 
   const save = (outputId: string, field: (typeof FIELDS)[number], raw: string) => {
     const prev = db.results[outputId];
@@ -62,8 +65,8 @@ export function ResultsTab({ db, piece }: { db: Db; piece: Piece }) {
                 );
               })}
             </Table>
-            <FileDrop label="Paste a screenshot" hint="Drop it here. The agent reads the numbers for posts that have none yet." onFile={onRead}>
-              <div><Button size="sm" icon={ImageUp} disabled={read.isPending} onClick={onRead}>Use a screenshot</Button></div>
+            <FileDrop label="Paste a screenshot" hint="Drop it here. The agent reads the numbers for posts that have none yet." onFile={(p) => onRead(p)}>
+              <div><Button size="sm" icon={ImageUp} disabled={read.isPending} onClick={() => onRead()}>Use a screenshot</Button></div>
             </FileDrop>
             {error && <Text variant="small" tone="secondary">{error}</Text>}
           </>

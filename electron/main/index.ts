@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, protocol, shell, type MenuItemConstructorOptions } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
@@ -9,8 +9,13 @@ import { createProviderRegistry } from './agent/registry';
 import { createFileManager } from './files';
 import { startLocalHttpApi, type LocalHttpApi } from './httpApi';
 import { registerIpc } from './ipc';
+import { createMediaProtocolHandler } from './media/protocol';
 import { startMorningResearchScheduler } from './research/runner';
 import { createCdeService } from './service';
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'cde-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
+]);
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const PRELOAD = join(currentDir, '../preload/index.cjs');
@@ -142,8 +147,17 @@ void app.whenReady().then(async () => {
   const userData = app.getPath('userData');
   const dbPath = join(userData, 'cde.sqlite');
   const service = createCdeService({ dbPath, initial: 'empty' });
+  protocol.handle('cde-media', createMediaProtocolHandler(service.store));
   const files = createFileManager(service.store, { bookmarksPath: join(userData, 'folders.json') });
-  service.setFileHandlers({ chooseFolder: files.chooseFolder, saveExport: files.saveExport });
+  const workspaceDir = join(userData, 'agent-workspace');
+  service.setFileHandlers({
+    chooseFolder: files.chooseFolder,
+    chooseMediaFile: files.chooseMediaFile,
+    saveExport: files.saveExport,
+    exportCapCutFolder: files.exportCapCutFolder,
+    printHtml: files.printHtml,
+    prepareScreenshot: (droppedPath) => files.stageScreenshot(workspaceDir, droppedPath),
+  });
   const researchScheduler = startMorningResearchScheduler(service.store);
   const disposeIpc = registerIpc(ipcMain, service, () => BrowserWindow.getAllWindows());
 
@@ -160,7 +174,6 @@ void app.whenReady().then(async () => {
   // Register Claude Code, OpenAI Codex, and Google Antigravity unless offline testing with CDE_AGENT=mock.
   if (process.env['CDE_AGENT'] !== 'mock') {
     const mcpScriptPath = join(currentDir, 'mcp.mjs').replace('app.asar', 'app.asar.unpacked');
-    const workspaceDir = join(userData, 'agent-workspace');
     const sharedOpts = { store: service.store, workspaceDir, apiInfoPath, mcpScriptPath };
     service.setProviderRegistry(
       createProviderRegistry({

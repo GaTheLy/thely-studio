@@ -41,7 +41,7 @@ export function IdeaScreen() {
   const set = (patch: Parameters<typeof update.mutate>[0]['patch']) => update.mutate({ id: idea.id, patch });
 
   return (
-    <div className="mx-auto flex max-w-doc flex-col gap-6 pb-12">
+    <div className="flex w-full flex-col gap-6 pb-12">
       <div className="flex flex-col gap-3">
         <BackLink to="/ideas">Ideas{list ? ` / ${list}` : ''}</BackLink>
         {/* The step onto the board is the page's one primary action, beside the title like a piece's next step. */}

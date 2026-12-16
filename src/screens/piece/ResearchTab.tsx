@@ -14,7 +14,7 @@ export function ResearchTab({ db, piece }: { db: Db; piece: Piece }) {
   const base = useBase();
   if (!notes && !finds.length && !sources.length && !prep.length) return <EmptyState>No research is attached to this piece. Your notes on its idea, its finds, sources and prep show up here.</EmptyState>;
   return (
-    <div className="flex max-w-doc flex-col gap-8">
+    <div className="flex w-full flex-col gap-8">
       {idea && notes && (
         <Section title="Your notes">
           {/* Notes keep their line breaks. */}

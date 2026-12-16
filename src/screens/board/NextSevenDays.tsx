@@ -9,14 +9,14 @@ import { Button, DayCell, FormatLegend } from '../../ui';
 import { CalendarEntry } from '../shared/CalendarEntry';
 import { useMoveToDay } from '../shared/useMoves';
 
-/** Items shown per day before "+N more"; the strip stays a glance, the calendar has the rest. */
-const PER_DAY = 3;
+/** Items shown per day before "+N more"; keeps the strip compact so the Kanban board stays visible. */
+const PER_DAY = 2;
 
-/** Today and the next six days in a unified Linear/Cron-style 7-column schedule strip. */
+/** Today and the next six days in a compact, collapsed-by-default 7-column schedule strip. */
 export function NextSevenDays({ db, today, family, marks }: { db: Db; today: ISODate; family: FormatFamily | 'all'; marks: Map<string, string> }) {
   const navigate = useNavigate();
   const move = useMoveToDay(db);
-  const [open, setOpen] = useStoredFlag('cde.board.next7', true);
+  const [open, setOpen] = useStoredFlag('cde.board.next7.v2', false);
   const days = weekDays(today);
   const items = calendarItems({ from: today, to: addDays(today, 6) }, db).filter((i) => i.kind !== 'day-off' && (family === 'all' || i.family === family));
   const count = items.length;
@@ -47,7 +47,7 @@ export function NextSevenDays({ db, today, family, marks }: { db: Db; today: ISO
       </div>
 
       {open && (
-        <div className="overflow-x-auto border-t border-line">
+        <div className="max-h-40 overflow-auto border-t border-line">
           <div className="grid min-w-160 grid-cols-7 divide-x divide-line">
             {days.map((d) => {
               const dayItems = items.filter((i) => i.kind !== 'day-off' && i.date === d);

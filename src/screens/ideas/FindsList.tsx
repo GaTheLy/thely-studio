@@ -6,7 +6,7 @@ import type { Db } from '../../domain/types';
 import { useBase } from '../../hooks/useBase';
 import { useCheckResearch, useClearUnusedFinds, useDeleteFind, useSendMessage } from '../../hooks/useDb';
 import { useToast } from '../../shell/Toasts';
-import { Button, Chip, EmptyState, LinkButton, ListGroup, Text } from '../../ui';
+import { Button, EmptyState, LinkButton, ListGroup, Text } from '../../ui';
 import { NewIdeaSheet, type NewIdeaInitial } from './NewIdeaSheet';
 import { buildRemixPrompt } from './RemixVideoSheet';
 
@@ -27,8 +27,10 @@ export function FindsList({ db }: { db: Db }) {
     ...Object.values(db.ideas).flatMap((i) => i.findIds),
     ...Object.values(db.pieces).flatMap((p) => p.findIds),
   ]);
-  const finds = Object.values(db.finds).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-  const unusedCount = finds.filter((f) => f.kind === 'find' && !used.has(f.id)).length;
+  const finds = Object.values(db.finds)
+    .filter((f) => !used.has(f.id))
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  const unusedCount = finds.filter((f) => f.kind === 'find').length;
   const topicCount = Object.keys(db.topics).length;
 
   const runCheck = () =>
@@ -109,14 +111,10 @@ export function FindsList({ db }: { db: Db }) {
               </div>
               {/* On the Mac the buttons sit in the row itself; on the phone they wrap below the text. */}
               <div className={phone ? 'flex flex-wrap items-center gap-2' : 'contents'}>
-                {used.has(f.id) ? (
-                  <Chip>Already an idea</Chip>
-                ) : (
-                  f.kind === 'find' && (
-                    <Button size="sm" onClick={() => setFrom({ title: f.title, fromFindId: f.id })}>
-                      Make it an idea
-                    </Button>
-                  )
+                {f.kind === 'find' && (
+                  <Button size="sm" onClick={() => setFrom({ title: f.title, fromFindId: f.id })}>
+                    Make it an idea
+                  </Button>
                 )}
                 {f.url && /(?:youtube\.com|youtu\.be)/i.test(f.url) && (
                   <Button
@@ -143,15 +141,13 @@ export function FindsList({ db }: { db: Db }) {
                 >
                   Talk about this
                 </Button>
-                {!used.has(f.id) && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={X}
-                    aria-label={`Dismiss "${f.title}"`}
-                    onClick={() => deleteFind.mutate(f.id)}
-                  />
-                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={X}
+                  aria-label={`Dismiss "${f.title}"`}
+                  onClick={() => deleteFind.mutate(f.id)}
+                />
               </div>
             </div>
           ))}

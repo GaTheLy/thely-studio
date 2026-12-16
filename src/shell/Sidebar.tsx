@@ -41,13 +41,8 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
       {/* Brand header: [Ga] TheLy + Hide sidebar (matches top-left open button) */}
       <div className="flex items-center gap-2 pt-0.5 pl-1">
         <Link to="/ideas" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-0.5 pr-1 hover:opacity-90">
-          <TheLyLogo size={24} />
-          <div className="flex min-w-0 flex-col">
-            <span className="text-section leading-none tracking-tight text-ink">TheLy</span>
-            {db.data?.settings.studioName && (
-              <span className="truncate text-micro text-ink-3">{db.data.settings.studioName}</span>
-            )}
-          </div>
+          <TheLyLogo size={22} />
+          <span className="text-section leading-none tracking-tight text-ink">TheLy</span>
         </Link>
         <Tooltip content="Hide sidebar" side="bottom">
           <button type="button" onClick={onClose} aria-label="Hide sidebar" className={FOOTER_ICON_CLASS}>
@@ -70,6 +65,11 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
 
       {/* Primary navigation */}
       <div className="flex flex-col gap-0.5">
+        {db.data?.settings.studioName && (
+          <div className="truncate px-2.5 pt-1 pb-1.5 text-micro font-medium uppercase tracking-wider text-ink-4">
+            {db.data.settings.studioName}
+          </div>
+        )}
         <NavRow to="/ideas" icon={Lightbulb} label="Ideas" count={ideas} onNavigate={onNavigate} />
         <NavRow to="/board" icon={SquareKanban} label="Board" count={onBoard} onNavigate={onNavigate} />
         <NavRow to="/calendar" icon={CalendarDays} label="Calendar" onNavigate={onNavigate} />

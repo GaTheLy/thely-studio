@@ -23,6 +23,7 @@ const TOOL_LABELS: Record<string, string> = {
   update_strategy: 'Updating your strategy…',
   fetch_video_reference: 'Inspecting reference video…',
   ingest_social_url: 'Analyzing social URL…',
+  audit_profile: 'Auditing profile…',
   WebSearch: 'Searching the web…',
   WebFetch: 'Reading a page…',
   search_web: 'Searching the web…',

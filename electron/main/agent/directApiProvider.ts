@@ -44,6 +44,7 @@ const TOOL_LABELS: Record<string, string> = {
   update_strategy: 'Updating strategy…',
   fetch_video_reference: 'Inspecting reference video…',
   ingest_social_url: 'Analyzing social URL…',
+  audit_profile: 'Auditing profile…',
 };
 
 type FetchLike = typeof fetch;

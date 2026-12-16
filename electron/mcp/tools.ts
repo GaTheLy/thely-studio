@@ -366,6 +366,20 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
       required: ['url'],
     },
   },
+  audit_profile: {
+    description:
+      'Audit a public YouTube, TikTok, or Instagram profile URL ("Audit Profile" / "Bedah Channel"). Fetches recent posts (free YouTube RSS or configured TikTok/Instagram provider) and returns pre-computed deterministic stats: median views/likes, top 3 outliers with exact multipliers, bottom 3 underperformers, posting cadence, format breakdown, and an honest data-coverage note.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: {
+          type: 'string',
+          description: 'Public profile URL (youtube.com/@handle, youtube.com/channel/UC..., tiktok.com/@user, or instagram.com/user/).',
+        },
+      },
+      required: ['url'],
+    },
+  },
 };
 
 export const MCP_TOOLS: McpToolDef[] = AGENT_TOOLS.map((name) => ({
@@ -386,6 +400,7 @@ const IDEAS_THREAD_TOOLS = new Set<AgentToolName>([
   'update_strategy',
   'fetch_video_reference',
   'ingest_social_url',
+  'audit_profile',
 ]);
 
 const BOARD_THREAD_TOOLS = new Set<AgentToolName>([
@@ -401,6 +416,7 @@ const BOARD_THREAD_TOOLS = new Set<AgentToolName>([
   'update_strategy',
   'fetch_video_reference',
   'ingest_social_url',
+  'audit_profile',
 ]);
 
 const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
@@ -420,6 +436,7 @@ const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
   'search_workspace',
   'fetch_video_reference',
   'ingest_social_url',
+  'audit_profile',
 ]);
 
 /**

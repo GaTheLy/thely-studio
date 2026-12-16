@@ -310,7 +310,9 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                     className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption font-medium text-ink-2 shadow-ring transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                   >
                     <PlatformIcon platform="youtube" size={13} />
-                    <span>Remix YouTube</span>
+                    <PlatformIcon platform="tiktok" size={12} />
+                    <PlatformIcon platform="instagram" size={12} />
+                    <span>Remix video</span>
                   </button>
                   <button
                     type="button"
@@ -318,9 +320,10 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                     onClick={() => setAnalyzingSocial(true)}
                     className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption font-medium text-ink-2 shadow-ring transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                   >
+                    <PlatformIcon platform="youtube" size={13} />
                     <PlatformIcon platform="tiktok" size={12} />
                     <PlatformIcon platform="instagram" size={12} />
-                    <span>Analyze URL</span>
+                    <span>Audit Profile</span>
                   </button>
                 </div>
               )}

@@ -101,7 +101,7 @@ function openPhoneWindow() {
     height: 844,
     minWidth: 360,
     minHeight: 640,
-    title: 'CDE — Phone',
+    title: 'TheLy — Phone',
     show: false,
     webPreferences: {
       preload: PRELOAD,
@@ -145,7 +145,7 @@ function installMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-app.setName('CDE');
+app.setName('TheLy');
 
 void app.whenReady().then(async () => {
   const userData = app.getPath('userData');

@@ -19,7 +19,7 @@ import {
   useTestSocialApiConnection,
   useUpdateSettings,
 } from '../../hooks/useDb';
-import { FootageSection, PhoneSection } from './DeviceSections';
+import { PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
 import { Button, Input, ListGroup, PlatformIcon, ProviderIcon, Section, Text, Toggle } from '../../ui';
 
@@ -499,7 +499,6 @@ export function SetupTab({ settings }: { settings: Settings }) {
 
       <SocialDataSection />
       <PhoneSection settings={settings} />
-      <FootageSection settings={settings} />
 
       <section className="flex flex-col gap-4">
         <div>

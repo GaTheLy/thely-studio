@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { CalendarDays, Lightbulb, Moon, PanelLeftClose, Search, Settings, SlidersHorizontal, SquareKanban, Sun } from 'lucide-react';
+import { CalendarDays, Lightbulb, Moon, PanelLeftClose, Search, Settings, SquareKanban, Sun } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
 import { boardColumns } from '../domain/board';
 import { toMake } from '../domain/ideas';
@@ -73,14 +73,13 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
         <NavRow to="/ideas" icon={Lightbulb} label="Ideas" count={ideas} onNavigate={onNavigate} />
         <NavRow to="/board" icon={SquareKanban} label="Board" count={onBoard} onNavigate={onNavigate} />
         <NavRow to="/calendar" icon={CalendarDays} label="Calendar" onNavigate={onNavigate} />
-        <NavRow to="/workspace" icon={SlidersHorizontal} label="Workspace" onNavigate={onNavigate} />
       </div>
 
       {/* Ultra-minimal Orca-inspired bottom icon strip */}
       <div className="mt-auto flex items-center justify-between border-t border-line pt-2">
         <div className="flex items-center gap-1">
-          <Tooltip content="Workspace & AI setup" side="top">
-            <Link to="/workspace/setup" onClick={onNavigate} aria-label="Workspace & AI setup" className={FOOTER_ICON_CLASS}>
+          <Tooltip content="Settings" side="top">
+            <Link to="/workspace/setup" onClick={onNavigate} aria-label="Settings" className={FOOTER_ICON_CLASS}>
               <Settings size={15} strokeWidth={1.75} aria-hidden />
             </Link>
           </Tooltip>

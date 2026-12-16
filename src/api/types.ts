@@ -2,6 +2,7 @@ import type {
   AgentChange, AgentProviderId, ChatMessage, Db, FootageFile, Format, ID, Platform, Idea, IdeaList, ISODate, ISODateTime, Output, Piece, PlacementOption, Result, ScriptBlock, Settings, Shot, Stage, TableName, Tables, Topic, VoiceReference,
 } from '../domain/types';
 import type { ItemOp, ResearchChange } from '../domain/items';
+import type { SocialIngestionRequest, SocialIngestionResult, SocialKeyStatus } from '../domain/social';
 import type { ModelOption, ScriptChoice } from '../domain/workspace';
 
 /** What the first-run page collects. */
@@ -270,6 +271,10 @@ export interface CdeApi {
   loginProviderCli(provider: AgentProviderId): Promise<ConnectionTestResult>;
   cancelProviderCliLogin(provider: AgentProviderId): Promise<void>;
   listProviderModels(provider: AgentProviderId, force?: boolean): Promise<ModelOption[]>;
+  ingestSocialUrl(request: SocialIngestionRequest): Promise<SocialIngestionResult>;
+  getSocialKeyStatus(): Promise<SocialKeyStatus>;
+  saveSocialApiKey(apiKey: string): Promise<SocialKeyStatus>;
+  clearSocialApiKey(): Promise<void>;
   getPhoneSyncStatus(): Promise<PhoneSyncStatus>;
   startPhonePairing(): Promise<PhonePairingInfo>;
   unpairPhone(): Promise<void>;

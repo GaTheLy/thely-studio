@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * One table per record kind in `Tables` (`src/domain/types.ts`), with `id` and key filter
@@ -152,3 +152,74 @@ export const agentSessions = sqliteTable('agent_sessions', {
   sessionId: text('session_id').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+export const socialProfiles = sqliteTable(
+  'social_profiles',
+  {
+    id: text('id').primaryKey(),
+    platform: text('platform').notNull(),
+    platformUserId: text('platform_user_id'),
+    username: text('username').notNull(),
+    profileUrl: text('profile_url').notNull(),
+    provider: text('provider').notNull(),
+    fetchedAt: text('fetched_at').notNull(),
+    data: text('data').notNull(),
+  },
+  (t) => [uniqueIndex('social_profiles_platform_username_uq').on(t.platform, t.username)],
+);
+
+export const socialPosts = sqliteTable(
+  'social_posts',
+  {
+    id: text('id').primaryKey(),
+    platform: text('platform').notNull(),
+    platformPostId: text('platform_post_id').notNull(),
+    username: text('username'),
+    permalink: text('permalink').notNull(),
+    publishedAt: text('published_at'),
+    provider: text('provider').notNull(),
+    fetchedAt: text('fetched_at').notNull(),
+    data: text('data').notNull(),
+  },
+  (t) => [
+    uniqueIndex('social_posts_platform_post_id_uq').on(t.platform, t.platformPostId),
+    index('social_posts_username_idx').on(t.platform, t.username),
+  ],
+);
+
+export const socialMetricSnapshots = sqliteTable(
+  'social_metric_snapshots',
+  {
+    id: text('id').primaryKey(),
+    postId: text('post_id').notNull(),
+    platform: text('platform').notNull(),
+    capturedAt: text('captured_at').notNull(),
+    views: integer('views'),
+    likes: integer('likes'),
+    comments: integer('comments'),
+    shares: integer('shares'),
+    saves: integer('saves'),
+    provider: text('provider').notNull(),
+    accessMethod: text('access_method').notNull(),
+  },
+  (t) => [index('social_metric_snapshots_post_id_idx').on(t.postId)],
+);
+
+export const socialIngestionJobs = sqliteTable(
+  'social_ingestion_jobs',
+  {
+    id: text('id').primaryKey(),
+    url: text('url').notNull(),
+    platform: text('platform'),
+    urlType: text('url_type'),
+    provider: text('provider'),
+    accessMethod: text('access_method'),
+    status: text('status').notNull(),
+    postsRetrieved: integer('posts_retrieved').notNull(),
+    message: text('message').notNull(),
+    startedAt: text('started_at').notNull(),
+    completedAt: text('completed_at').notNull(),
+    data: text('data').notNull(),
+  },
+  (t) => [index('social_ingestion_jobs_started_at_idx').on(t.startedAt)],
+);

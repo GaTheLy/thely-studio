@@ -15,6 +15,11 @@ export interface ApiKeyStore {
   maskedKey(provider: AgentProviderId): string | undefined;
   setKey(provider: AgentProviderId, rawKey: string): void;
   deleteKey(provider: AgentProviderId): void;
+  getSocialKey(): string | undefined;
+  getSocialKeySource(): 'keychain' | 'env' | 'none';
+  maskedSocialKey(): string | undefined;
+  setSocialKey(rawKey: string): void;
+  deleteSocialKey(): void;
 }
 
 const ENV_VAR_BY_PROVIDER: Record<AgentProviderId, string> = {
@@ -56,18 +61,18 @@ export function createApiKeyStore(opts: {
 }): ApiKeyStore {
   const env = opts.env ?? process.env;
 
-  function readBlobs(): Partial<Record<AgentProviderId, string>> {
+  function readBlobs(): Record<string, string> {
     try {
       if (!existsSync(opts.filePath)) return {};
       const parsed = JSON.parse(readFileSync(opts.filePath, 'utf8')) as unknown;
       if (!parsed || typeof parsed !== 'object') return {};
-      return parsed as Partial<Record<AgentProviderId, string>>;
+      return parsed as Record<string, string>;
     } catch {
       return {};
     }
   }
 
-  function writeBlobs(blobs: Partial<Record<AgentProviderId, string>>): void {
+  function writeBlobs(blobs: Record<string, string>): void {
     mkdirSync(dirname(opts.filePath), { recursive: true });
     writeFileSync(opts.filePath, JSON.stringify(blobs, null, 2), { encoding: 'utf8', mode: 0o600 });
     try {
@@ -77,8 +82,8 @@ export function createApiKeyStore(opts: {
     }
   }
 
-  function readSavedKey(provider: AgentProviderId): string | undefined {
-    const blob = readBlobs()[provider];
+  function readSavedSlot(slot: string): string | undefined {
+    const blob = readBlobs()[slot];
     if (!blob) return undefined;
     if (!opts.cipher.isAvailable()) return undefined;
     try {
@@ -87,6 +92,35 @@ export function createApiKeyStore(opts: {
     } catch {
       return undefined;
     }
+  }
+
+  function writeSlot(slot: string, rawKey: string): void {
+    const cleaned = rawKey.trim();
+    if (!cleaned) throw new Error('Paste a non-empty API key.');
+    if (!opts.cipher.isAvailable()) {
+      throw new Error('macOS Keychain encryption is unavailable right now. Set the API key in your environment instead.');
+    }
+    const blobs = readBlobs();
+    blobs[slot] = opts.cipher.encrypt(cleaned);
+    writeBlobs(blobs);
+  }
+
+  function deleteSlot(slot: string): void {
+    const blobs = readBlobs();
+    if (!(slot in blobs)) return;
+    const next: Record<string, string> = {};
+    for (const [k, v] of Object.entries(blobs)) {
+      if (k !== slot && typeof v === 'string') next[k] = v;
+    }
+    writeBlobs(next);
+  }
+
+  function readSavedKey(provider: AgentProviderId): string | undefined {
+    return readSavedSlot(provider);
+  }
+
+  function readSocialEnvKey(): string | undefined {
+    return env['SCRAPECREATORS_API_KEY']?.trim() || undefined;
   }
 
   function readEnvKey(provider: AgentProviderId): string | undefined {
@@ -116,25 +150,28 @@ export function createApiKeyStore(opts: {
       return k ? maskSecret(k) : undefined;
     },
     setKey(provider, rawKey) {
-      const cleaned = rawKey.trim();
-      if (!cleaned) throw new Error('Paste a non-empty API key.');
-      if (!opts.cipher.isAvailable()) {
-        throw new Error('macOS Keychain encryption is unavailable right now. Set the API key in your environment instead.');
-      }
-      const blobs = readBlobs();
-      blobs[provider] = opts.cipher.encrypt(cleaned);
-      writeBlobs(blobs);
+      writeSlot(provider, rawKey);
     },
     deleteKey(provider) {
-      const blobs = readBlobs();
-      if (!(provider in blobs)) return;
-      const next: Partial<Record<AgentProviderId, string>> = {};
-      for (const [k, v] of Object.entries(blobs)) {
-        if (k !== provider && typeof v === 'string') {
-          next[k as AgentProviderId] = v;
-        }
-      }
-      writeBlobs(next);
+      deleteSlot(provider);
+    },
+    getSocialKey() {
+      return readSavedSlot('scrapecreators') ?? readSocialEnvKey();
+    },
+    getSocialKeySource() {
+      if (readSavedSlot('scrapecreators')) return 'keychain';
+      if (readSocialEnvKey()) return 'env';
+      return 'none';
+    },
+    maskedSocialKey() {
+      const k = readSavedSlot('scrapecreators') ?? readSocialEnvKey();
+      return k ? maskSecret(k) : undefined;
+    },
+    setSocialKey(rawKey) {
+      writeSlot('scrapecreators', rawKey);
+    },
+    deleteSocialKey() {
+      deleteSlot('scrapecreators');
     },
   };
 }

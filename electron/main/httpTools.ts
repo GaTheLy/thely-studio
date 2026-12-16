@@ -22,7 +22,11 @@ import type {
 } from '../../src/domain/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { serviceNow, serviceToday } from './clock';
+import { createSocialProviderRegistry } from './research/connectors/registry';
+import { createTikTokOembedProvider } from './research/connectors/providers/tiktokOembedProvider';
+import type { SocialRequestedData } from './research/connectors/types';
 import { safeHttpUrl } from './research/feeds';
+import { createSocialIngestionService, type SocialIngestionService } from './research/services/socialIngestionService';
 import { fetchVideoReference } from './research/videoRef';
 
 export type AgentToolName = (typeof AGENT_TOOLS)[number];
@@ -82,12 +86,32 @@ function asStrings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : [];
 }
 
-/** Async wrapper around `runNamedTool` supporting network-backed read tools like `fetch_video_reference`. */
-export async function runNamedToolAsync(store: Store, name: string, body: Record<string, unknown>): Promise<ToolRunResult> {
+/** Async wrapper around `runNamedTool` supporting network-backed tools like `fetch_video_reference` and `ingest_social_url`. */
+export async function runNamedToolAsync(
+  store: Store,
+  name: string,
+  body: Record<string, unknown>,
+  opts: { socialService?: SocialIngestionService } = {},
+): Promise<ToolRunResult> {
   if (name === 'fetch_video_reference') {
     const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
     if (!rawUrl) throw new Error('fetch_video_reference requires a url.');
     const data = await fetchVideoReference(rawUrl);
+    return { data };
+  }
+  if (name === 'ingest_social_url') {
+    const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+    if (!rawUrl) throw new Error('ingest_social_url requires a url.');
+    const requestedData = Array.isArray(body.requestedData)
+      ? body.requestedData.filter((x): x is SocialRequestedData =>
+          x === 'profile' || x === 'posts' || x === 'metrics' || x === 'captions',
+        )
+      : (['profile', 'posts', 'metrics', 'captions'] as SocialRequestedData[]);
+    const maxPosts = typeof body.maxPosts === 'number' ? body.maxPosts : undefined;
+    const svc =
+      opts.socialService ??
+      createSocialIngestionService({ registry: createSocialProviderRegistry([createTikTokOembedProvider()]) });
+    const data = await svc.ingestSocialUrl({ url: rawUrl, requestedData, maxPosts });
     return { data };
   }
   return runNamedTool(store, name, body);

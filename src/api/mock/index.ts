@@ -1,4 +1,5 @@
 import type { AgentChange, AgentProviderId, ChatMessage, ISODate, ISODateTime } from '../../domain/types';
+import type { SocialIngestionRequest, SocialIngestionResult, SocialKeyStatus } from '../../domain/social';
 import { AGENT_TOOLS, modelsForProvider, type ModelOption } from '../../domain/workspace';
 import type { AgentActivity, AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderFullStatus, ProviderKeyStatus, ResearchCheckResult } from '../types';
 import { createAgent } from './agent';
@@ -41,6 +42,10 @@ export interface MockOptions {
   loginProviderCli?: (provider: AgentProviderId) => Promise<ConnectionTestResult>;
   cancelProviderCliLogin?: (provider: AgentProviderId) => Promise<void>;
   listProviderModels?: (provider: AgentProviderId, force?: boolean) => Promise<ModelOption[]>;
+  ingestSocialUrl?: (request: SocialIngestionRequest) => Promise<SocialIngestionResult>;
+  getSocialKeyStatus?: () => Promise<SocialKeyStatus>;
+  saveSocialApiKey?: (apiKey: string) => Promise<SocialKeyStatus>;
+  clearSocialApiKey?: () => Promise<void>;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native media file picker override (Electron main process). */
@@ -431,6 +436,30 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     listProviderModels: delayed(async (provider: AgentProviderId, force?: boolean): Promise<ModelOption[]> => {
       if (opts.listProviderModels) return opts.listProviderModels(provider, force);
       return modelsForProvider(provider, store.read().settings.agent.mode);
+    }),
+    ingestSocialUrl: delayed(async (request: SocialIngestionRequest): Promise<SocialIngestionResult> => {
+      if (opts.ingestSocialUrl) return opts.ingestSocialUrl(request);
+      return {
+        jobId: 'demo-job',
+        status: 'requires_authorization',
+        posts: [],
+        postsRetrieved: 0,
+        availableFields: [],
+        unavailableFields: [{ field: 'all', reason: 'Live social URL ingestion is only available in the Mac desktop app.' }],
+        message: 'Live social URL ingestion requires the Mac desktop app.',
+        fetchedAt: getNow(),
+      };
+    }),
+    getSocialKeyStatus: delayed(async (): Promise<SocialKeyStatus> => {
+      if (opts.getSocialKeyStatus) return opts.getSocialKeyStatus();
+      return { provider: 'scrapecreators', hasKey: false, source: 'none' };
+    }),
+    saveSocialApiKey: delayed(async (apiKey: string): Promise<SocialKeyStatus> => {
+      if (opts.saveSocialApiKey) return opts.saveSocialApiKey(apiKey);
+      return { provider: 'scrapecreators', hasKey: true, source: 'keychain', masked: `${apiKey.slice(0, 4)}…` };
+    }),
+    clearSocialApiKey: delayed(async (): Promise<void> => {
+      if (opts.clearSocialApiKey) return opts.clearSocialApiKey();
     }),
     getPhoneSyncStatus: delayed(async (): Promise<PhoneSyncStatus> => {
       if (opts.getPhoneSyncStatus) return opts.getPhoneSyncStatus();

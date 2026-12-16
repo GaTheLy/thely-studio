@@ -4,6 +4,7 @@ import { outputMoveEffects } from '../domain/moves';
 import type { AgentActivity, RemovedRows } from '../api/types';
 import { applyItemOp, type ItemOp } from '../domain/items';
 import type { AgentProviderId, Db, ID, ISODate, ISODateTime, Settings, Stage } from '../domain/types';
+import type { SocialIngestionRequest } from '../domain/social';
 import { keys } from './keys';
 import { useAgentButton } from './useAgentButton';
 
@@ -331,3 +332,29 @@ export const useProviderModels = (provider: AgentProviderId, mode: 'plan' | 'api
     queryFn: () => api.listProviderModels(provider),
     staleTime: 10 * 60 * 1000,
   });
+export const useIngestSocialUrl = () =>
+  useMutation({ mutationFn: (req: SocialIngestionRequest) => api.ingestSocialUrl(req) });
+export const useSocialKeyStatus = () =>
+  useQuery({
+    queryKey: ['social-key-status'],
+    queryFn: () => api.getSocialKeyStatus(),
+    staleTime: 30_000,
+  });
+export const useSaveSocialApiKey = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (apiKey: string) => api.saveSocialApiKey(apiKey),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['social-key-status'] });
+    },
+  });
+};
+export const useClearSocialApiKey = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.clearSocialApiKey(),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['social-key-status'] });
+    },
+  });
+};

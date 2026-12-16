@@ -5,6 +5,7 @@ import { dirname } from 'node:path';
 import type { Store } from '../../src/api/mock/store';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { runNamedToolAsync } from './httpTools';
+import type { SocialIngestionService } from './research/services/socialIngestionService';
 
 export interface LocalApiInfo {
   port: number;
@@ -82,7 +83,10 @@ function isAuthorized(req: IncomingMessage, expectedToken: string): boolean {
  * Starts the token-protected local HTTP API bound strictly to 127.0.0.1 on an ephemeral port.
  * Writes `{ port, token, pid, startedAt }` to `apiInfoPath` (0o600) for cde-mcp.
  */
-export async function startLocalHttpApi(store: Store, opts: { apiInfoPath?: string } = {}): Promise<LocalHttpApi> {
+export async function startLocalHttpApi(
+  store: Store,
+  opts: { apiInfoPath?: string; socialService?: SocialIngestionService } = {},
+): Promise<LocalHttpApi> {
   const token = randomBytes(32).toString('hex');
 
   const server: Server = createServer((req, res) => {
@@ -113,7 +117,7 @@ export async function startLocalHttpApi(store: Store, opts: { apiInfoPath?: stri
             return;
           }
           const body = await readJsonBody(req);
-          const { change, data } = await runNamedToolAsync(store, toolName, body);
+          const { change, data } = await runNamedToolAsync(store, toolName, body, { socialService: opts.socialService });
           sendJson(res, 200, { ok: true, ...(change ? { change } : {}), ...(data !== undefined ? { data } : {}) });
           return;
         }

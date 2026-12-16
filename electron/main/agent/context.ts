@@ -1,4 +1,5 @@
 import { openTabs, pieceTabs } from '../../../src/domain/board';
+import { isBoardThread } from '../../../src/domain/chatSessions';
 import type { Db, ISODate } from '../../../src/domain/types';
 import { formatVoiceMemoryPrompt, retrieveVoiceExamples } from '../../../src/domain/voiceMemory';
 
@@ -172,7 +173,7 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
         lines.push('Prep: ' + idea.brief.prep.map((p) => `${p.done ? '[x]' : '[ ]'} ${p.text}`).join('; '));
       }
     }
-  } else if (thread === 'board') {
+  } else if (isBoardThread(thread)) {
     const active = Object.values(db.pieces).filter((p) => p.stage !== 'published').slice(0, 15);
     lines.push('Current thread: Board & Calendar.');
     if (active.length > 0) {

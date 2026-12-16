@@ -1,8 +1,10 @@
-import { Check, ChevronDown, PanelRightClose } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronDown, History, PanelRightClose, SquarePen, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { listScopeSessions } from '../domain/chatSessions';
+import { fmtDay } from '../domain/dates';
 import type { AgentProviderId } from '../domain/types';
 import { AGENT_PROVIDERS } from '../domain/workspace';
-import { useAgentState, useAgentStatus, useDb, useToday, useUpdateSettings } from '../hooks/useDb';
+import { useAgentState, useAgentStatus, useDb, useDeleteThread, useToday, useUpdateSettings } from '../hooks/useDb';
 import {
   Button,
   DropdownMenu,
@@ -13,22 +15,31 @@ import {
   Tabs,
   Tooltip,
 } from '../ui';
+import { setActiveSessionThread, startNewSession } from './agent/activeSession';
 import { TerminalLog } from './agent/TerminalLog';
 import { ThreadView } from './agent/ThreadView';
 import { useThreadContext } from './agent/useThreadContext';
 
 export function AgentPanel({ onClose }: { onClose: () => void }) {
   const db = useDb();
-  const { thread, context } = useThreadContext(db.data);
+  const { thread, context, scope } = useThreadContext(db.data);
   const today = useToday();
   const state = useAgentState(thread);
   const agentStatus = useAgentStatus();
   const updateSettings = useUpdateSettings();
+  const deleteThread = useDeleteThread();
   const [view, setView] = useState<'chat' | 'terminal'>('chat');
   const working = state.data === 'working';
   const terminalOn = !!db.data?.settings.advanced.showTerminal;
   const activeProvider: AgentProviderId = db.data?.settings.agent.provider ?? 'claude';
   const activeInfo = AGENT_PROVIDERS.find((p) => p.id === activeProvider) ?? AGENT_PROVIDERS[0];
+
+  const sessions = useMemo(
+    () => (scope && db.data ? listScopeSessions(db.data.messages, scope) : []),
+    [db.data, scope],
+  );
+  const activeSession = sessions.find((s) => s.thread === thread);
+  const currentHasMessages = Boolean(activeSession && activeSession.messageCount > 0);
 
   const switchProvider = (next: AgentProviderId) => {
     const current = db.data?.settings.agent;
@@ -37,6 +48,24 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
       { agent: { ...current, provider: next } },
       { onSuccess: () => void agentStatus.refetch() },
     );
+  };
+
+  const handleNewChat = () => {
+    if (!scope) return;
+    startNewSession(scope);
+  };
+
+  const handleDeleteSession = (targetThread: string) => {
+    if (!scope) return;
+    deleteThread.mutate(targetThread, {
+      onSuccess: () => {
+        if (targetThread === thread) {
+          const remaining = sessions.filter((s) => s.thread !== targetThread);
+          if (remaining[0]) setActiveSessionThread(scope, remaining[0].thread);
+          else startNewSession(scope);
+        }
+      },
+    });
   };
 
   return (
@@ -74,12 +103,86 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
           {working ? 'working' : 'idle'}
         </span>
 
-        <span className="ml-auto self-center">
+        <div className="ml-auto flex items-center gap-0.5 self-center">
           <Tooltip content="Hide agent panel" side="left">
             <Button variant="ghost" size="sm" icon={PanelRightClose} aria-label="Hide agent panel" onClick={onClose} />
           </Tooltip>
-        </span>
+        </div>
       </header>
+
+      {/* Separate History switcher + New chat button on Ideas and Board/Calendar */}
+      {scope && (
+        <div className="flex items-center gap-1.5 border-b border-line bg-bg/50 px-3 py-1.5">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Chat history"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-control px-2 py-1 text-left text-caption text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+              >
+                <History size={13} strokeWidth={1.75} className="shrink-0 text-ink-3" aria-hidden />
+                <span className="min-w-0 flex-1 truncate font-medium text-ink">
+                  {activeSession ? activeSession.title : 'History'}
+                </span>
+                {sessions.length > 0 && (
+                  <span className="shrink-0 font-mono text-micro tabular-nums text-ink-4">
+                    {sessions.length}
+                  </span>
+                )}
+                <ChevronDown size={12} strokeWidth={1.75} className="shrink-0 text-ink-3" aria-hidden />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {sessions.length === 0 ? (
+                <div className="px-2.5 py-2 text-caption text-ink-3">No past chats yet.</div>
+              ) : (
+                sessions.map((s) => {
+                  const isCurrent = s.thread === thread;
+                  const dateTag = s.updatedAt ? fmtDay(s.updatedAt.slice(0, 10)) : '';
+                  return (
+                    <DropdownMenuItem
+                      key={s.thread}
+                      onSelect={() => setActiveSessionThread(scope, s.thread)}
+                    >
+                      <div className="flex w-64 items-center gap-2">
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="truncate text-small font-medium text-ink">{s.title}</span>
+                          <span className="font-mono text-micro text-ink-3">
+                            {dateTag}{dateTag ? ' · ' : ''}{s.messageCount} {s.messageCount === 1 ? 'msg' : 'msgs'}
+                          </span>
+                        </div>
+                        {isCurrent && <Check size={13} strokeWidth={2} className="shrink-0 text-ink" aria-hidden />}
+                        <button
+                          type="button"
+                          aria-label={`Delete chat "${s.title}"`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleDeleteSession(s.thread);
+                          }}
+                          className="cursor-pointer rounded-chip p-1 text-ink-4 transition-colors hover:bg-hover hover:text-danger"
+                        >
+                          <Trash2 size={12} aria-hidden />
+                        </button>
+                      </div>
+                    </DropdownMenuItem>
+                  );
+                })
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <button
+            type="button"
+            disabled={working || !currentHasMessages}
+            onClick={handleNewChat}
+            className="pressable inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control bg-surface px-2.5 py-1 text-caption font-medium text-ink shadow-ring transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
+          >
+            <SquarePen size={12} strokeWidth={1.75} aria-hidden />
+            <span>New chat</span>
+          </button>
+        </div>
+      )}
 
       {terminalOn && (
         <div className="px-4">

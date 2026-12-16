@@ -165,7 +165,7 @@ export function ModelPickerMenu({ settings }: { settings: Settings }) {
                     aria-checked={isSelected}
                     aria-label={`${step} effort`}
                     onClick={() => setEffort(step)}
-                    className="relative z-10 flex size-5 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-cta"
+                    className="relative z-10 flex size-5 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none"
                   >
                     {isSelected ? (
                       <span className="size-4 rounded-full border border-cta bg-bg shadow-card" />

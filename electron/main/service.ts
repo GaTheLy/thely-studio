@@ -284,6 +284,9 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       const res = await testScrapeCreatorsKey(key);
       return { ok: res.ok, detail: res.detail };
     },
+    onDeleteThread: (thread: string) => {
+      store.clearAgentSession(thread);
+    },
   });
 
   async function dispatch(method: string, args: unknown[]): Promise<IpcCallResult> {

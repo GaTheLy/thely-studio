@@ -29,7 +29,7 @@ export function DecisionCard({
   leading?: ReactNode;
 }) {
   return (
-    <label className="pressable flex cursor-pointer items-start gap-3 rounded-card bg-surface p-4 shadow-card hover:bg-raised has-checked:shadow-selected has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cta">
+    <label className="pressable flex cursor-pointer items-start gap-3 rounded-card bg-surface p-4 shadow-card hover:bg-raised has-checked:shadow-selected has-focus-visible:ring-1 has-focus-visible:ring-ink-3">
       <input
         type="radio"
         name={name}

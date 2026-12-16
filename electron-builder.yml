@@ -27,4 +27,19 @@ mac:
 dmg:
   title: TheLy ${version}
   artifactName: TheLy-${version}-${arch}.dmg
-# Signing & notarisation activate automatically when CSC_LINK + APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID are set.
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: TheLy-Setup-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: TheLy
+# macOS signing & notarisation activate automatically when CSC_LINK + APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID are set.
+# Windows signing activates automatically when WIN_CSC_LINK + WIN_CSC_KEY_PASSWORD are set.

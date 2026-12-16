@@ -211,6 +211,49 @@ function mapInstagramPost(raw: JsonRecord, sourceUrl: string, fetchedAt: string,
 }
 
 /**
+ * Verifies a ScrapeCreators API key via the zero-credit `/v1/account/credit-balance` endpoint.
+ */
+export async function testScrapeCreatorsKey(
+  rawKey: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; detail: string; creditCount?: number }> {
+  const apiKey = rawKey.trim();
+  if (!apiKey) return { ok: false, detail: 'Paste a non-empty ScrapeCreators API key.' };
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 8_000);
+  try {
+    const res = await fetchImpl(`${BASE_URL}/v1/account/credit-balance`, {
+      signal: ac.signal,
+      headers: { 'x-api-key': apiKey, accept: 'application/json' },
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, detail: 'Invalid ScrapeCreators API key. Check your key at scrapecreators.com.' };
+    }
+    if (!res.ok) {
+      return { ok: false, detail: `ScrapeCreators returned HTTP ${res.status}.` };
+    }
+    const data = (await res.json().catch(() => ({}))) as { creditCount?: number; credits?: number };
+    const credits = typeof data.creditCount === 'number' ? data.creditCount : typeof data.credits === 'number' ? data.credits : undefined;
+    return {
+      ok: true,
+      detail: credits !== undefined ? `Connected · ${credits.toLocaleString()} credits remaining.` : 'Connected to ScrapeCreators.',
+      ...(credits !== undefined ? { creditCount: credits } : {}),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      detail: err instanceof Error && err.name === 'AbortError'
+        ? 'Verification timed out. Check your internet connection.'
+        : err instanceof Error
+          ? err.message
+          : 'Could not reach ScrapeCreators.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Licensed third-party data provider backed by ScrapeCreators (`https://api.scrapecreators.com`).
  * Supports public TikTok & Instagram profiles, paginated post listings, individual posts/Reels, and transcripts.
  */

@@ -98,6 +98,7 @@ const METHOD_MAP: Record<CdeCallMethod, true> = {
   getSocialKeyStatus: true,
   saveSocialApiKey: true,
   clearSocialApiKey: true,
+  testSocialApiConnection: true,
   getPhoneSyncStatus: true,
   startPhonePairing: true,
   unpairPhone: true,

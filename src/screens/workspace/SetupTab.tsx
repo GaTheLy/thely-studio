@@ -16,6 +16,7 @@ import {
   useSaveSocialApiKey,
   useSocialKeyStatus,
   useTestProviderConnection,
+  useTestSocialApiConnection,
   useUpdateSettings,
 } from '../../hooks/useDb';
 import { FootageSection, PhoneSection } from './DeviceSections';
@@ -312,78 +313,135 @@ function SocialDataSection() {
   const status = useSocialKeyStatus();
   const saveKey = useSaveSocialApiKey();
   const clearKey = useClearSocialApiKey();
+  const testConn = useTestSocialApiConnection();
   const toast = useToast();
+  const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState('');
+  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
   const hasKey = Boolean(status.data?.hasKey);
 
   const onSave = () => {
     const trimmed = draft.trim();
     if (!trimmed) return;
+    setTestResult(null);
     saveKey.mutate(trimmed, {
       onSuccess: () => {
         setDraft('');
-        toast({ text: 'ScrapeCreators API key saved in macOS Keychain.' });
+        setTestResult({ ok: true, detail: 'Verified and saved in macOS Keychain.' });
+        toast({ text: 'ScrapeCreators API key verified and saved in macOS Keychain.' });
       },
-      onError: (err) => toast({ text: err instanceof Error ? err.message : "Couldn't save key." }),
+      onError: (err) => setTestResult({ ok: false, detail: err instanceof Error ? err.message : "Couldn't verify key." }),
+    });
+  };
+
+  const onTest = () => {
+    setTestResult(null);
+    testConn.mutate(undefined, {
+      onSuccess: (res) => setTestResult(res),
+      onError: (err) => setTestResult({ ok: false, detail: err instanceof Error ? err.message : 'Connection failed.' }),
     });
   };
 
   return (
-    <Section title="Social data connectors (TikTok & Instagram)">
+    <Section title="Social data connectors">
+      <Text variant="small" tone="muted">
+        Optional licensed provider for public TikTok &amp; Instagram profile URLs, post/Reel metrics, and transcripts. Keys are verified before saving.
+      </Text>
       <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3.5 shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <PlatformIcon platform="tiktok" size={15} />
-            <PlatformIcon platform="instagram" size={15} />
-            <span className="text-small font-medium text-ink">ScrapeCreators API</span>
-            <StatusPill
-              active={hasKey}
-              label={hasKey ? `Connected (${status.data?.masked ?? 'saved'})` : 'Not configured'}
-            />
+        <button
+          type="button"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          className="flex w-full cursor-pointer items-center justify-between gap-3 text-left"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex size-8 shrink-0 items-center justify-center gap-0.5 rounded-control bg-raised shadow-ring">
+              <PlatformIcon platform="tiktok" size={12} />
+              <PlatformIcon platform="instagram" size={12} />
+            </span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-small font-medium text-ink">ScrapeCreators (TikTok &amp; Instagram)</span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {!hasKey ? (
+                  <StatusPill active={false} label="Not configured" />
+                ) : (
+                  <StatusPill active label={`API key (${status.data?.masked ?? 'saved'})`} />
+                )}
+              </span>
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5 text-caption text-ink-3">
+            <span>{expanded ? 'Hide' : 'Configure'}</span>
+            {expanded ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+          </span>
+        </button>
+
+        {expanded && (
+          <div className="flex flex-col gap-3 border-t border-line pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-caption font-medium text-ink-2">
+                <KeyRound size={13} strokeWidth={1.75} className="text-ink-3" aria-hidden />
+                {hasKey
+                  ? `API key ready (${status.data?.source === 'keychain' ? 'macOS Keychain' : 'environment'}: ${status.data?.masked ?? 'saved'})`
+                  : 'API key (macOS Keychain)'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {hasKey && (
+                  <Button size="sm" icon={CheckCircle2} loading={testConn.isPending} onClick={onTest}>
+                    Test key
+                  </Button>
+                )}
+                {status.data?.source === 'keychain' && (
+                  <Button
+                    size="sm"
+                    variant="destructive-ghost"
+                    icon={Trash2}
+                    loading={clearKey.isPending}
+                    onClick={() =>
+                      clearKey.mutate(undefined, {
+                        onSuccess: () => {
+                          setTestResult(null);
+                          toast({ text: 'Removed ScrapeCreators API key.' });
+                        },
+                      })
+                    }
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <Input
+                  type="password"
+                  aria-label="ScrapeCreators API key"
+                  placeholder="Paste ScrapeCreators API key"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && draft.trim()) onSave();
+                  }}
+                />
+              </div>
+              <Button size="sm" variant="primary" loading={saveKey.isPending} disabled={!draft.trim() || saveKey.isPending} onClick={onSave}>
+                {saveKey.isPending ? 'Verifying…' : 'Save key'}
+              </Button>
+            </div>
+            <Text variant="caption" tone="muted">
+              Get 100 free credits (no credit card required) at{' '}
+              <a href="https://scrapecreators.com" target="_blank" rel="noreferrer" className="underline">
+                scrapecreators.com
+              </a>
+              . Encrypted in your Mac&apos;s Keychain.
+            </Text>
+            {testResult && (
+              <Text variant="caption" tone={testResult.ok ? 'secondary' : 'muted'}>
+                <span className={testResult.ok ? 'text-ok' : 'text-danger'}>{testResult.ok ? '✓' : '✕'}</span> {testResult.detail}
+              </Text>
+            )}
           </div>
-          {status.data?.source === 'keychain' && (
-            <Button
-              size="sm"
-              variant="destructive-ghost"
-              icon={Trash2}
-              loading={clearKey.isPending}
-              onClick={() =>
-                clearKey.mutate(undefined, {
-                  onSuccess: () => toast({ text: 'Removed ScrapeCreators API key.' }),
-                })
-              }
-            >
-              Remove
-            </Button>
-          )}
-        </div>
-        <Text variant="caption" tone="muted">
-          Optional licensed provider for public TikTok &amp; Instagram profile URLs, post/Reel metrics, and transcripts. Stored encrypted in your Mac&apos;s Keychain — never exposed to the UI.
-        </Text>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Input
-              type="password"
-              aria-label="ScrapeCreators API key"
-              placeholder="Paste ScrapeCreators API key"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && draft.trim()) onSave();
-              }}
-            />
-          </div>
-          <Button size="sm" variant="primary" loading={saveKey.isPending} disabled={!draft.trim() || saveKey.isPending} onClick={onSave}>
-            Save key
-          </Button>
-        </div>
-        <Text variant="caption" tone="muted">
-          Get 100 free credits (no credit card required) at{' '}
-          <a href="https://scrapecreators.com" target="_blank" rel="noreferrer" className="underline">
-            scrapecreators.com
-          </a>
-          . Without a key, public TikTok post URLs fall back to limited oEmbed metadata.
-        </Text>
+        )}
       </div>
     </Section>
   );

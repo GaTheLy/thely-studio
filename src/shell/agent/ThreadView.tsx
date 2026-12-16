@@ -14,6 +14,7 @@ import { OverloadChoice } from './OverloadChoice';
 import { PitchCard } from './PitchCard';
 import { ProposalCard } from './ProposalCard';
 import { ResearchCard } from './ResearchCard';
+import { SocialAnalyzeDock } from './SocialAnalyzeDock';
 
 const EMPTY_SUBTITLE: Record<string, string> = {
   ideas: 'Pick a quick action or ask for ideas, research, or a weekly plan.',
@@ -119,6 +120,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   const [error, setError] = useState<string>();
   const [dismissedPickerId, setDismissedPickerId] = useState<string>();
   const [remixing, setRemixing] = useState(false);
+  const [analyzingSocial, setAnalyzingSocial] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const last = messages.data?.at(-1);
   const working = state.data === 'working';
@@ -295,10 +297,12 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
         <div className="flex flex-col gap-2 border-t border-line p-3">
           {thread === 'ideas' && remixing ? (
             <RemixVideoDock onClose={() => setRemixing(false)} />
+          ) : thread === 'ideas' && analyzingSocial ? (
+            <SocialAnalyzeDock thread={thread} onClose={() => setAnalyzingSocial(false)} />
           ) : (
             <>
               {thread === 'ideas' && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     disabled={working}
@@ -307,6 +311,16 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                   >
                     <PlatformIcon platform="youtube" size={13} />
                     <span>Remix YouTube</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={working}
+                    onClick={() => setAnalyzingSocial(true)}
+                    className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption font-medium text-ink-2 shadow-ring transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    <PlatformIcon platform="tiktok" size={12} />
+                    <PlatformIcon platform="instagram" size={12} />
+                    <span>Analyze URL</span>
                   </button>
                 </div>
               )}

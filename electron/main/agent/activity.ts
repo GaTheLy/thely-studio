@@ -22,6 +22,7 @@ const TOOL_LABELS: Record<string, string> = {
   search_workspace: 'Checking your workspace…',
   update_strategy: 'Updating your strategy…',
   fetch_video_reference: 'Inspecting reference video…',
+  ingest_social_url: 'Analyzing social URL…',
   WebSearch: 'Searching the web…',
   WebFetch: 'Reading a page…',
   search_web: 'Searching the web…',

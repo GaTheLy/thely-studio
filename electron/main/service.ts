@@ -2,6 +2,7 @@ import { isCdeCallMethod } from '../../src/api/bridge';
 import { createMockApi } from '../../src/api/mock';
 import type { AgentStatus, CdeApi, ConnectionTestResult, LocalApiStatus, PhonePairingInfo, PhoneSyncStatus, ProviderFullStatus, ProviderKeyStatus } from '../../src/api/types';
 import type { AgentProviderId } from '../../src/domain/types';
+import type { SocialIngestionRequest, SocialIngestionResult, SocialKeyStatus } from '../../src/domain/social';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { cancelCliBrowserLogin, startCliBrowserLogin } from './agent/cliAuth';
 import { testDirectApiConnection } from './agent/directApiProvider';
@@ -11,7 +12,12 @@ import type { AgentProvider } from './agent/provider';
 import { createProviderRegistry, type ProviderRegistry } from './agent/registry';
 import { serviceNow, serviceToday } from './clock';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
+import { createScrapeCreatorsProvider, testScrapeCreatorsKey } from './research/connectors/providers/scrapeCreatorsProvider';
+import { createTikTokOembedProvider } from './research/connectors/providers/tiktokOembedProvider';
+import { createSocialProviderRegistry } from './research/connectors/registry';
+import { createSocialRepository } from './research/repositories/socialRepository';
 import { checkTopicsNow } from './research/runner';
+import { createSocialIngestionService } from './research/services/socialIngestionService';
 
 export interface CdeServiceOptions {
   /** Path to the SQLite database file, or ':memory:' in tests. */
@@ -57,6 +63,17 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   } | undefined;
   let registry: ProviderRegistry | undefined =
     opts.providerRegistry ?? (opts.agentProvider ? createProviderRegistry({ claude: opts.agentProvider }) : undefined);
+
+  const socialRepository = createSocialRepository(store.orm);
+  const socialRegistry = createSocialProviderRegistry([
+    createScrapeCreatorsProvider(() => keyStore?.getSocialKey()),
+    createTikTokOembedProvider(),
+  ]);
+  const socialService = createSocialIngestionService({
+    registry: socialRegistry,
+    repository: socialRepository,
+    now: () => serviceNow(store),
+  });
 
   const resolveEffectiveMode = async (providerId: AgentProviderId): Promise<'plan' | 'api-key'> => {
     const { mode, modes } = store.read().settings.agent;
@@ -234,6 +251,39 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
       });
     },
     checkResearch: () => checkTopicsNow(store),
+    ingestSocialUrl: (request: SocialIngestionRequest): Promise<SocialIngestionResult> =>
+      socialService.ingestSocialUrl(request),
+    getSocialKeyStatus: async (): Promise<SocialKeyStatus> => {
+      if (!keyStore) return { provider: 'scrapecreators', hasKey: false, source: 'none' };
+      const source = keyStore.getSocialKeySource();
+      return {
+        provider: 'scrapecreators',
+        hasKey: source !== 'none',
+        source,
+        masked: keyStore.maskedSocialKey(),
+      };
+    },
+    saveSocialApiKey: async (apiKey: string): Promise<SocialKeyStatus> => {
+      if (!keyStore) throw new Error('Keychain storage is only available in the Mac app.');
+      const check = await testScrapeCreatorsKey(apiKey);
+      if (!check.ok) throw new Error(check.detail);
+      keyStore.setSocialKey(apiKey);
+      return {
+        provider: 'scrapecreators',
+        hasKey: true,
+        source: 'keychain',
+        masked: keyStore.maskedSocialKey(),
+      };
+    },
+    clearSocialApiKey: async (): Promise<void> => {
+      keyStore?.deleteSocialKey();
+    },
+    testSocialApiConnection: async (): Promise<ConnectionTestResult> => {
+      const key = keyStore?.getSocialKey();
+      if (!key) return { ok: false, detail: 'No ScrapeCreators API key saved yet.' };
+      const res = await testScrapeCreatorsKey(key);
+      return { ok: res.ok, detail: res.detail };
+    },
   });
 
   async function dispatch(method: string, args: unknown[]): Promise<IpcCallResult> {
@@ -253,6 +303,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
   return {
     api,
     store,
+    socialService,
     dispatch,
     setLocalApiStatusProvider(fn: () => LocalApiStatus) {
       statusProvider = fn;

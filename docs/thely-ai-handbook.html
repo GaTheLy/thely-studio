@@ -706,28 +706,39 @@
       </div>
     </div>
 
-    <!-- INTERACTIVE STEP-THROUGH SIMULATOR -->
+    <!-- INTERACTIVE ANIMATED STORY PLAYER -->
     <div class="bk-lab">
       <div class="bk-lab-head">
-        <span class="bk-lab-title">Interactive Multi-Step Tool Loop Simulator</span>
+        <span class="bk-lab-title">Animated Story · Watch One Real Request Travel Through TheLy</span>
         <div class="bk-tabs">
-          <button type="button" class="bk-btn is-active" id="simModeMcp">CLI + MCP Flow</button>
-          <button type="button" class="bk-btn" id="simModeDirect">Direct API Flow</button>
+          <button type="button" class="bk-btn is-active" id="simModeMcp">Path A: CLI + MCP</button>
+          <button type="button" class="bk-btn" id="simModeDirect">Path B: Direct API</button>
         </div>
       </div>
 
-      <div class="bk-tabs" id="simStepButtons">
-        <button type="button" class="bk-btn is-active" data-sim-step="0">Step 1 · User Prompt</button>
-        <button type="button" class="bk-btn" data-sim-step="1">Step 2 · Model Tool Call</button>
-        <button type="button" class="bk-btn" data-sim-step="2">Step 3 · Tool Execution</button>
-        <button type="button" class="bk-btn" data-sim-step="3">Step 4 · 2nd Tool (Pitch)</button>
-        <button type="button" class="bk-btn" data-sim-step="4">Step 5 · Final Reply</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="bk-btn is-active" id="simPlayBtn">▶ Play Story</button>
+          <button type="button" class="bk-btn" id="simPrevBtn">← Back</button>
+          <button type="button" class="bk-btn" id="simNextBtn">Next Scene →</button>
+        </div>
+        <div class="bk-tabs" id="simStepButtons">
+          <button type="button" class="bk-btn is-active" data-sim-step="0">1</button>
+          <button type="button" class="bk-btn" data-sim-step="1">2</button>
+          <button type="button" class="bk-btn" data-sim-step="2">3</button>
+          <button type="button" class="bk-btn" data-sim-step="3">4</button>
+          <button type="button" class="bk-btn" data-sim-step="4">5</button>
+        </div>
       </div>
+
+      <div class="bk-callout" id="simExplain" style="gap:8px;"></div>
 
       <div class="bk-svg-wrap" id="simDiagramWrap"></div>
 
-      <div class="bk-callout is-blue" id="simExplain"></div>
-      <pre class="bk-pre" id="simPayload"></pre>
+      <details style="font-size:12.5px;color:var(--bk-muted);">
+        <summary style="cursor:pointer;font-weight:600;color:var(--foreground,#eceef2);padding:4px 0;">Peek at the raw JSON on the wire (optional)</summary>
+        <pre class="bk-pre" id="simPayload" style="margin-top:8px;"></pre>
+      </details>
     </div>
 
     <div class="bk-callout is-amber">
@@ -1233,53 +1244,95 @@
     });
   });
 
-  // ---------- Chapter 2: Tool Loop Simulator ----------
+  // ---------- Chapter 2: Animated Story Player ----------
   let simMode = 'mcp';
   let simStep = 0;
+  let simPlaying = false;
+  let simTimer = null;
 
   const SIM_DATA = {
     mcp: [
       {
-        explain: '<strong>Step 1 · User sends prompt:</strong> Main Service spawns Claude Code / Codex / AGY CLI with <span class="bk-code-inline">CDE_THREAD=ideas</span> and registers <span class="bk-code-inline">cde-mcp</span> as a stdio MCP server. The CLI first calls <span class="bk-code-inline">ListTools</span> and receives only the 13 Ideas-scoped tool schemas.',
-        payload: `// CLI -> cde-mcp (stdin JSON-RPC)\n{ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }\n\n// cde-mcp -> CLI (stdout)\n{ "tools": ["research_topic", "suggest_ideas", "audit_profile", "fetch_video_reference", ...] } // 13 of 22 tools`
+        title: 'Scene 1 of 5 · You type "Audit @mkbhd" and press Send',
+        story: 'Because you are signed into <strong>Claude Code CLI</strong>, TheLy cannot talk to Claude directly. Instead, TheLy launches Claude Code in the background, hands it your message, and opens a private <strong>walkie-talkie</strong> (<span class="bk-code-inline">cde-mcp</span>) so Claude Code can see the 13 buttons available on your Ideas screen.',
+        packet: 'Audit @mkbhd',
+        activeBox: 'cli',
+        motionPath: 'M 134 78 L 410 78 L 410 218',
+        payload: `// 1) TheLy spawns Claude Code CLI with your message + prompt\n// 2) CLI asks cde-mcp over stdin: "What buttons do I have?"\n{ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }\n// cde-mcp replies with 13 Ideas-scoped tools (not all 22)`
       },
       {
-        explain: '<strong>Step 2 · Model decides to act:</strong> Instead of guessing metrics, the LLM emits a structured tool call to <span class="bk-code-inline">mcp__cde__audit_profile</span>. The UI timeline updates to <em>"Auditing profile…"</em>.',
-        payload: `// CLI -> cde-mcp (stdin JSON-RPC)\n{\n  "jsonrpc": "2.0", "id": 2, "method": "tools/call",\n  "params": { "name": "audit_profile", "arguments": { "url": "https://youtube.com/@mkbhd" } }\n}`
+        title: 'Scene 2 of 5 · The Cloud AI realizes it does NOT know @mkbhd’s views',
+        story: 'Claude Code sends your question up to <strong>Claude’s brain in the cloud</strong>. Claude thinks: <em>"I have no idea what views @mkbhd got this week — and Rule 11 says never guess!"</em> So instead of replying to you, Claude sends back a tiny order slip saying: <strong>"Please press the <span class="bk-code-inline">audit_profile</span> button for me."</strong>',
+        packet: 'Press audit_profile!',
+        activeBox: 'llm',
+        motionPath: 'M 410 78 L 696 78 L 410 92',
+        payload: `// Cloud AI replies with a structured tool request (NOT a chat message yet)\n{\n  "type": "tool_use",\n  "name": "audit_profile",\n  "input": { "url": "https://youtube.com/@mkbhd" }\n}`
       },
       {
-        explain: '<strong>Step 3 · MCP bridges to Electron Main Process:</strong> <span class="bk-code-inline">cde-mcp</span> sends an authenticated HTTP POST to <span class="bk-code-inline">127.0.0.1:&lt;port&gt;/tools/audit_profile</span>. Main Process runs YouTube RSS + <span class="bk-code-inline">computeChannelAudit()</span> and returns exact stats.',
-        payload: `// cde-mcp -> Electron httpApi.ts (127.0.0.1)\nPOST /tools/audit_profile   Authorization: Bearer <per-session-token>\n\n// Response JSON handed back to LLM\n{\n  "ok": true, "platform": "youtube", "sampleSize": 15,\n  "stats": { "views": { "median": 2100000 }, "outliers": [{ "title": "...", "multiplier": 3.4 }] },\n  "coverageNote": "Based on the 15 most recent public YouTube videos..."\n}`
+        title: 'Scene 3 of 5 · The walkie-talkie calls TheLy to fetch real YouTube data',
+        story: 'Claude Code forwards that order slip down the walkie-talkie (<span class="bk-code-inline">cde-mcp</span>), which rings <strong>TheLy’s Main Process</strong> (<span class="bk-code-inline">127.0.0.1</span>). TheLy fetches YouTube’s free RSS feed, calculates the exact <strong>median (2.1M)</strong> and <strong>top outlier (3.4×)</strong> in pure TypeScript, and sends those real numbers back up to Claude!',
+        packet: 'Real stats: 3.4x outlier',
+        activeBox: 'tools',
+        motionPath: 'M 410 218 L 134 218 L 696 218 L 134 218 L 410 218',
+        payload: `// cde-mcp -> TheLy Main Process (127.0.0.1 + Bearer token)\nPOST /tools/audit_profile\n\n// TheLy computes exact math in TypeScript and returns:\n{ "ok": true, "sampleSize": 15, "medianViews": 2100000, "topOutlier": "3.4x median" }`
       },
       {
-        explain: '<strong>Step 4 · Model chains a second tool:</strong> After reading the real outliers, the model calls <span class="bk-code-inline">suggest_ideas</span> with 3 outlier-inspired angles linked to the real URLs. Main Process writes an <span class="bk-code-inline">AgentChange</span> receipt and pushes a live <span class="bk-code-inline">PitchCard</span> to React!',
-        payload: `// 2nd tool call in same turn\n{\n  "name": "suggest_ideas",\n  "arguments": {\n    "pitches": [\n      { "title": "Why flagship phones plateaued", "referenceUrl": "https://youtube.com/watch?v=...", "referenceMetric": "3.4x median" }\n    ]\n  }\n}`
+        title: 'Scene 4 of 5 · Claude reads the real numbers and pops a PitchCard onto your screen',
+        story: 'Now Claude sees the real 3.4× outlier and decides to press a <strong>second button</strong>: <span class="bk-code-inline">suggest_ideas</span>. Again it travels through the walkie-talkie to TheLy’s SQLite database. TheLy saves an <strong>Undo receipt</strong> and pushes a live <strong>PitchCard</strong> straight into your chat UI!',
+        packet: 'Save 3 grounded pitches',
+        activeBox: 'ui',
+        motionPath: 'M 696 78 L 410 78 L 410 218 L 134 218 L 134 78',
+        payload: `// 2nd tool call in the same turn:\n{ "name": "suggest_ideas", "input": { "pitches": [{ "title": "...", "referenceMetric": "3.4x median" }] } }\n// SQLite writes AgentChange receipt -> emits live DbEvent -> React renders PitchCard!`
       },
       {
-        explain: '<strong>Step 5 · Final natural-language reply:</strong> The model has no more tool calls to make, outputs the grounded teardown starting with the exact coverage note, and the CLI streams token usage (<span class="bk-code-inline">input_tokens</span>, <span class="bk-code-inline">cache_read_input_tokens</span>, <span class="bk-code-inline">output_tokens</span>) to our Usage tracker.',
-        payload: `// Streamed final assistant message + usage\n"Based on the 15 most recent public YouTube videos (Nov 4 – Dec 15)...\n Top outlier: 3.4x median views. I've pitched 3 grounded angles above."\n\n// Usage: 11,420 in (8,900 cached) · 512 out tokens`
+        title: 'Scene 5 of 5 · Claude writes your final answer and the loop ends',
+        story: 'Claude has pressed every button it needed. Now it writes a clean, plain-English teardown starting with the exact sample size (<em>"Based on 15 recent videos…"</em>), streams the words back to TheLy, and reports the token count. <strong>Turn complete!</strong>',
+        packet: 'Final teardown reply',
+        activeBox: 'ui',
+        motionPath: 'M 696 90 L 410 90 L 134 90',
+        payload: `// Final assistant reply streamed to TheLy UI\n"Based on the 15 most recent public YouTube videos (Nov 4 – Dec 15)...\n Top outlier hit 3.4x median views. I pitched 3 angles above!"\n// Usage: 11,420 in (8,900 cached) · 512 out tokens`
       }
     ],
     direct: [
       {
-        explain: '<strong>Step 1 · Direct HTTPS Request #1:</strong> <span class="bk-code-inline">directApiProvider.ts</span> decrypts your API key from macOS Keychain and POSTs directly to Anthropic/OpenAI/Gemini with <span class="bk-code-inline">system</span> + 13 thread-scoped tools + Anthropic <span class="bk-code-inline">cache_control: ephemeral</span> breakpoints. No CLI harness overhead!',
-        payload: `POST https://api.anthropic.com/v1/messages\n{\n  "model": "claude-sonnet-5-5",\n  "system": [{ "type": "text", "text": "...", "cache_control": { "type": "ephemeral" } }],\n  "tools": [ /* 13 Ideas tools, last tool has cache_control: ephemeral */ ],\n  "messages": [{ "role": "user", "content": "Audit https://youtube.com/@mkbhd" }]\n}`
+        title: 'Scene 1 of 5 · You press Send — TheLy calls the Cloud AI directly!',
+        story: 'Look at what just disappeared: <strong>no Claude Code CLI and no walkie-talkie!</strong> Because you pasted an API key, TheLy itself unlocks your key from macOS Keychain and sends your prompt + 13 tool definitions <strong>straight over HTTPS</strong> to Anthropic/OpenAI/Gemini (~3× fewer tokens!).',
+        packet: 'Audit @mkbhd (HTTPS)',
+        activeBox: 'loop',
+        motionPath: 'M 128 80 L 406 80 L 690 80',
+        payload: `POST https://api.anthropic.com/v1/messages\n// Direct HTTPS call with 13 scoped tools + cache_control: ephemeral\n// Zero CLI harness overhead (~2,450 tokens instead of ~11,000!)`
       },
       {
-        explain: '<strong>Step 2 · Model returns <span class="bk-code-inline">tool_use</span> block:</strong> The JSON response contains a <span class="bk-code-inline">tool_use</span> block instead of finishing. Our <span class="bk-code-inline">for (step = 0; step &lt; 8)</span> loop detects it and continues.',
-        payload: `// Anthropic Response (step 0)\n{\n  "content": [\n    { "type": "tool_use", "id": "toolu_01", "name": "audit_profile", "input": { "url": "https://youtube.com/@mkbhd" } }\n  ],\n  "usage": { "input_tokens": 3100, "cache_creation_input_tokens": 2850, "output_tokens": 68 }\n}`
+        title: 'Scene 2 of 5 · The Cloud AI sends back a "Press audit_profile" slip',
+        story: 'Just like before, the AI refuses to guess @mkbhd’s stats. It responds to TheLy’s <span class="bk-code-inline">for (step &lt; 8)</span> loop with a JSON request asking TheLy to run <span class="bk-code-inline">audit_profile</span>.',
+        packet: 'Press audit_profile!',
+        activeBox: 'llm',
+        motionPath: 'M 690 92 L 406 92',
+        payload: `// Cloud response (Step 0)\n{ "content": [{ "type": "tool_use", "id": "toolu_01", "name": "audit_profile", "input": { "url": "https://youtube.com/@mkbhd" } }] }`
       },
       {
-        explain: '<strong>Step 3 · In-process execution:</strong> No HTTP hop needed! <span class="bk-code-inline">directApiProvider.ts</span> calls <span class="bk-code-inline">runNamedToolAsync(store, "audit_profile", ...)</span> directly in Node, appends a <span class="bk-code-inline">tool_result</span> block to <span class="bk-code-inline">messages[]</span>, and loops to step 1.',
-        payload: `// Appended to messages[] for HTTP Request #2\n{\n  "role": "user",\n  "content": [{\n    "type": "tool_result", "tool_use_id": "toolu_01",\n    "content": "{\\"ok\\":true,\\"stats\\":{\\"views\\":{\\"median\\":2100000}}}"\n  }]\n}`
+        title: 'Scene 3 of 5 · TheLy runs the tool right inside its own memory (zero hops!)',
+        story: 'Because the loop is <em>already</em> running inside TheLy, there is no walkie-talkie and no <span class="bk-code-inline">127.0.0.1</span> call. TheLy calls <span class="bk-code-inline">runNamedToolAsync()</span> directly in memory, fetches YouTube’s RSS feed, computes the exact median &amp; 3.4× outlier, and loops right back to the Cloud AI!',
+        packet: 'In-memory stats: 3.4x',
+        activeBox: 'tools',
+        motionPath: 'M 406 80 L 406 192 L 690 192 L 406 192 L 406 80',
+        payload: `// Direct in-process JS function call (no HTTP hop!)\nconst res = await runNamedToolAsync(store, 'audit_profile', { url });\n// Appends tool_result to messages[] and sends Request #2`
       },
       {
-        explain: '<strong>Step 4 · Request #2 hits Prompt Cache (90% off!):</strong> The model reads the 2,850-token prefix straight from Anthropic’s KV-cache (<span class="bk-code-inline">cache_read_input_tokens: 2850</span>) and emits <span class="bk-code-inline">suggest_ideas</span>. Main Process saves receipts &amp; pushes <span class="bk-code-inline">PitchCard</span> live to React.',
-        payload: `// Anthropic Response (step 1)\n{\n  "content": [{ "type": "tool_use", "id": "toolu_02", "name": "suggest_ideas", "input": { "pitches": [...] } }],\n  "usage": { "input_tokens": 420, "cache_read_input_tokens": 2850, "output_tokens": 240 }\n}`
+        title: 'Scene 4 of 5 · Cache Hit (90% off!) + AI pops a PitchCard onto your screen',
+        story: 'On Request #2, Anthropic reloads the system prompt + 13 tools from <strong>Prompt Cache at 10% cost</strong>! The AI calls <span class="bk-code-inline">suggest_ideas</span>, TheLy writes the Undo receipt to SQLite in-memory, and React immediately displays the clickable <strong>PitchCard</strong>.',
+        packet: '90% Cache Hit -> PitchCard!',
+        activeBox: 'ui',
+        motionPath: 'M 690 92 L 406 92 L 406 192 L 128 92',
+        payload: `// cache_read_input_tokens: 2,850 (billed at 0.1x!)\n// Calls suggest_ideas -> SQLite receipt -> PitchCard appears in chat`
       },
       {
-        explain: '<strong>Step 5 · Final text reply (loop exits):</strong> Request #3 hits the cache again, returns a pure <span class="bk-code-inline">text</span> block with zero <span class="bk-code-inline">tool_use</span> blocks, so the <span class="bk-code-inline">for</span> loop breaks and saves the assistant message + receipts + cached token breakdown.',
-        payload: `// Total turn usage across all 3 loop steps:\n// 4,480 in (5,700 cached reads across steps 2 & 3) · 620 out tokens\n// ~3x fewer total tokens than CLI mode because there is zero CLI harness!`
+        title: 'Scene 5 of 5 · Final teardown reply & loop exits cleanly',
+        story: 'Request #3 hits the Prompt Cache again, the AI returns pure text with no more tool calls, and TheLy’s <span class="bk-code-inline">for</span> loop stops. You get the exact same grounded teardown and Undo receipts — faster and using ~3× fewer tokens.',
+        packet: 'Final teardown reply',
+        activeBox: 'ui',
+        motionPath: 'M 690 92 L 406 92 L 128 92',
+        payload: `// Final text reply -> loop exits!\n// Total: 4,480 in (5,700 cached reads) · 620 out tokens`
       }
     ]
   };
@@ -1288,6 +1341,7 @@
     const wrap = document.getElementById('simDiagramWrap');
     if (!wrap) return;
 
+    const scene = SIM_DATA[simMode][simStep];
     const hi = 'var(--chart-1, #10b981)';
     const dimStroke = 'var(--border, rgba(255,255,255,0.18))';
     const dimArrow = 'var(--muted-foreground, #8e96a8)';
@@ -1295,116 +1349,117 @@
     const fg = 'var(--foreground, #eceef2)';
     const muted = 'var(--muted-foreground, #a1a1aa)';
 
-    const box = (x, y, w, h, title, sub1, sub2, active) => `
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${cardFill}"
+    const box = (x, y, w, h, title, sub1, active) => `
+      ${active ? `
+        <rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" rx="12" fill="none" stroke="${hi}" stroke-width="2" opacity="0.55">
+          <animate attributeName="opacity" values="0.2;0.75;0.2" dur="1.8s" repeatCount="indefinite" />
+        </rect>
+      ` : ''}
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${cardFill}"
         stroke="${active ? hi : dimStroke}" stroke-width="${active ? 2.2 : 1.2}" />
-      <text x="${x + w / 2}" y="${y + 24}" text-anchor="middle" fill="${fg}" font-size="11.5" font-weight="700">${title}</text>
-      <text x="${x + w / 2}" y="${y + 42}" text-anchor="middle" fill="${muted}" font-size="9.8">${sub1}</text>
-      ${sub2 ? `<text x="${x + w / 2}" y="${y + 57}" text-anchor="middle" fill="${muted}" font-size="9.3">${sub2}</text>` : ''}
+      <text x="${x + w / 2}" y="${y + 28}" text-anchor="middle" fill="${fg}" font-size="12" font-weight="700">${title}</text>
+      <text x="${x + w / 2}" y="${y + 47}" text-anchor="middle" fill="${muted}" font-size="10">${sub1}</text>
     `;
 
-    const wire = (d, active, dashed, labelX, labelY, labelText) => `
-      <path d="${d}" fill="none" stroke="${active ? hi : dimArrow}"
-        stroke-width="${active ? 2.4 : 1.3}" ${dashed ? 'stroke-dasharray="5 3"' : ''}
-        opacity="${active ? 1 : 0.45}" marker-end="url(#${active ? 'simArrHi' : 'simArrDim'})" />
-      ${labelText ? `<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${active ? fg : muted}" font-size="9.5" font-weight="${active ? 600 : 400}">${labelText}</text>` : ''}
+    const bgWire = (d, labelX, labelY, labelText) => `
+      <path d="${d}" fill="none" stroke="${dimArrow}" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.35" />
+      ${labelText ? `<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${muted}" font-size="9.5" opacity="0.8">${labelText}</text>` : ''}
     `;
 
-    const defs = `
-      <defs>
-        <marker id="simArrHi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="${hi}" />
-        </marker>
-        <marker id="simArrDim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="${dimArrow}" />
-        </marker>
-      </defs>
+    // Glowing moving packet + floating badge along the scene's active path!
+    const packetWidth = Math.max(106, scene.packet.length * 6.8 + 20);
+    const movingPacket = `
+      <path d="${scene.motionPath}" fill="none" stroke="${hi}" stroke-width="2.6" opacity="0.85" stroke-linecap="round" stroke-linejoin="round" />
+      <g>
+        <circle r="11" fill="${hi}" opacity="0.25">
+          <animate attributeName="r" values="8;14;8" dur="1.2s" repeatCount="indefinite" />
+        </circle>
+        <circle r="5.5" fill="${hi}" stroke="${cardFill}" stroke-width="1.5" />
+        <g transform="translate(${-packetWidth / 2}, -29)">
+          <rect width="${packetWidth}" height="20" rx="10" fill="${cardFill}" stroke="${hi}" stroke-width="1.4" />
+          <text x="${packetWidth / 2}" y="13.5" text-anchor="middle" fill="${fg}" font-size="10" font-weight="700">${scene.packet}</text>
+        </g>
+        <animateMotion dur="3.4s" repeatCount="indefinite" path="${scene.motionPath}" />
+      </g>
     `;
 
     if (simMode === 'mcp') {
-      // Active highlights per step (0..4) for CLI + MCP path
-      const nUi   = simStep === 0 || simStep === 3 || simStep === 4;
-      const nCli  = simStep === 0 || simStep === 1 || simStep === 3 || simStep === 4;
-      const nLlm  = simStep === 1 || simStep === 3 || simStep === 4;
-      const nMcp  = simStep === 0 || simStep === 1 || simStep === 2 || simStep === 3;
-      const nHttp = simStep === 2 || simStep === 3;
-      const nDb   = simStep === 2 || simStep === 3;
-
-      const wStart  = simStep === 0;
-      const wList   = simStep === 0 || simStep === 1 || simStep === 3;
-      const wLlm    = simStep === 1 || simStep === 3 || simStep === 4;
-      const wLocal  = simStep === 2 || simStep === 3;
-      const wDb     = simStep === 2 || simStep === 3;
-      const wReply  = simStep === 4;
-
       wrap.innerHTML = `
-        <svg class="bk-svg" viewBox="0 0 820 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CLI plus MCP Connection Diagram">
-          ${defs}
-          <!-- Process boundary: Electron Main + Renderer -->
+        <svg class="bk-svg" viewBox="0 0 820 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated CLI plus MCP story diagram">
           <rect x="10" y="10" width="248" height="258" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
-          <text x="24" y="29" fill="${muted}" font-size="10" font-weight="700">ELECTRON APP PROCESS</text>
+          <text x="24" y="28" fill="${muted}" font-size="10" font-weight="700">1. YOUR MAC · THELY APP</text>
 
-          <!-- Process boundary: Spawned Child Processes -->
-          <rect x="282" y="10" width="276" height="258" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
-          <text x="296" y="29" fill="${muted}" font-size="10" font-weight="700">SPAWNED CHILD PROCESSES</text>
+          <rect x="284" y="10" width="252" height="258" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
+          <text x="298" y="28" fill="${muted}" font-size="10" font-weight="700">2. BACKGROUND CLI + WALKIE-TALKIE</text>
 
-          <!-- Cloud boundary -->
-          <rect x="582" y="10" width="228" height="258" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
-          <text x="596" y="29" fill="${muted}" font-size="10" font-weight="700">EXTERNAL SERVICES</text>
+          <rect x="562" y="10" width="248" height="258" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
+          <text x="576" y="28" fill="${muted}" font-size="10" font-weight="700">3. THE INTERNET</text>
 
-          ${box(24, 44, 220, 68, 'TheLy UI + Main Service', 'ThreadView.tsx · service.ts', 'Builds prompt & streams replies', nUi)}
-          ${box(24, 184, 220, 72, 'Local HTTP API + SQLite', 'httpApi.ts (127.0.0.1) · sqliteStore', 'runNamedToolAsync · Undo · DbEvents', nHttp || nDb)}
+          ${bgWire('M 244 78 L 298 78', 271, 66, 'handoff')}
+          ${bgWire('M 522 78 L 578 78', 550, 66, 'HTTPS')}
+          ${bgWire('M 410 112 L 410 184', 462, 152, 'walkie-talkie')}
+          ${bgWire('M 298 218 L 244 218', 271, 206, '127.0.0.1')}
+          ${bgWire('M 134 184 L 134 112', 88, 152, 'live UI update')}
+          ${bgWire('M 244 232 L 578 232', 410, 250, 'YouTube RSS fetch')}
 
-          ${box(298, 44, 244, 68, 'Vendor CLI Harness', 'Claude Code / Codex / AGY', 'Owns ReAct loop & auth session', nCli)}
-          ${box(298, 184, 244, 72, 'cde-mcp (MCP Server)', 'electron/mcp/index.ts', '13 scoped tools · blocks make_pieces', nMcp)}
+          ${box(24, 46, 220, 66, 'You (TheLy Chat UI)', 'Where you type & see PitchCards', scene.activeBox === 'ui')}
+          ${box(24, 184, 220, 66, 'TheLy Tools & Database', 'SQLite · Undo · Math Engine', scene.activeBox === 'tools')}
+          ${box(298, 46, 224, 66, 'Claude / Codex / AGY CLI', 'Separate app running the loop', scene.activeBox === 'cli')}
+          ${box(298, 184, 224, 66, 'Walkie-Talkie (cde-mcp)', 'Lists 13 tools & relays orders', scene.activeBox === 'mcp')}
+          ${box(578, 46, 218, 66, 'Cloud AI Brain', 'Decides which button to press', scene.activeBox === 'llm')}
+          ${box(578, 184, 218, 66, 'YouTube / Social APIs', 'Real public views & posts', scene.activeBox === 'ext')}
 
-          ${box(598, 44, 196, 68, 'Cloud LLM API', 'Claude / GPT / Gemini', 'Emits tool_use JSON & prose', nLlm)}
-          ${box(598, 184, 196, 72, 'YouTube / Social APIs', 'Public RSS · ScrapeCreators', 'Called only by Main Process', simStep === 2)}
-
-          ${wire('M 244 72 L 296 72', wStart, false, 270, 64, 'spawn')}
-          ${wire('M 296 90 L 246 90', wReply, false, 270, 104, 'stream')}
-          ${wire('M 542 78 L 596 78', wLlm, false, 569, 69, 'HTTPS')}
-          ${wire('M 408 112 L 408 182', wList, true, 360, 151, 'stdio JSON-RPC')}
-          ${wire('M 432 182 L 432 114', wLocal, true, 480, 151, 'tool_result')}
-          ${wire('M 298 220 L 246 220', wLocal, true, 272, 209, '127.0.0.1')}
-          ${wire('M 134 184 L 134 114', simStep === 3 || simStep === 4, false, 94, 151, 'DbEvent UI')}
-          ${wire('M 244 242 L 288 242 L 288 264 L 596 264 L 596 244', simStep === 2, true, 440, 260, 'audit_profile HTTP fetch')}
+          ${movingPacket}
         </svg>
       `;
     } else {
-      // Active highlights per step (0..4) for Direct API path (no child processes!)
-      const nUi     = simStep === 0 || simStep === 3 || simStep === 4;
-      const nLoop   = true;
-      const nTools  = simStep === 2 || simStep === 3;
-      const nLlm    = simStep === 0 || simStep === 1 || simStep === 3 || simStep === 4;
-      const nExt    = simStep === 2;
-
       wrap.innerHTML = `
-        <svg class="bk-svg" viewBox="0 0 820 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Direct API Connection Diagram">
-          ${defs}
+        <svg class="bk-svg" viewBox="0 0 820 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated Direct API story diagram">
           <rect x="10" y="10" width="538" height="230" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
-          <text x="24" y="29" fill="${muted}" font-size="10" font-weight="700">ELECTRON APP PROCESS (SINGLE PROCESS — ZERO CHILD CLIs, ZERO LOCALHOST HOPS)</text>
+          <text x="24" y="28" fill="${muted}" font-size="10" font-weight="700">1. YOUR MAC · EVERYTHING INSIDE THELY (NO EXTRA APPS OR WALKIE-TALKIE!)</text>
 
           <rect x="572" y="10" width="238" height="230" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
-          <text x="586" y="29" fill="${muted}" font-size="10" font-weight="700">EXTERNAL HTTPS</text>
+          <text x="586" y="28" fill="${muted}" font-size="10" font-weight="700">2. THE INTERNET</text>
 
-          ${box(26, 46, 205, 70, 'React UI (Renderer)', 'ThreadView.tsx · PitchCard', 'Instant live updates via IPC', nUi)}
-          ${box(282, 46, 248, 70, 'directApiProvider.ts', 'Built-in fetch() ReAct Loop (max 8)', 'Keychain key + Prompt Cache', nLoop)}
-          ${box(282, 156, 248, 70, 'In-Process Tools + SQLite', 'runNamedToolAsync(store, ...)', 'Same receipts, Rule 4 & Undo', nTools)}
+          ${bgWire('M 230 80 L 284 80', 257, 68, 'instant')}
+          ${bgWire('M 528 80 L 588 80', 558, 68, 'HTTPS')}
+          ${bgWire('M 406 114 L 406 158', 462, 140, 'direct call')}
+          ${bgWire('M 528 192 L 588 192', 558, 180, 'RSS fetch')}
 
-          ${box(590, 46, 202, 70, 'Anthropic / OpenAI / Gemini', 'Messages / Chat / generateContent', '90% KV-cache hits on steps 2–8', nLlm)}
-          ${box(590, 156, 202, 70, 'YouTube / Social APIs', 'Public RSS · ScrapeCreators', 'SSRF-checked outbound fetch', nExt)}
+          ${box(24, 46, 206, 68, 'You (TheLy Chat UI)', 'Types prompt & sees PitchCards', scene.activeBox === 'ui')}
+          ${box(284, 46, 244, 68, 'TheLy’s Own Loop', 'directApiProvider.ts (max 8 steps)', scene.activeBox === 'loop')}
+          ${box(284, 158, 244, 68, 'TheLy Tools & Database', 'Runs in memory · Undo · Math', scene.activeBox === 'tools')}
+          ${box(588, 46, 206, 68, 'Cloud AI Brain', 'Anthropic / OpenAI / Gemini', scene.activeBox === 'llm')}
+          ${box(588, 158, 206, 68, 'YouTube / Social APIs', 'Real public views & posts', scene.activeBox === 'ext')}
 
-          ${wire('M 231 74 L 280 74', simStep === 0, false, 255, 65, 'IPC')}
-          ${wire('M 280 94 L 233 94', simStep === 4 || simStep === 3, false, 255, 108, 'live UI')}
-          ${wire('M 530 72 L 588 72', simStep === 0 || simStep === 3, false, 559, 63, 'POST')}
-          ${wire('M 588 94 L 532 94', simStep === 1 || simStep === 3 || simStep === 4, false, 559, 108, 'JSON')}
-          ${wire('M 392 116 L 392 154', simStep === 2 || simStep === 3, false, 344, 139, 'in-process call')}
-          ${wire('M 422 154 L 422 118', simStep === 2 || simStep === 3, false, 470, 139, 'tool_result')}
-          ${wire('M 530 191 L 588 191', simStep === 2, true, 559, 182, 'fetch')}
+          ${movingPacket}
         </svg>
       `;
     }
+  }
+
+  function stopAutoPlay() {
+    simPlaying = false;
+    if (simTimer) { clearInterval(simTimer); simTimer = null; }
+    const playBtn = document.getElementById('simPlayBtn');
+    if (playBtn) {
+      playBtn.textContent = '▶ Play Story';
+      playBtn.classList.add('is-active');
+    }
+  }
+
+  function startAutoPlay() {
+    simPlaying = true;
+    const playBtn = document.getElementById('simPlayBtn');
+    if (playBtn) {
+      playBtn.textContent = '⏸ Pause Story';
+      playBtn.classList.remove('is-active');
+    }
+    if (simTimer) clearInterval(simTimer);
+    simTimer = setInterval(() => {
+      simStep = (simStep + 1) % 5;
+      renderSim();
+    }, 4500);
   }
 
   function renderSim() {
@@ -1415,14 +1470,18 @@
     });
     renderSimDiagram();
     const item = SIM_DATA[simMode][simStep];
-    document.getElementById('simExplain').innerHTML = item.explain;
+    document.getElementById('simExplain').innerHTML =
+      `<div class="bk-callout-title">${item.title}</div><div>${item.story}</div>`;
     document.getElementById('simPayload').textContent = item.payload;
   }
 
-  document.getElementById('simModeMcp').addEventListener('click', () => { simMode = 'mcp'; renderSim(); });
-  document.getElementById('simModeDirect').addEventListener('click', () => { simMode = 'direct'; renderSim(); });
+  document.getElementById('simModeMcp').addEventListener('click', () => { simMode = 'mcp'; simStep = 0; renderSim(); });
+  document.getElementById('simModeDirect').addEventListener('click', () => { simMode = 'direct'; simStep = 0; renderSim(); });
+  document.getElementById('simPlayBtn').addEventListener('click', () => { if (simPlaying) stopAutoPlay(); else startAutoPlay(); });
+  document.getElementById('simPrevBtn').addEventListener('click', () => { stopAutoPlay(); simStep = (simStep + 4) % 5; renderSim(); });
+  document.getElementById('simNextBtn').addEventListener('click', () => { stopAutoPlay(); simStep = (simStep + 1) % 5; renderSim(); });
   document.querySelectorAll('[data-sim-step]').forEach((b) => {
-    b.addEventListener('click', () => { simStep = Number(b.dataset.simStep); renderSim(); });
+    b.addEventListener('click', () => { stopAutoPlay(); simStep = Number(b.dataset.simStep); renderSim(); });
   });
   renderSim();
 

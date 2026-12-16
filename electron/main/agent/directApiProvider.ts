@@ -4,6 +4,7 @@ import type { AgentProviderId } from '../../../src/domain/types';
 import { mcpToolsForThread, type McpToolDef } from '../../mcp/tools';
 import { serviceToday } from '../clock';
 import { runNamedToolAsync } from '../httpTools';
+import type { SocialIngestionService } from '../research/services/socialIngestionService';
 import { buildSystemPrompt } from './context';
 import type { ApiKeyStore } from './keyStore';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult, AgentTurnUsage } from './provider';
@@ -42,6 +43,7 @@ const TOOL_LABELS: Record<string, string> = {
   search_workspace: 'Searching workspace…',
   update_strategy: 'Updating strategy…',
   fetch_video_reference: 'Inspecting reference video…',
+  ingest_social_url: 'Analyzing social URL…',
 };
 
 type FetchLike = typeof fetch;
@@ -59,13 +61,14 @@ async function executeTool(
   args: Record<string, unknown>,
   changeIds: string[],
   onActivity?: AgentTurnRequest['onActivity'],
+  socialService?: SocialIngestionService,
 ): Promise<{ ok: boolean; result: unknown }> {
   if (name === 'make_pieces') {
     return { ok: false, result: 'make_pieces requires creator approval via propose_plan.' };
   }
   onActivity?.({ phase: 'tool', label: TOOL_LABELS[name] ?? `Running ${name}…` });
   try {
-    const res = await runNamedToolAsync(store, name, { ...args, thread, silent: true });
+    const res = await runNamedToolAsync(store, name, { ...args, thread, silent: true }, { socialService });
     if (res.change?.id) changeIds.push(res.change.id);
     return {
       ok: true,

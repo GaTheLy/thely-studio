@@ -349,6 +349,23 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
       required: ['url'],
     },
   },
+  ingest_social_url: {
+    description:
+      'Ingest and persist structured profile or post/Reel data from a TikTok or Instagram URL (profile or individual post/Reel), returning normalized metrics, captions/transcripts, provenance, and explicit missing-field reasons.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Public TikTok or Instagram profile or post/Reel URL.' },
+        requestedData: {
+          type: 'array',
+          items: { type: 'string', enum: ['profile', 'posts', 'metrics', 'captions'] },
+          description: 'Optional list of data dimensions to request (defaults to all).',
+        },
+        maxPosts: { type: 'number', description: 'Optional max posts to retrieve for profile URLs (1-30, default 15).' },
+      },
+      required: ['url'],
+    },
+  },
 };
 
 export const MCP_TOOLS: McpToolDef[] = AGENT_TOOLS.map((name) => ({
@@ -368,6 +385,7 @@ const IDEAS_THREAD_TOOLS = new Set<AgentToolName>([
   'search_workspace',
   'update_strategy',
   'fetch_video_reference',
+  'ingest_social_url',
 ]);
 
 const BOARD_THREAD_TOOLS = new Set<AgentToolName>([
@@ -382,6 +400,7 @@ const BOARD_THREAD_TOOLS = new Set<AgentToolName>([
   'search_workspace',
   'update_strategy',
   'fetch_video_reference',
+  'ingest_social_url',
 ]);
 
 const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
@@ -400,6 +419,7 @@ const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
   'get_analytics',
   'search_workspace',
   'fetch_video_reference',
+  'ingest_social_url',
 ]);
 
 /**

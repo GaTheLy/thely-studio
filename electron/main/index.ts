@@ -173,7 +173,7 @@ void app.whenReady().then(async () => {
   let httpApi: LocalHttpApi | null = null;
   const apiInfoPath = join(userData, 'api.json');
   try {
-    httpApi = await startLocalHttpApi(service.store, { apiInfoPath });
+    httpApi = await startLocalHttpApi(service.store, { apiInfoPath, socialService: service.socialService });
     const port = httpApi.port;
     service.setLocalApiStatusProvider(() => ({ running: true, port, toolCount: AGENT_TOOLS.length }));
   } catch (err) {

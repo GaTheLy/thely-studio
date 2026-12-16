@@ -51,7 +51,7 @@ export function QuickSwitcher({ open, onOpenChange }: { open: boolean; onOpenCha
       { id: 'nav-ideas', group: 'Navigate', label: 'Ideas', meta: 'Idea bank', onSelect: go('/ideas') },
       { id: 'nav-board', group: 'Navigate', label: 'Board', meta: 'Pipeline', onSelect: go('/board') },
       { id: 'nav-calendar', group: 'Navigate', label: 'Calendar', meta: 'Schedule', onSelect: go('/calendar') },
-      { id: 'nav-setup', group: 'Navigate', label: 'Workspace · Setup & AI Provider', meta: 'Settings', onSelect: go('/workspace/setup') },
+      { id: 'nav-setup', group: 'Navigate', label: 'Settings · AI Providers & Setup', meta: 'Settings', onSelect: go('/workspace/setup') },
       {
         id: 'nav-theme',
         group: 'Navigate',

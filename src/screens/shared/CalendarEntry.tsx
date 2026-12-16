@@ -86,14 +86,25 @@ export function CalendarEntry({
 
   if (variant === 'stack') {
     return (
-      <FormatTint {...common} dense>
-        <span className="flex min-w-0 items-center gap-1.5 font-mono">
+      <div
+        id={common.id}
+        role={common.role}
+        tabIndex={common.tabIndex}
+        draggable={common.draggable}
+        aria-label={common['aria-label']}
+        title={common.title}
+        onDragStart={common.onDragStart}
+        onClick={common.onClick}
+        onKeyDown={common.onKeyDown}
+        className="pressable group flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-control bg-raised px-2 py-1.5 text-left shadow-ring transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
           <FormatMarker family={family} hollow={!isPost} />
-          <span className="min-w-0 flex-1 truncate">{head}</span>
+          <span className="min-w-0 flex-1 truncate font-mono text-micro tabular-nums text-ink-3">{head}</span>
           {changed && <AgentCaret />}
         </span>
-        <span className="block truncate text-ink">{item.title}</span>
-      </FormatTint>
+        <span className="block truncate text-caption font-medium text-ink">{item.title}</span>
+      </div>
     );
   }
 

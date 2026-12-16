@@ -6,17 +6,26 @@ import { STAGES, type Db, type ISODate, type Output, type Piece, type Platform, 
 /** Published pieces leave the board this many days after their last post. */
 export const PUBLISHED_WINDOW_DAYS = 7;
 
+const lastPostDate = (p: Piece, outputs: Output[]) =>
+  outputs.filter((o) => o.pieceId === p.id && o.scheduledAt).map((o) => datePart(o.scheduledAt ?? '')).sort().pop() ?? p.targetDate ?? '';
+
 export function boardColumns(pieces: Piece[], outputs: Output[], today: ISODate): Record<Stage, Piece[]> {
   const cols = Object.fromEntries(STAGES.map((s) => [s, [] as Piece[]])) as Record<Stage, Piece[]>;
   const since = addDays(today, -PUBLISHED_WINDOW_DAYS);
-  const lastPost = (p: Piece) =>
-    outputs.filter((o) => o.pieceId === p.id && o.scheduledAt).map((o) => datePart(o.scheduledAt ?? '')).sort().pop() ?? p.targetDate ?? '';
   for (const p of pieces) {
-    if (p.stage === 'published' && lastPost(p) < since) continue;
+    if (p.stage === 'published' && lastPostDate(p, outputs) < since) continue;
     cols[p.stage].push(p);
   }
   for (const s of STAGES) cols[s].sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'));
   return cols;
+}
+
+/** Published pieces older than PUBLISHED_WINDOW_DAYS, newest first. */
+export function archivedPublished(pieces: Piece[], outputs: Output[], today: ISODate): Piece[] {
+  const since = addDays(today, -PUBLISHED_WINDOW_DAYS);
+  return pieces
+    .filter((p) => p.stage === 'published' && lastPostDate(p, outputs) < since)
+    .sort((a, b) => lastPostDate(b, outputs).localeCompare(lastPostDate(a, outputs)));
 }
 
 export type PieceTab = 'script' | 'draft' | 'shots' | 'photos' | 'edit' | 'publish' | 'research' | 'results';

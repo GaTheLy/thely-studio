@@ -1,11 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
-import { CalendarDays, Lightbulb, Moon, PanelLeftClose, Search, Settings, SlidersHorizontal, SquareKanban, Sun } from 'lucide-react';
+import { CalendarDays, Lightbulb, Moon, PanelLeftClose, Search, Settings, SquareKanban, Sun } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
 import { boardColumns } from '../domain/board';
 import { toMake } from '../domain/ideas';
 import { useDb, useToday } from '../hooks/useDb';
 import { useTheme } from '../hooks/useTheme';
-import { Kbd, TheLyLogo, Tooltip } from '../ui';
+import { Kbd, TheLyWordmark, Tooltip } from '../ui';
 
 function NavRow({ to, icon: Icon, label, count, onNavigate }: { to: string; icon: LucideIcon; label: string; count?: number; onNavigate?: () => void }) {
   return (
@@ -38,16 +38,10 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
 
   return (
     <nav aria-label="Main" className="flex h-full w-sidebar shrink-0 flex-col gap-3 border-r border-line bg-raised p-3 pb-2">
-      {/* Brand header: [Ga] TheLy + Hide sidebar (matches top-left open button) */}
+      {/* Brand header: [Ga] TheLy horizontal wordmark + Hide sidebar */}
       <div className="flex items-center gap-2 pt-0.5 pl-1">
-        <Link to="/ideas" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-0.5 pr-1 hover:opacity-90">
-          <TheLyLogo size={24} />
-          <div className="flex min-w-0 flex-col">
-            <span className="text-section leading-none tracking-tight text-ink">TheLy</span>
-            {db.data?.settings.studioName && (
-              <span className="truncate text-micro text-ink-3">{db.data.settings.studioName}</span>
-            )}
-          </div>
+        <Link to="/ideas" onClick={onNavigate} aria-label="TheLy home" className="flex min-w-0 flex-1 items-center rounded-control py-0.5 pr-1 hover:opacity-90">
+          <TheLyWordmark height={24} />
         </Link>
         <Tooltip content="Hide sidebar" side="bottom">
           <button type="button" onClick={onClose} aria-label="Hide sidebar" className={FOOTER_ICON_CLASS}>
@@ -70,17 +64,21 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
 
       {/* Primary navigation */}
       <div className="flex flex-col gap-0.5">
+        {db.data?.settings.studioName && (
+          <div className="truncate px-2.5 pt-1 pb-1.5 text-micro font-medium uppercase tracking-wider text-ink-4">
+            {db.data.settings.studioName}
+          </div>
+        )}
         <NavRow to="/ideas" icon={Lightbulb} label="Ideas" count={ideas} onNavigate={onNavigate} />
         <NavRow to="/board" icon={SquareKanban} label="Board" count={onBoard} onNavigate={onNavigate} />
         <NavRow to="/calendar" icon={CalendarDays} label="Calendar" onNavigate={onNavigate} />
-        <NavRow to="/workspace" icon={SlidersHorizontal} label="Workspace" onNavigate={onNavigate} />
       </div>
 
       {/* Ultra-minimal Orca-inspired bottom icon strip */}
       <div className="mt-auto flex items-center justify-between border-t border-line pt-2">
         <div className="flex items-center gap-1">
-          <Tooltip content="Workspace & AI setup" side="top">
-            <Link to="/workspace/setup" onClick={onNavigate} aria-label="Workspace & AI setup" className={FOOTER_ICON_CLASS}>
+          <Tooltip content="Settings" side="top">
+            <Link to="/workspace/setup" onClick={onNavigate} aria-label="Settings" className={FOOTER_ICON_CLASS}>
               <Settings size={15} strokeWidth={1.75} aria-hidden />
             </Link>
           </Tooltip>

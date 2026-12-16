@@ -13,7 +13,7 @@ export function ContentTab({ db }: { db: Db }) {
   const strategy = db.settings.strategy;
   const save = (patch: Partial<Strategy>) => update.mutate({ strategy: { ...strategy, ...patch } });
   return (
-    <div className="flex max-w-ideas flex-col gap-12">
+    <div className="flex w-full flex-col gap-12">
       <PillarsSection strategy={strategy} save={save} />
       <TopicsSection db={db} />
       <VoiceSection settings={db.settings} />

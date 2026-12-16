@@ -74,7 +74,7 @@ function applyPatches(db: Db, patches: Patch[]) {
   }
 }
 
-type DrizzleDb = BetterSQLite3Database<typeof schema>;
+export type DrizzleDb = BetterSQLite3Database<typeof schema>;
 
 function upsertRow(orm: DrizzleDb, table: TableName, id: ID, row: unknown) {
   const data = JSON.stringify(row);
@@ -284,6 +284,7 @@ function loadFullDb(orm: DrizzleDb): Db | undefined {
 }
 
 export interface SqliteStore extends Store {
+  readonly orm: DrizzleDb;
   getAgentSession(thread: string, provider: string): string | undefined;
   setAgentSession(thread: string, provider: string, sessionId: string): void;
   clearAgentSession(thread: string): void;
@@ -473,6 +474,7 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
   }
 
   return {
+    orm,
     read: () => db,
     reload,
     snapshot: () => structuredClone(db),

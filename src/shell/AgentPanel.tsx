@@ -40,7 +40,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <aside aria-label="Agent" className="flex h-full w-agent shrink-0 flex-col border-l border-line bg-surface">
+    <aside aria-label="Agent" className="flex h-full min-w-0 flex-1 flex-col border-l border-line bg-surface">
       <header className="flex items-center gap-2 border-b border-line py-2 pr-2 pl-4">
         <h2 className="text-section tracking-tight text-ink">Agent</h2>
         <DropdownMenu>

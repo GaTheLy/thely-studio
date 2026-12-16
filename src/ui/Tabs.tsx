@@ -1,4 +1,5 @@
 import { Lock } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
 
@@ -12,9 +13,11 @@ export interface TabItem {
   locked?: string;
 }
 
+const INDICATOR_SPRING = { type: 'spring' as const, stiffness: 520, damping: 38, mass: 0.6 };
+
 const tabClass = (current: boolean) =>
-  `-mb-px flex h-10 items-center justify-center gap-1.5 border-b-2 text-body touch:min-h-touch touch:min-w-touch touch:px-2 touch:shrink-0 touch:whitespace-nowrap ${
-    current ? 'border-ink text-ink' : 'border-transparent text-ink-2 hover:text-ink'
+  `relative -mb-px flex h-10 items-center justify-center gap-1.5 text-body transition-colors duration-150 touch:min-h-touch touch:min-w-touch touch:px-2 touch:shrink-0 touch:whitespace-nowrap ${
+    current ? 'text-ink' : 'text-ink-2 hover:text-ink'
   }`;
 
 function Label({ item }: { item: TabItem }) {
@@ -27,7 +30,8 @@ function Label({ item }: { item: TabItem }) {
 }
 
 /**
- * Underline tabs. With `to` on every item they are links (nav, one Tab stop each).
+ * Underline tabs with a sliding spring active indicator.
+ * With `to` on every item they are links (nav, one Tab stop each).
  * Otherwise they are an ARIA tablist: one Tab stop, arrows move between tabs.
  */
 export function Tabs({
@@ -45,20 +49,39 @@ export function Tabs({
   panel?: string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Stable across route swaps that share the same tab bar (e.g. /ideas <-> /ideas/finds).
+  const indicatorId = `tab-underline-${label}`;
 
   if (items.every((i) => i.to)) {
     return (
       <nav aria-label={label} className="flex gap-6 border-b border-line touch:w-max touch:min-w-full">
         {items.map((item) =>
           item.locked ? (
-            <span key={item.id} aria-disabled="true" title={item.locked} className="-mb-px flex h-10 touch:min-h-touch touch:shrink-0 touch:whitespace-nowrap cursor-not-allowed items-center gap-1.5 border-b-2 border-transparent text-body text-ink-4">
+            <span
+              key={item.id}
+              aria-disabled="true"
+              title={item.locked}
+              className="relative -mb-px flex h-10 touch:min-h-touch touch:shrink-0 touch:whitespace-nowrap cursor-not-allowed items-center gap-1.5 text-body text-ink-4"
+            >
               <Lock size={12} strokeWidth={2} aria-hidden />
               {item.label}
               <span className="sr-only">, {item.locked}</span>
             </span>
           ) : (
-            <NavLink key={item.id} to={item.to ?? ''} className={({ isActive }) => tabClass(isActive)}>
-              <Label item={item} />
+            <NavLink key={item.id} to={item.to ?? ''} end className={({ isActive }) => tabClass(isActive)}>
+              {({ isActive }) => (
+                <>
+                  <Label item={item} />
+                  {isActive && (
+                    <motion.span
+                      layoutId={indicatorId}
+                      transition={INDICATOR_SPRING}
+                      className="pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 bg-ink"
+                      aria-hidden="true"
+                    />
+                  )}
+                </>
+              )}
             </NavLink>
           ),
         )}
@@ -100,6 +123,14 @@ export function Tabs({
             className={tabClass(current)}
           >
             <Label item={item} />
+            {current && (
+              <motion.span
+                layoutId={indicatorId}
+                transition={INDICATOR_SPRING}
+                className="pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 bg-ink"
+                aria-hidden="true"
+              />
+            )}
           </button>
         );
       })}

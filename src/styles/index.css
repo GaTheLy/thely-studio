@@ -30,8 +30,7 @@
     pointer-events: none;
   }
   :focus-visible {
-    outline: 2px solid var(--color-cta);
-    outline-offset: 2px;
+    outline: none;
   }
 }
 

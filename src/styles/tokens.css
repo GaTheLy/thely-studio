@@ -103,7 +103,7 @@
   --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
   --shadow-card: inset 0 0 0 1px var(--color-line), 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-elevated: inset 0 0 0 1px var(--color-line-strong), 0 10px 28px -6px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
-  --shadow-selected: 0 0 0 1.5px var(--color-cta);
+  --shadow-selected: 0 0 0 1.5px var(--color-ink-3);
 
   /* Layout. Spacing stays Tailwind's 4 px multiplier: p-1 = 4 px, p-8 = 32 px. */
   --spacing-sidebar: 240px;

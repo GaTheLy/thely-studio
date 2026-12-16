@@ -10,7 +10,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   ProviderIcon,
   Tabs,
@@ -105,37 +104,25 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
         </span>
 
         <div className="ml-auto flex items-center gap-0.5 self-center">
-          {scope && (
-            <Tooltip content="New chat" side="bottom">
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={SquarePen}
-                aria-label="New chat"
-                disabled={working || !currentHasMessages}
-                onClick={handleNewChat}
-              />
-            </Tooltip>
-          )}
           <Tooltip content="Hide agent panel" side="left">
             <Button variant="ghost" size="sm" icon={PanelRightClose} aria-label="Hide agent panel" onClick={onClose} />
           </Tooltip>
         </div>
       </header>
 
-      {/* Multi-session switcher bar on Ideas and Board/Calendar */}
+      {/* Separate History switcher + New chat button on Ideas and Board/Calendar */}
       {scope && (
-        <div className="flex items-center justify-between gap-2 border-b border-line bg-bg/50 px-3 py-1.5">
+        <div className="flex items-center gap-1.5 border-b border-line bg-bg/50 px-3 py-1.5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="Switch chat session"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-control px-1.5 py-1 text-left text-caption text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+                aria-label="Chat history"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-control px-2 py-1 text-left text-caption text-ink-2 transition-colors hover:bg-hover hover:text-ink"
               >
                 <History size={13} strokeWidth={1.75} className="shrink-0 text-ink-3" aria-hidden />
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                  {activeSession ? activeSession.title : 'New chat'}
+                  {activeSession ? activeSession.title : 'History'}
                 </span>
                 {sessions.length > 0 && (
                   <span className="shrink-0 font-mono text-micro tabular-nums text-ink-4">
@@ -146,13 +133,6 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem onSelect={handleNewChat} disabled={!currentHasMessages}>
-                <span className="flex items-center gap-2 font-medium text-cta">
-                  <SquarePen size={13} strokeWidth={2} aria-hidden />
-                  <span>New {scope === 'ideas' ? 'Ideas' : 'Board & Calendar'} chat</span>
-                </span>
-              </DropdownMenuItem>
-              {sessions.length > 0 && <DropdownMenuSeparator />}
               {sessions.length === 0 ? (
                 <div className="px-2.5 py-2 text-caption text-ink-3">No past chats yet.</div>
               ) : (
@@ -171,7 +151,7 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
                             {dateTag}{dateTag ? ' · ' : ''}{s.messageCount} {s.messageCount === 1 ? 'msg' : 'msgs'}
                           </span>
                         </div>
-                        {isCurrent && <Check size={13} strokeWidth={2} className="shrink-0 text-cta" aria-hidden />}
+                        {isCurrent && <Check size={13} strokeWidth={2} className="shrink-0 text-ink" aria-hidden />}
                         <button
                           type="button"
                           aria-label={`Delete chat "${s.title}"`}
@@ -191,6 +171,16 @@ export function AgentPanel({ onClose }: { onClose: () => void }) {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <button
+            type="button"
+            disabled={working || !currentHasMessages}
+            onClick={handleNewChat}
+            className="pressable inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control bg-surface px-2.5 py-1 text-caption font-medium text-ink shadow-ring transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
+          >
+            <SquarePen size={12} strokeWidth={1.75} aria-hidden />
+            <span>New chat</span>
+          </button>
         </div>
       )}
 

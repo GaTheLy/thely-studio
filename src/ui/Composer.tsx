@@ -36,7 +36,7 @@ export function Composer({
     setText('');
   };
   return (
-    <div className="flex flex-col gap-2 rounded-card bg-surface p-3 shadow-ring-strong transition-shadow has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-cta">
+    <div className="flex flex-col gap-2 rounded-card bg-surface p-3 shadow-ring-strong transition-shadow focus-within:ring-1 focus-within:ring-ink-3">
       <textarea
         aria-label="Message the agent"
         autoFocus={initialText !== ''}

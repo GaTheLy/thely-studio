@@ -724,6 +724,8 @@
         <button type="button" class="bk-btn" data-sim-step="4">Step 5 · Final Reply</button>
       </div>
 
+      <div class="bk-svg-wrap" id="simDiagramWrap"></div>
+
       <div class="bk-callout is-blue" id="simExplain"></div>
       <pre class="bk-pre" id="simPayload"></pre>
     </div>
@@ -1282,12 +1284,136 @@
     ]
   };
 
+  function renderSimDiagram() {
+    const wrap = document.getElementById('simDiagramWrap');
+    if (!wrap) return;
+
+    const hi = 'var(--chart-1, #10b981)';
+    const dimStroke = 'var(--border, rgba(255,255,255,0.18))';
+    const dimArrow = 'var(--muted-foreground, #8e96a8)';
+    const cardFill = 'var(--card, #14161c)';
+    const fg = 'var(--foreground, #eceef2)';
+    const muted = 'var(--muted-foreground, #a1a1aa)';
+
+    const box = (x, y, w, h, title, sub1, sub2, active) => `
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${cardFill}"
+        stroke="${active ? hi : dimStroke}" stroke-width="${active ? 2.2 : 1.2}" />
+      <text x="${x + w / 2}" y="${y + 24}" text-anchor="middle" fill="${fg}" font-size="11.5" font-weight="700">${title}</text>
+      <text x="${x + w / 2}" y="${y + 42}" text-anchor="middle" fill="${muted}" font-size="9.8">${sub1}</text>
+      ${sub2 ? `<text x="${x + w / 2}" y="${y + 57}" text-anchor="middle" fill="${muted}" font-size="9.3">${sub2}</text>` : ''}
+    `;
+
+    const wire = (d, active, dashed, labelX, labelY, labelText) => `
+      <path d="${d}" fill="none" stroke="${active ? hi : dimArrow}"
+        stroke-width="${active ? 2.4 : 1.3}" ${dashed ? 'stroke-dasharray="5 3"' : ''}
+        opacity="${active ? 1 : 0.45}" marker-end="url(#${active ? 'simArrHi' : 'simArrDim'})" />
+      ${labelText ? `<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${active ? fg : muted}" font-size="9.5" font-weight="${active ? 600 : 400}">${labelText}</text>` : ''}
+    `;
+
+    const defs = `
+      <defs>
+        <marker id="simArrHi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="${hi}" />
+        </marker>
+        <marker id="simArrDim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="${dimArrow}" />
+        </marker>
+      </defs>
+    `;
+
+    if (simMode === 'mcp') {
+      // Active highlights per step (0..4) for CLI + MCP path
+      const nUi   = simStep === 0 || simStep === 3 || simStep === 4;
+      const nCli  = simStep === 0 || simStep === 1 || simStep === 3 || simStep === 4;
+      const nLlm  = simStep === 1 || simStep === 3 || simStep === 4;
+      const nMcp  = simStep === 0 || simStep === 1 || simStep === 2 || simStep === 3;
+      const nHttp = simStep === 2 || simStep === 3;
+      const nDb   = simStep === 2 || simStep === 3;
+
+      const wStart  = simStep === 0;
+      const wList   = simStep === 0 || simStep === 1 || simStep === 3;
+      const wLlm    = simStep === 1 || simStep === 3 || simStep === 4;
+      const wLocal  = simStep === 2 || simStep === 3;
+      const wDb     = simStep === 2 || simStep === 3;
+      const wReply  = simStep === 4;
+
+      wrap.innerHTML = `
+        <svg class="bk-svg" viewBox="0 0 820 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CLI plus MCP Connection Diagram">
+          ${defs}
+          <!-- Process boundary: Electron Main + Renderer -->
+          <rect x="10" y="10" width="248" height="258" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
+          <text x="24" y="29" fill="${muted}" font-size="10" font-weight="700">ELECTRON APP PROCESS</text>
+
+          <!-- Process boundary: Spawned Child Processes -->
+          <rect x="282" y="10" width="276" height="258" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
+          <text x="296" y="29" fill="${muted}" font-size="10" font-weight="700">SPAWNED CHILD PROCESSES</text>
+
+          <!-- Cloud boundary -->
+          <rect x="582" y="10" width="228" height="258" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
+          <text x="596" y="29" fill="${muted}" font-size="10" font-weight="700">EXTERNAL SERVICES</text>
+
+          ${box(24, 44, 220, 68, 'TheLy UI + Main Service', 'ThreadView.tsx · service.ts', 'Builds prompt & streams replies', nUi)}
+          ${box(24, 184, 220, 72, 'Local HTTP API + SQLite', 'httpApi.ts (127.0.0.1) · sqliteStore', 'runNamedToolAsync · Undo · DbEvents', nHttp || nDb)}
+
+          ${box(298, 44, 244, 68, 'Vendor CLI Harness', 'Claude Code / Codex / AGY', 'Owns ReAct loop & auth session', nCli)}
+          ${box(298, 184, 244, 72, 'cde-mcp (MCP Server)', 'electron/mcp/index.ts', '13 scoped tools · blocks make_pieces', nMcp)}
+
+          ${box(598, 44, 196, 68, 'Cloud LLM API', 'Claude / GPT / Gemini', 'Emits tool_use JSON & prose', nLlm)}
+          ${box(598, 184, 196, 72, 'YouTube / Social APIs', 'Public RSS · ScrapeCreators', 'Called only by Main Process', simStep === 2)}
+
+          ${wire('M 244 72 L 296 72', wStart, false, 270, 64, 'spawn')}
+          ${wire('M 296 90 L 246 90', wReply, false, 270, 104, 'stream')}
+          ${wire('M 542 78 L 596 78', wLlm, false, 569, 69, 'HTTPS')}
+          ${wire('M 408 112 L 408 182', wList, true, 360, 151, 'stdio JSON-RPC')}
+          ${wire('M 432 182 L 432 114', wLocal, true, 480, 151, 'tool_result')}
+          ${wire('M 298 220 L 246 220', wLocal, true, 272, 209, '127.0.0.1')}
+          ${wire('M 134 184 L 134 114', simStep === 3 || simStep === 4, false, 94, 151, 'DbEvent UI')}
+          ${wire('M 244 242 L 288 242 L 288 264 L 596 264 L 596 244', simStep === 2, true, 440, 260, 'audit_profile HTTP fetch')}
+        </svg>
+      `;
+    } else {
+      // Active highlights per step (0..4) for Direct API path (no child processes!)
+      const nUi     = simStep === 0 || simStep === 3 || simStep === 4;
+      const nLoop   = true;
+      const nTools  = simStep === 2 || simStep === 3;
+      const nLlm    = simStep === 0 || simStep === 1 || simStep === 3 || simStep === 4;
+      const nExt    = simStep === 2;
+
+      wrap.innerHTML = `
+        <svg class="bk-svg" viewBox="0 0 820 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Direct API Connection Diagram">
+          ${defs}
+          <rect x="10" y="10" width="538" height="230" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
+          <text x="24" y="29" fill="${muted}" font-size="10" font-weight="700">ELECTRON APP PROCESS (SINGLE PROCESS — ZERO CHILD CLIs, ZERO LOCALHOST HOPS)</text>
+
+          <rect x="572" y="10" width="238" height="230" rx="12" fill="none" stroke="${dimStroke}" stroke-dasharray="5 4" />
+          <text x="586" y="29" fill="${muted}" font-size="10" font-weight="700">EXTERNAL HTTPS</text>
+
+          ${box(26, 46, 205, 70, 'React UI (Renderer)', 'ThreadView.tsx · PitchCard', 'Instant live updates via IPC', nUi)}
+          ${box(282, 46, 248, 70, 'directApiProvider.ts', 'Built-in fetch() ReAct Loop (max 8)', 'Keychain key + Prompt Cache', nLoop)}
+          ${box(282, 156, 248, 70, 'In-Process Tools + SQLite', 'runNamedToolAsync(store, ...)', 'Same receipts, Rule 4 & Undo', nTools)}
+
+          ${box(590, 46, 202, 70, 'Anthropic / OpenAI / Gemini', 'Messages / Chat / generateContent', '90% KV-cache hits on steps 2–8', nLlm)}
+          ${box(590, 156, 202, 70, 'YouTube / Social APIs', 'Public RSS · ScrapeCreators', 'SSRF-checked outbound fetch', nExt)}
+
+          ${wire('M 231 74 L 280 74', simStep === 0, false, 255, 65, 'IPC')}
+          ${wire('M 280 94 L 233 94', simStep === 4 || simStep === 3, false, 255, 108, 'live UI')}
+          ${wire('M 530 72 L 588 72', simStep === 0 || simStep === 3, false, 559, 63, 'POST')}
+          ${wire('M 588 94 L 532 94', simStep === 1 || simStep === 3 || simStep === 4, false, 559, 108, 'JSON')}
+          ${wire('M 392 116 L 392 154', simStep === 2 || simStep === 3, false, 344, 139, 'in-process call')}
+          ${wire('M 422 154 L 422 118', simStep === 2 || simStep === 3, false, 470, 139, 'tool_result')}
+          ${wire('M 530 191 L 588 191', simStep === 2, true, 559, 182, 'fetch')}
+        </svg>
+      `;
+    }
+  }
+
   function renderSim() {
     document.getElementById('simModeMcp').classList.toggle('is-active', simMode === 'mcp');
     document.getElementById('simModeDirect').classList.toggle('is-active', simMode === 'direct');
     document.querySelectorAll('[data-sim-step]').forEach((b) => {
       b.classList.toggle('is-active', Number(b.dataset.simStep) === simStep);
     });
+    renderSimDiagram();
     const item = SIM_DATA[simMode][simStep];
     document.getElementById('simExplain').innerHTML = item.explain;
     document.getElementById('simPayload').textContent = item.payload;

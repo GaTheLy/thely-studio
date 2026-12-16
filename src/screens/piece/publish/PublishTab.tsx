@@ -32,7 +32,7 @@ export function PublishTab({ db, piece }: { db: Db; piece: Piece }) {
   const onError = (e: Error) => setError(e.message);
 
   return (
-    <div className="flex max-w-doc flex-col gap-8">
+    <div className="flex w-full flex-col gap-8">
       <Banner icon={BellRing}>TheLy doesn't post for you. At each time your phone gets a reminder with the video and caption ready to copy.</Banner>
 
       {problems.map((p) => {
@@ -48,7 +48,7 @@ export function PublishTab({ db, piece }: { db: Db; piece: Piece }) {
       {error && <Text variant="small" tone="secondary">{error}</Text>}
 
       {outputs.length === 0 ? <EmptyState>This piece has no posts yet.</EmptyState> : (
-        <div className="flex flex-col gap-4">
+        <div className={`grid grid-cols-1 gap-4 ${outputs.length > 1 ? '@4xl:grid-cols-2' : ''}`}>
           {outputs.map((o) => <OutputCard key={o.id} db={db} piece={piece} output={o} changed={marks.has(o.id)} />)}
         </div>
       )}

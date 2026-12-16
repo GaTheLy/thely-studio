@@ -68,7 +68,7 @@ export function EditTab({ db, piece }: { db: Db; piece: Piece }) {
 
   return (
     <div className="flex flex-col gap-8 @5xl:flex-row @5xl:items-start">
-      <div className="flex min-w-0 max-w-doc flex-1 flex-col gap-10">
+      <div className="flex min-w-0 flex-1 flex-col gap-10">
         {slip && <SlipPanel key={slip.id} slip={slip} />}
 
         <Section title="B-roll">

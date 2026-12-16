@@ -6,25 +6,14 @@ import { promisify } from 'node:util';
 import type { AgentActivity, AgentStatus } from '../../../src/api/types';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
+import { findCliExecutable, needsWindowsShell, withExtraPath } from '../platform';
 import { activityForTool } from './activity';
 import { buildSystemPrompt } from './context';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
-/** Resolves the `codex` CLI binary even when CDE is launched from Finder. */
+/** Resolves the `codex` CLI binary across macOS, Windows, and Linux. */
 export function findCodexExecutable(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const pathDirs = (env['PATH'] ?? '').split(':').filter(Boolean);
-  const home = homedir();
-  const candidates = [
-    ...pathDirs.map((d) => join(d, 'codex')),
-    join(home, '.local', 'bin', 'codex'),
-    '/opt/homebrew/bin/codex',
-    '/usr/local/bin/codex',
-    join(home, '.npm-global', 'bin', 'codex'),
-  ];
-  for (const p of candidates) {
-    if (existsSync(p)) return p;
-  }
-  return undefined;
+  return findCliExecutable('codex', { env });
 }
 
 const execFileAsync = promisify(execFile);
@@ -42,6 +31,7 @@ async function checkCodexCliLoggedIn(codexPath: string): Promise<boolean> {
     const { stdout, stderr } = await execFileAsync(codexPath, ['login', 'status'], {
       env: buildCodexEnv(),
       timeout: 4_000,
+      shell: needsWindowsShell(codexPath),
     });
     const combined = `${stdout}\n${stderr}`;
     if (/not logged in|logged out/i.test(combined)) return false;
@@ -62,10 +52,7 @@ export interface BuildCodexArgsParams {
 }
 
 export function buildCodexEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const home = homedir();
-  const extra = [join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', join(home, '.npm-global', 'bin')];
-  const current = (baseEnv['PATH'] ?? '').split(':').filter(Boolean);
-  return { ...baseEnv, PATH: [...new Set([...current, ...extra])].join(':') };
+  return withExtraPath(baseEnv);
 }
 
 /** Pure CLI argument builder for `codex exec --json` (unit-tested for isolation and MCP wiring). */
@@ -238,6 +225,7 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
           cwd: opts.workspaceDir,
           stdio: ['ignore', 'pipe', 'pipe'],
           env: buildCodexEnv(),
+          shell: needsWindowsShell(codexPath),
         });
 
         const onAbort = () => child.kill('SIGTERM');

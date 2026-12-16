@@ -2,7 +2,7 @@ import { Check, ChevronDown, ChevronRight, Loader2, RotateCw, Sparkles } from 'l
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDay, timePart } from '../../domain/dates';
-import { useAgentActivity, useAgentState, useDb, useSendMessage, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
+import { useAgentActivity, useAgentState, useDb, useSendMessage, useSocialKeyStatus, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
 import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
 import { Banner, Button, Composer, Message, MessageTime, PlatformIcon, Receipt, ReceiptList, Skeleton, Text, type Voice } from '../../ui';
 import { RemixVideoDock } from '../../screens/ideas/RemixVideoSheet';
@@ -116,6 +116,8 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   const undo = useUndoChange();
   const choose = useChooseOption();
   const stop = useStopAgent();
+  const socialStatus = useSocialKeyStatus();
+  const hasSocialKey = Boolean(socialStatus.data?.hasKey);
   const link = useChangeLink();
   const [error, setError] = useState<string>();
   const [dismissedPickerId, setDismissedPickerId] = useState<string>();
@@ -310,8 +312,12 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                     className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption font-medium text-ink-2 shadow-ring transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                   >
                     <PlatformIcon platform="youtube" size={13} />
-                    <PlatformIcon platform="tiktok" size={12} />
-                    <PlatformIcon platform="instagram" size={12} />
+                    {hasSocialKey && (
+                      <>
+                        <PlatformIcon platform="tiktok" size={12} />
+                        <PlatformIcon platform="instagram" size={12} />
+                      </>
+                    )}
                     <span>Remix video</span>
                   </button>
                   <button
@@ -321,8 +327,12 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                     className="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-chip bg-raised px-2.5 py-1 text-caption font-medium text-ink-2 shadow-ring transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                   >
                     <PlatformIcon platform="youtube" size={13} />
-                    <PlatformIcon platform="tiktok" size={12} />
-                    <PlatformIcon platform="instagram" size={12} />
+                    {hasSocialKey && (
+                      <>
+                        <PlatformIcon platform="tiktok" size={12} />
+                        <PlatformIcon platform="instagram" size={12} />
+                      </>
+                    )}
                     <span>Audit Profile</span>
                   </button>
                 </div>

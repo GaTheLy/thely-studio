@@ -2,9 +2,8 @@ import { Moon, Sun } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { changesToday } from '../domain/changes';
 import { timePart } from '../domain/dates';
-import type { AgentProviderId } from '../domain/types';
-import { AGENT_TOOLS, providerLabel } from '../domain/workspace';
-import { useAgentStatus, useDb, useToday, useUndoChange } from '../hooks/useDb';
+import { AGENT_PROVIDERS, AGENT_TOOLS } from '../domain/workspace';
+import { useAllProviderStatuses, useDb, useToday, useUndoChange } from '../hooks/useDb';
 import { useTheme } from '../hooks/useTheme';
 import { AgentCaret, Banner, EmptyState, ProviderIcon, Receipt, ReceiptList, Sheet } from '../ui';
 import { aggregateProviderUsage, formatTokens, UsagePopover } from './UsagePopover';
@@ -12,7 +11,7 @@ import { useChangeLink } from './useChangeLink';
 
 export function StatusBar() {
   const db = useDb();
-  const agentStatus = useAgentStatus();
+  const allStatuses = useAllProviderStatuses();
   const today = useToday();
   const undo = useUndoChange();
   const link = useChangeLink();
@@ -26,16 +25,14 @@ export function StatusBar() {
   const lastResearch = checkedToday ?? latestFind;
   const sync = db.data?.settings.phone.lastSync;
 
-  const activeProvider: AgentProviderId = db.data?.settings.agent.provider ?? 'claude';
-  const realStatus = agentStatus.data && agentStatus.data.provider === activeProvider ? agentStatus.data : undefined;
-  const signedIn = realStatus ? realStatus.signedIn : db.data?.settings.agent.signedIn !== false;
-  const providerName = providerLabel(activeProvider);
-  const modeLabel =
-    db.data?.settings.agent.mode === 'api-key'
-      ? 'API key'
-      : activeProvider === 'claude'
-        ? 'CLI plan'
-        : 'ready';
+  const configuredProviders = useMemo(() => {
+    const statuses = allStatuses.data;
+    if (!statuses) return [];
+    return AGENT_PROVIDERS.filter((p) => {
+      const st = statuses[p.id];
+      return Boolean(st?.cli.signedIn || st?.apiKey.hasKey);
+    });
+  }, [allStatuses.data]);
 
   const usageSummary = useMemo(() => (db.data ? aggregateProviderUsage(db.data, today) : null), [db.data, today]);
 
@@ -51,13 +48,29 @@ export function StatusBar() {
             trigger={
               <button
                 type="button"
-                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-tag px-1.5 py-0.5 text-ink transition-colors hover:bg-hover"
+                className="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-tag px-1.5 py-0.5 text-ink transition-colors hover:bg-hover"
               >
-                <ProviderIcon provider={activeProvider} size={12} />
-                <span className={`size-1.5 rounded-full ${!signedIn ? 'bg-ink-4' : 'bg-ok'}`} aria-hidden />
-                <span>{!signedIn ? `${providerName} · setup` : `${providerName} · ${modeLabel}`}</span>
+                {configuredProviders.length > 0 ? (
+                  <span className="flex items-center gap-2.5">
+                    {configuredProviders.map((p) => (
+                      <span key={p.id} className="inline-flex items-center gap-1.5">
+                        <ProviderIcon provider={p.id} size={12} />
+                        <span className="size-1.5 rounded-full bg-ok" aria-hidden />
+                        <span>{p.shortLabel}</span>
+                        <span className="text-ink-3">· configured</span>
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-ink-3">
+                    <span className="size-1.5 rounded-full bg-ink-4" aria-hidden />
+                    <span>{allStatuses.isLoading ? 'Checking AI…' : 'No AI configured'}</span>
+                  </span>
+                )}
                 {usageSummary && usageSummary.totalToday > 0 && (
-                  <span className="hidden text-ink-3 sm:inline">· {formatTokens(usageSummary.totalToday)} today</span>
+                  <span className="hidden text-ink-3 sm:inline">
+                    · {formatTokens(usageSummary.totalTodayIn)} in / {formatTokens(usageSummary.totalTodayOut)} out
+                  </span>
                 )}
               </button>
             }

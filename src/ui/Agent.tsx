@@ -1,5 +1,5 @@
-import { ChevronUp } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from './Button';
 
@@ -85,9 +85,46 @@ export function Receipt({ title, tool, detail, undone, onUndo, onOpen, selected,
   );
 }
 
-/** Receipts grouped in one card, separated by hairlines. */
-export function ReceiptList({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col divide-y divide-line rounded-card bg-surface shadow-ring">{children}</div>;
+/** Receipts grouped in one card, separated by hairlines. Pass `summary` to make it collapsible (collapsed by default). */
+export function ReceiptList({
+  children,
+  summary,
+  defaultExpanded = true,
+  forceExpanded = false,
+}: {
+  children: ReactNode;
+  summary?: string;
+  defaultExpanded?: boolean;
+  forceExpanded?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultExpanded);
+  const expanded = forceExpanded || open;
+
+  if (!summary) {
+    return <div className="flex flex-col divide-y divide-line rounded-card bg-surface shadow-ring">{children}</div>;
+  }
+
+  return (
+    <div className="overflow-hidden rounded-card bg-surface shadow-ring">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-raised"
+      >
+        {expanded ? (
+          <ChevronDown size={13} className="shrink-0 text-ink-3" aria-hidden />
+        ) : (
+          <ChevronRight size={13} className="shrink-0 text-ink-3" aria-hidden />
+        )}
+        <AgentCaret />
+        <span className="min-w-0 flex-1 truncate text-caption font-medium text-ink-2">{summary}</span>
+      </button>
+      {expanded && (
+        <div className="flex flex-col divide-y divide-line border-t border-line">{children}</div>
+      )}
+    </div>
+  );
 }
 
 /** Proposed text the user accepts or dismisses. Nothing else moves. */

@@ -358,3 +358,5 @@ export const useClearSocialApiKey = () => {
     },
   });
 };
+export const useTestSocialApiConnection = () =>
+  useMutation({ mutationFn: () => api.testSocialApiConnection() });

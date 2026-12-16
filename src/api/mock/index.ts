@@ -46,6 +46,7 @@ export interface MockOptions {
   getSocialKeyStatus?: () => Promise<SocialKeyStatus>;
   saveSocialApiKey?: (apiKey: string) => Promise<SocialKeyStatus>;
   clearSocialApiKey?: () => Promise<void>;
+  testSocialApiConnection?: () => Promise<ConnectionTestResult>;
   /** Optional native folder picker override (Electron main process). */
   chooseFolder?: CdeApi['chooseFolder'];
   /** Optional native media file picker override (Electron main process). */
@@ -460,6 +461,10 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     }),
     clearSocialApiKey: delayed(async (): Promise<void> => {
       if (opts.clearSocialApiKey) return opts.clearSocialApiKey();
+    }),
+    testSocialApiConnection: delayed(async (): Promise<ConnectionTestResult> => {
+      if (opts.testSocialApiConnection) return opts.testSocialApiConnection();
+      return { ok: true, detail: 'Demo mode connected (ScrapeCreators).' };
     }),
     getPhoneSyncStatus: delayed(async (): Promise<PhoneSyncStatus> => {
       if (opts.getPhoneSyncStatus) return opts.getPhoneSyncStatus();

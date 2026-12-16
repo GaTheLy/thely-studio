@@ -12,7 +12,7 @@ import type { AgentProvider } from './agent/provider';
 import { createProviderRegistry, type ProviderRegistry } from './agent/registry';
 import { serviceNow, serviceToday } from './clock';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
-import { createScrapeCreatorsProvider } from './research/connectors/providers/scrapeCreatorsProvider';
+import { createScrapeCreatorsProvider, testScrapeCreatorsKey } from './research/connectors/providers/scrapeCreatorsProvider';
 import { createTikTokOembedProvider } from './research/connectors/providers/tiktokOembedProvider';
 import { createSocialProviderRegistry } from './research/connectors/registry';
 import { createSocialRepository } from './research/repositories/socialRepository';
@@ -265,6 +265,8 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     },
     saveSocialApiKey: async (apiKey: string): Promise<SocialKeyStatus> => {
       if (!keyStore) throw new Error('Keychain storage is only available in the Mac app.');
+      const check = await testScrapeCreatorsKey(apiKey);
+      if (!check.ok) throw new Error(check.detail);
       keyStore.setSocialKey(apiKey);
       return {
         provider: 'scrapecreators',
@@ -275,6 +277,12 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     },
     clearSocialApiKey: async (): Promise<void> => {
       keyStore?.deleteSocialKey();
+    },
+    testSocialApiConnection: async (): Promise<ConnectionTestResult> => {
+      const key = keyStore?.getSocialKey();
+      if (!key) return { ok: false, detail: 'No ScrapeCreators API key saved yet.' };
+      const res = await testScrapeCreatorsKey(key);
+      return { ok: res.ok, detail: res.detail };
     },
   });
 

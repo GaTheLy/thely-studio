@@ -275,6 +275,7 @@ export interface CdeApi {
   getSocialKeyStatus(): Promise<SocialKeyStatus>;
   saveSocialApiKey(apiKey: string): Promise<SocialKeyStatus>;
   clearSocialApiKey(): Promise<void>;
+  testSocialApiConnection(): Promise<ConnectionTestResult>;
   getPhoneSyncStatus(): Promise<PhoneSyncStatus>;
   startPhonePairing(): Promise<PhonePairingInfo>;
   unpairPhone(): Promise<void>;

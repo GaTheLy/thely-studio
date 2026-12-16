@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useBase } from '../../hooks/useBase';
 import { useSendMessage, useSocialKeyStatus } from '../../hooks/useDb';
+import { getActiveSessionThread } from '../../shell/agent/activeSession';
 import { Button, Input, PlatformIcon, Text, Textarea } from '../../ui';
 
 /** Builds a clean, human-readable ATM (Amati → Tiru → Modifikasi) remix message; full agent instructions live in context.ts Rule 10. */
@@ -31,7 +32,7 @@ function detectVideoPlatform(raw: string): 'youtube' | 'tiktok' | 'instagram' | 
  * video/Reel link to break down why it worked and pitch 3 fresh angles in your voice.
  * TikTok & Instagram are gated until a ScrapeCreators API key is connected in Settings › Setup.
  */
-export function RemixVideoDock({ onClose }: { onClose: () => void }) {
+export function RemixVideoDock({ thread, onClose }: { thread?: string; onClose: () => void }) {
   const [url, setUrl] = useState('');
   const [notes, setNotes] = useState('');
   const send = useSendMessage();
@@ -48,12 +49,13 @@ export function RemixVideoDock({ onClose }: { onClose: () => void }) {
 
   const submit = () => {
     if (!validUrl) return;
+    const targetThread = thread ?? getActiveSessionThread('ideas');
     send.mutate({
-      thread: 'ideas',
+      thread: targetThread,
       text: buildRemixPrompt(url, { notes }),
     });
     onClose();
-    if (base === '/m') navigate('/m/agent/ideas');
+    if (base === '/m') navigate(`/m/agent/${encodeURIComponent(targetThread)}`);
   };
 
   return (

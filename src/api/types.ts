@@ -257,6 +257,8 @@ export interface CdeApi {
   updateProposalRow(messageId: ID, rowId: ID, patch: ProposalRowPatch): Promise<void>;
   /** Stop what the agent is doing in a thread (research). Nothing half-done is saved. */
   stopAgent(thread: string): Promise<void>;
+  /** Deletes all messages and saved CLI session state for a chat thread. */
+  deleteThread(thread: string): Promise<void>;
   undoChange(id: ID): Promise<void>;
   subscribe(listener: (event: DbEvent) => void): () => void;
 

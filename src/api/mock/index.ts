@@ -33,6 +33,8 @@ export interface MockOptions {
   getRealAgentRunner?: () => ((thread: string, text: string, onActivity: (a: AgentActivity) => void) => Promise<{ text: string; changeIds: string[]; usage?: ChatMessage['usage'] }>) | undefined;
   /** Optional real agent stop handler. */
   stopRealAgent?: (thread: string) => void;
+  /** Optional cleanup hook when a chat thread is deleted (clears persisted CLI session ID). */
+  onDeleteThread?: (thread: string) => void;
   /** Optional BYO-AI API key handlers (Electron safeStorage Keychain). */
   getAllProviderStatuses?: () => Promise<Record<AgentProviderId, ProviderFullStatus>>;
   getProviderKeyStatus?: (provider: AgentProviderId) => Promise<ProviderKeyStatus>;
@@ -386,6 +388,16 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     stopAgent: delayed((thread: string) => {
       opts.stopRealAgent?.(thread);
       agent.stop(thread);
+    }),
+    deleteThread: delayed((thread: string) => {
+      opts.stopRealAgent?.(thread);
+      agent.stop(thread);
+      opts.onDeleteThread?.(thread);
+      store.write((tx) => {
+        for (const [id, m] of Object.entries(tx.db.messages)) {
+          if (m.thread === thread) tx.remove('messages', id);
+        }
+      });
     }),
     undoChange: delayed((id: string) => store.undo(id)),
     subscribe: (listener) => store.subscribe(listener),

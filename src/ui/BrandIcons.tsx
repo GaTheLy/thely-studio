@@ -6,11 +6,19 @@ interface IconProps {
   className?: string;
 }
 
+/** Resolves a public/ asset cleanly in both Vite dev (`http://`) and packaged Electron (`file://`). */
+export function publicAssetUrl(file: string): string {
+  if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
+    return `./${file}`;
+  }
+  return `/${file}`;
+}
+
 /** TheLy Folded Prism ("Ga") brand mark loaded from /public/thely-logo.png. */
 export function TheLyLogo({ size = 24, className = '' }: IconProps) {
   return (
     <img
-      src="/thely-logo.png"
+      src={publicAssetUrl('thely-logo.png')}
       alt=""
       width={size}
       height={size}
@@ -25,7 +33,7 @@ export function TheLyWordmark({ height = 24, className = '' }: { height?: number
   const { theme } = useTheme();
   return (
     <img
-      src={theme === 'dark' ? '/thely-wordmark.png' : '/thely-wordmark-light.png'}
+      src={publicAssetUrl(theme === 'dark' ? 'thely-wordmark.png' : 'thely-wordmark-light.png')}
       alt="TheLy"
       style={{ height }}
       className={`w-auto shrink-0 select-none object-contain ${className}`}

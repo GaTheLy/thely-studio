@@ -63,7 +63,7 @@ async function fetchJsonWithRetry(
         },
       });
       if (res.status === 401 || res.status === 403) {
-        return { ok: false, status: 'requires_authorization', message: 'ScrapeCreators API key is invalid or unauthorized. Check Workspace › Setup.' };
+        return { ok: false, status: 'requires_authorization', message: 'ScrapeCreators API key is invalid or unauthorized. Check Settings › Setup.' };
       }
       if (res.status === 404) {
         return { ok: false, status: 'not_found', message: 'Profile or post was not found on the platform.' };
@@ -286,9 +286,9 @@ export function createScrapeCreatorsProvider(getApiKey: () => string | undefined
           accessMethod: 'licensed_provider',
           availableFields: [],
           unavailableFields: [
-            { field: 'all', reason: 'No ScrapeCreators API key saved. Add your key in Workspace › Setup (100 free credits on signup).' },
+            { field: 'all', reason: 'No ScrapeCreators API key saved. Add your key in Settings › Setup (100 free credits on signup).' },
           ],
-          message: 'Add a ScrapeCreators API key in Workspace › Setup to fetch public TikTok & Instagram profiles and posts.',
+          message: 'Add a ScrapeCreators API key in Settings › Setup to fetch public TikTok & Instagram profiles and posts.',
         };
       }
 

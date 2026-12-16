@@ -103,7 +103,7 @@ export function createTikTokOembedProvider(): SocialMediaProvider {
               { field: 'caption', reason: 'TikTok oEmbed returned no caption or author metadata for this clip.' },
               ...unavailableFields,
             ],
-            message: 'TikTok oEmbed returned no caption or creator details for this video. Add a ScrapeCreators key in Workspace › Setup for full extraction.',
+            message: 'TikTok oEmbed returned no caption or creator details for this video. Add a ScrapeCreators key in Settings › Setup for full extraction.',
           };
         }
 

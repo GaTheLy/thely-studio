@@ -23,6 +23,7 @@ import type {
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { serviceNow, serviceToday } from './clock';
 import { createSocialProviderRegistry } from './research/connectors/registry';
+import { runProfileAudit } from './research/services/channelAuditService';
 import { createTikTokOembedProvider } from './research/connectors/providers/tiktokOembedProvider';
 import type { SocialRequestedData } from './research/connectors/types';
 import { safeHttpUrl } from './research/feeds';
@@ -97,6 +98,17 @@ export async function runNamedToolAsync(
     const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
     if (!rawUrl) throw new Error('fetch_video_reference requires a url.');
     const data = await fetchVideoReference(rawUrl);
+    return { data };
+  }
+  if (name === 'audit_profile') {
+    const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+    if (!rawUrl) throw new Error('audit_profile requires a url.');
+    const svc =
+      opts.socialService ??
+      createSocialIngestionService({ registry: createSocialProviderRegistry([createTikTokOembedProvider()]) });
+    const data = await runProfileAudit(rawUrl, {
+      ingestSocialUrl: (req) => svc.ingestSocialUrl(req),
+    });
     return { data };
   }
   if (name === 'ingest_social_url') {

@@ -8,7 +8,7 @@
 > - Product rules & screens: `docs/PRODUCT.md`  
 > - Domain model & state transitions: `docs/DOMAIN.md`  
 > - Design system & visual rules: `docs/DESIGN.md`  
-> - Audits & roadmap: `docs/PRODUCT-AUDIT.md`, `docs/UI-UX-AUDIT.md`, `docs/SYCAI-DEMO-FINDINGS.md`, `docs/ROADMAP.md`
+> - Audits & roadmap: `docs/PRODUCT-AUDIT.md`, `docs/UI-UX-AUDIT.md`, `docs/SYCAI-DEMO-FINDINGS.md`, `docs/ROADMAP.md`, `docs/SOCIAL-CONNECTOR-CAPABILITIES.md`, `docs/FUTURE-VISUAL-SIGNATURE.md`
 
 ---
 
@@ -210,7 +210,20 @@ What makes TheLy feel like a studio co-editor rather than a generic chatbot wrap
     - **`registry.ts` + Providers:** Priority-ordered, capability-aware registry separating **Platform** from **Provider**. Ships with **ScrapeCreators** (`licensed_provider` — 100 free credits on signup, single optional key encrypted in macOS Keychain via `safeStorage`, supports all 4 URL types + pagination + metrics + transcripts) and **TikTok Public oEmbed** (`public_oembed` zero-key fallback returning honest `partial_success`).
     - **Canonical Schema & Provenance (`src/domain/social.ts`):** `NormalizedProfile`, `NormalizedPost`, `DataProvenance` (`availableFields` + `unavailableFields` with reasons), and explicit `IngestionStatus` — missing values stay `undefined` (never fabricated as `0`).
     - **SQLite Persistence (`socialRepository.ts`, migration `0003`):** `social_profiles`, `social_posts`, `social_metric_snapshots` (append-only history per post), and `social_ingestion_jobs` with idempotent upserts.
-    - **Single Entry Point (`socialIngestionService.ts` → `ingestSocialUrl`):** Exposed via Electron IPC, MCP (`ingest_social_url`), Direct API, and the inline **Analyze URL** dock (`SocialAnalyzeDock.tsx`). Full matrix in `docs/SOCIAL-CONNECTOR-CAPABILITIES.md`.
+    - **Single Entry Point (`socialIngestionService.ts` → `ingestSocialUrl`):** Exposed via Electron IPC, MCP (`ingest_social_url`), Direct API, and `audit_profile`. Keys are verified live against ScrapeCreators' **0-credit** endpoint (`GET /v1/account/credit-balance`) before saving to macOS Keychain so invalid keys are rejected immediately. Full matrix in `docs/SOCIAL-CONNECTOR-CAPABILITIES.md`.
+
+### Audit Profile ("Bedah Channel") — Deterministic Math Before LLM (`youtubeChannel.ts`, `channelAudit.ts`, `channelAuditService.ts`)
+- **Why deterministic math comes first:** LLMs are bad at exact arithmetic over 15+ posts and get easily skewed by averages. Instead of dumping raw posts at the model, TheLy computes exact statistics in pure, unit-tested TypeScript (`src/domain/channelAudit.ts`) first:
+  - **Median** views (or likes fallback when views aren't exposed, e.g. Instagram Carousels)
+  - **Top 3 Outliers** with exact multipliers (`views / median`, e.g. `3.5× median`) and **Bottom 3 Underperformers**
+  - **Posting cadence** (`postsPerWeek`, `avgGapDays`, `busiestDay`) and **Format breakdown** (`short` vs `long-video`, `carousel` vs `video`)
+  - **Honest Data Coverage Note** (sample size, date range, provider, and explicit unavailable fields)
+- **Multi-platform routing (`channelAuditService.ts`):**
+  - **YouTube** (`@handle`, `/channel/UC...`, `/c/...`, `/user/...`) → `youtubeChannel.ts` resolves `channel_id` and parses YouTube's official public Atom RSS feed (last ~15 videos, free, zero API key).
+  - **TikTok & Instagram** → calls `ingestSocialUrl({ url, maxPosts: 15 })`, persisting normalized posts & metric snapshots to SQLite before running `computeChannelAudit`.
+- **Client-side Connector Gate (`ThreadView.tsx`, `SocialAnalyzeDock.tsx`, `RemixVideoSheet.tsx`):**
+  - Uses `useSocialKeyStatus()` to hide TikTok/Instagram icons on the chat action chips when ScrapeCreators isn't configured, and blocks submitting TikTok/Instagram URLs with an inline **Open Setup** link so users never waste an AI turn on an unconfigured provider.
+- **Executable Action Steps (Rule 11 in `context.ts`):** The agent starts with the exact coverage note, cites real outliers/underperformers, and finishes by calling `suggest_ideas({ pitches: [...] })` with 3 outlier-backed angles linked to the real source URLs.
 
 ### Voice Language, Pacing & Reference Documents (`src/domain/workspace.ts`, `VoiceSection.tsx`)
 - **Language mode:** Supports `Auto` (default — follows whichever language you type in chat, seamlessly switching between Bahasa Indonesia and English without changing settings), `Bahasa Indonesia`, or `English`.
@@ -250,16 +263,22 @@ Why this is TheLy's structural moat over cloud form tools like SYCAI: SYCAI only
 
 ## 6. Frontend & Design System ("TheLy")
 
-- **Brand:** **TheLy** with an abstract folded-prism `"Ga"` mark (`public/thely-logo.png`, so `[Ga] TheLy` subtly reads "GaTheLy").
+- **Brand:** **TheLy** with a custom horizontal `[Ga] TheLy` wordmark (`public/thely-wordmark.png` for Dark mode, `public/thely-wordmark-light.png` for Light mode, auto-switched via `<TheLyWordmark />` in `src/ui/BrandIcons.tsx`) + standalone folded-prism `"Ga"` mark (`public/thely-logo.png`). In `Sidebar.tsx`, the app brand lockup sits cleanly at the top while the creator's studio name (`Mira's studio`) appears as a subtle uppercase workspace label above the navigation items.
 - **Token-Only Styling (`src/styles/tokens.css` + `eslint.config.js`):**
   - ESLint **forbids raw hex colors (`#...`) and arbitrary Tailwind widths (`w-[...]`)** anywhere in `src/**/*.{ts,tsx}`. Every surface, border, and ink color must use semantic CSS tokens so Dark Mode (`#09090B` / `#111113` / `#18181B`) and Light Mode (WCAG AA) stay 100% consistent.
   - 95% monochrome neutral UI; single emerald accent reserved strictly for primary execution CTAs.
+- **Smooth Pointer-Based Kanban Board (`src/screens/board/*`):**
+  - **Custom Pointer Events DnD (`useBoardDrag.ts`):** 6px click-vs-drag threshold, 60fps floating portal overlay (`translate3d` + subtle tilt), smooth horizontal edge auto-scrolling, `Esc` cancel, and `Alt + ←/→/↑/↓` keyboard movement.
+  - **Live Spring Reflow & Persistent Ordering (`BoardColumn.tsx`, `boardOrder.ts`):** Cards smoothly glide out of the way (`motion.div` `layout="position"`) around a dotted drop slot matching the dragged card's height; within-column manual order persists in `localStorage`. Locked/invalid stage columns gently dim and show an inline hint (`Next: Writing` / `Skipped`).
+  - **Published Archive Drawer (`PublishedArchiveSheet.tsx`):** Pieces automatically roll off the Board's Published column after `PUBLISHED_WINDOW_DAYS = 7` so the column never grows to infinity, while older published pieces remain searchable by title, date range (`From`/`To`), format, and platform, grouped by month.
 - **Rich Inline Script Editing (`src/screens/piece/ScriptLineEditor.tsx`):**
   - Built on **Tiptap**, letting creators highlight any line in a script and click **Refine** to rewrite just that selection in context instead of regenerating the whole script.
-- **Orca-Inspired Shell (`src/shell/*`):**
-  - Minimal collapsible sidebar with `⌘K` `QuickSwitcher.tsx`.
+- **Orca-Inspired Shell & Polish (`src/shell/*`, `src/ui/Tabs.tsx`):**
+  - Minimal collapsible left sidebar with `⌘K` `QuickSwitcher.tsx` and bottom Settings/Theme/Status icons; resizable right Agent sidebar (`AppShell.tsx`, `300px–680px`, persisted in `localStorage`, clamping the center `@container` to `≥ 420px`).
+  - Sliding spring active underline in `Tabs.tsx` (`motion.span` with `layoutId="tab-underline-${label}"` and `<NavLink end>` exact route matching).
   - Clickable bottom `StatusBar.tsx` → `UsagePopover.tsx` (Radix Popover with Detailed/Compact toggle).
-  - Searchable `ModelPickerMenu.tsx` + stepped Effort slider directly in the chat composer; Workspace › Setup handles **accounts & API keys only**.
+  - Searchable `ModelPickerMenu.tsx` + stepped Effort slider directly in the chat composer; **Settings › Setup** handles accounts & API keys only.
+  - Hardcoded demo "What's working" bar charts were intentionally removed in favor of a future dedicated **Analytics Dashboard**; multimodal keyframe Visual Signature is documented in `docs/FUTURE-VISUAL-SIGNATURE.md` for future revisit.
 
 ---
 
@@ -285,11 +304,12 @@ Why this is TheLy's structural moat over cloud form tools like SYCAI: SYCAI only
 
 ## 8. Suggested "Grill Me" Learning Curriculum
 
-When you're ready to study this project with an AI tutor, work through these 6 sessions in order:
+When you're ready to study this project with an AI tutor, work through these 7 sessions in order:
 
 1. **Session 1 — Electron & Local-First Basics:** Ask the tutor to walk through `electron/main/index.ts`, `electron/preload/index.ts`, `src/api/bridge.ts`, and `electron/main/db/sqliteStore.ts`. Focus on: *How does a button click in React safely mutate SQLite and immediately re-render?*
 2. **Session 2 — The Agent Loop & Tool Calling:** Compare `electron/main/agent/directApiProvider.ts` (raw HTTP tool loop) vs `electron/main/agent/claudeProvider.ts` (CLI + MCP server `electron/mcp/index.ts`). Focus on: *How do tool calls work under the hood, and why does `cde-mcp` call `127.0.0.1` instead of SQLite?*
 3. **Session 3 — Prompt Engineering, Context & Token Economics:** Walk through `electron/main/agent/context.ts`, `electron/mcp/tools.ts` (`mcpToolsForThread`), and `directApiProvider.ts` (`cache_control`). Focus on: *What is prompt caching, why did `"Hi"` take 13k tokens on Claude CLI, and how do prefix caches get hit or busted?*
 4. **Session 4 — Agent Safety & Undo Systems:** Walk through `electron/main/httpTools.ts`, `src/api/mock/store.ts`, and `userEdited` / `AgentChange`. Focus on: *How do you build atomic Undo for AI actions and stop an agent from breaking product rules?*
 5. **Session 5 — Security & Auth in Desktop Apps:** Walk through `electron/main/agent/keyStore.ts` (`safeStorage`), `electron/main/agent/cliAuth.ts`, and `electron/main/research/feeds.ts` (`safeHttpUrl` SSRF defense). Focus on: *How are secrets protected on macOS, and what is SSRF?*
-6. **Session 6 — Modern React & Design-System Engineering:** Walk through `src/styles/tokens.css`, `eslint.config.js`, `src/hooks/useDb.ts` (TanStack Query cache + subscriptions), and `src/screens/piece/ScriptLineEditor.tsx` (Tiptap). Focus on: *How do CSS tokens + ESLint prevent UI drift across Dark and Light modes?*
+6. **Session 6 — Modern React & Design-System Engineering:** Walk through `src/styles/tokens.css`, `eslint.config.js`, `src/hooks/useDb.ts` (TanStack Query cache + subscriptions), `src/ui/Tabs.tsx` (`layoutId` spring indicator), `src/screens/board/useBoardDrag.ts` (pointer-based DnD), and `src/screens/piece/ScriptLineEditor.tsx` (Tiptap). Focus on: *How do CSS tokens + ESLint prevent UI drift, and why do pointer events beat HTML5 `draggable` for Kanban?*
+7. **Session 7 — Pluggable Connectors & Deterministic Analytics:** Walk through `electron/main/research/connectors/` (`ProviderRegistry`, `ScrapeCreatorsProvider`, `DataProvenance`), `electron/main/research/youtubeChannel.ts`, `src/domain/channelAudit.ts`, and `src/domain/voiceMemory.ts`. Focus on: *Why separate Platform from Provider, why compute median/outliers in TypeScript before calling the LLM, and why does metadata scoring beat a vector DB for personal voice memory?*

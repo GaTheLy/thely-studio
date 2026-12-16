@@ -8,16 +8,19 @@ import {
   useAllProviderStatuses,
   useCancelProviderCliLogin,
   useClearProviderApiKey,
+  useClearSocialApiKey,
   useLocalApiStatus,
   useLoginProviderCli,
   useResetDemo,
   useSaveProviderApiKey,
+  useSaveSocialApiKey,
+  useSocialKeyStatus,
   useTestProviderConnection,
   useUpdateSettings,
 } from '../../hooks/useDb';
 import { FootageSection, PhoneSection } from './DeviceSections';
 import { useToast } from '../../shell/Toasts';
-import { Button, Input, ListGroup, ProviderIcon, Section, Text, Toggle } from '../../ui';
+import { Button, Input, ListGroup, PlatformIcon, ProviderIcon, Section, Text, Toggle } from '../../ui';
 
 const KEY_HELP: Record<AgentProviderId, { placeholder: string; consoleUrl: string; consoleLabel: string; cliCmd: string }> = {
   claude: {
@@ -305,6 +308,87 @@ function ProviderConfigRow({
   );
 }
 
+function SocialDataSection() {
+  const status = useSocialKeyStatus();
+  const saveKey = useSaveSocialApiKey();
+  const clearKey = useClearSocialApiKey();
+  const toast = useToast();
+  const [draft, setDraft] = useState('');
+  const hasKey = Boolean(status.data?.hasKey);
+
+  const onSave = () => {
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    saveKey.mutate(trimmed, {
+      onSuccess: () => {
+        setDraft('');
+        toast({ text: 'ScrapeCreators API key saved in macOS Keychain.' });
+      },
+      onError: (err) => toast({ text: err instanceof Error ? err.message : "Couldn't save key." }),
+    });
+  };
+
+  return (
+    <Section title="Social data connectors (TikTok & Instagram)">
+      <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3.5 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <PlatformIcon platform="tiktok" size={15} />
+            <PlatformIcon platform="instagram" size={15} />
+            <span className="text-small font-medium text-ink">ScrapeCreators API</span>
+            <StatusPill
+              active={hasKey}
+              label={hasKey ? `Connected (${status.data?.masked ?? 'saved'})` : 'Not configured'}
+            />
+          </div>
+          {status.data?.source === 'keychain' && (
+            <Button
+              size="sm"
+              variant="destructive-ghost"
+              icon={Trash2}
+              loading={clearKey.isPending}
+              onClick={() =>
+                clearKey.mutate(undefined, {
+                  onSuccess: () => toast({ text: 'Removed ScrapeCreators API key.' }),
+                })
+              }
+            >
+              Remove
+            </Button>
+          )}
+        </div>
+        <Text variant="caption" tone="muted">
+          Optional licensed provider for public TikTok &amp; Instagram profile URLs, post/Reel metrics, and transcripts. Stored encrypted in your Mac&apos;s Keychain — never exposed to the UI.
+        </Text>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <Input
+              type="password"
+              aria-label="ScrapeCreators API key"
+              placeholder="Paste ScrapeCreators API key"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && draft.trim()) onSave();
+              }}
+            />
+          </div>
+          <Button size="sm" variant="primary" loading={saveKey.isPending} disabled={!draft.trim() || saveKey.isPending} onClick={onSave}>
+            Save key
+          </Button>
+        </div>
+        <Text variant="caption" tone="muted">
+          Get 100 free credits (no credit card required) at{' '}
+          <a href="https://scrapecreators.com" target="_blank" rel="noreferrer" className="underline">
+            scrapecreators.com
+          </a>
+          . Without a key, public TikTok post URLs fall back to limited oEmbed metadata.
+        </Text>
+      </div>
+    </Section>
+  );
+}
+
 /**
  * Setting TheLy up: independent AI provider accounts & keys (provider, model & effort picking live in Chat),
  * the paired phone, where footage lives, and developer details.
@@ -355,6 +439,7 @@ export function SetupTab({ settings }: { settings: Settings }) {
         </div>
       </Section>
 
+      <SocialDataSection />
       <PhoneSection settings={settings} />
       <FootageSection settings={settings} />
 

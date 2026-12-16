@@ -170,5 +170,5 @@ export function activeModelLabel(provider: AgentProviderId, mode: 'plan' | 'api-
 export const AGENT_TOOLS = [
   'research_topic', 'save_find', 'propose_plan', 'make_pieces', 'suggest_ideas', 'write_brief', 'update_idea', 'create_content', 'add_output', 'reschedule',
   'save_draft', 'suggest_edit', 'propose_variations', 'set_shot_list', 'set_cut_list', 'add_task', 'enter_results', 'get_analytics',
-  'search_workspace', 'update_strategy', 'fetch_video_reference',
+  'search_workspace', 'update_strategy', 'fetch_video_reference', 'ingest_social_url',
 ] as const;

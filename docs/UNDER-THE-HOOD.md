@@ -203,10 +203,14 @@ What makes TheLy feel like a studio co-editor rather than a generic chatbot wrap
   - Fetches the public watch page (SSRF-validated via `safeHttpUrl` + 10s `AbortController` timeout) and parses `ytInitialPlayerResponse` using **balanced-brace JSON scanning** (avoiding catastrophic regex backtracking on multi-megabyte HTML).
   - Extracts real `title`, `author`, `lengthSeconds`, `viewCount`, `publishDate`, `shortDescription`, and selects the best public caption track (`id` manual → `en` manual → `id` ASR → `en` ASR → first available), stripping timedtext XML into clean text capped at 4,000 chars.
   - If captions are disabled/unavailable, returns `transcriptStatus: 'unavailable'` honestly (Rule 10) instead of guessing.
-- **Why TikTok & Instagram Are Guarded (and Why Paid SaaS Tools Can Read Them):**
-  - TikTok's web pages sit behind JS + anti-bot challenges, its official oEmbed endpoint often omits captions/stats on reposted clips, and Instagram Reels requires login.
-  - Paid cloud SaaS tools (like SYCAI) bypass this by paying commercial scraping/transcription APIs (Apify, ScrapeCreators, Supadata) on their backend servers out of monthly subscription revenue.
-  - Rather than shipping a broken link-paste UX or adding paid backend dependencies, TheLy scopes **Remix YouTube** honestly to YouTube & Shorts (with clear platform icons) and plans full TikTok/Instagram support via **private local `.mp4` upload** in Sprint 6.
+- **Why TikTok & Instagram Are Guarded (and How TheLy Handles Them Cleanly via Pluggable Connectors):**
+  - TikTok's web pages sit behind JS + anti-bot challenges, Instagram Reels requires login, TikTok's Display API & Meta's Instagram Graph API only cover *your own* logged-in account (requiring App Review), and TikTok's Research API explicitly disqualifies commercial/creator apps.
+  - Instead of fragile scrapers or forcing manual `.mp4` uploads, TheLy implements a **provider-independent Social Connector Layer** (`electron/main/research/connectors/`):
+    - **`urlParser.ts`:** Validates & normalizes TikTok (`/@user`, `/@user/video/:id`, `vm.tiktok.com`) and Instagram (`/user/`, `/p/:code/`, `/reel/:code/`) URLs, strips tracking params, resolves permitted short links, and rejects SSRF/invalid URLs.
+    - **`registry.ts` + Providers:** Priority-ordered, capability-aware registry separating **Platform** from **Provider**. Ships with **ScrapeCreators** (`licensed_provider` — 100 free credits on signup, single optional key encrypted in macOS Keychain via `safeStorage`, supports all 4 URL types + pagination + metrics + transcripts) and **TikTok Public oEmbed** (`public_oembed` zero-key fallback returning honest `partial_success`).
+    - **Canonical Schema & Provenance (`src/domain/social.ts`):** `NormalizedProfile`, `NormalizedPost`, `DataProvenance` (`availableFields` + `unavailableFields` with reasons), and explicit `IngestionStatus` — missing values stay `undefined` (never fabricated as `0`).
+    - **SQLite Persistence (`socialRepository.ts`, migration `0003`):** `social_profiles`, `social_posts`, `social_metric_snapshots` (append-only history per post), and `social_ingestion_jobs` with idempotent upserts.
+    - **Single Entry Point (`socialIngestionService.ts` → `ingestSocialUrl`):** Exposed via Electron IPC, MCP (`ingest_social_url`), Direct API, and the inline **Analyze URL** dock (`SocialAnalyzeDock.tsx`). Full matrix in `docs/SOCIAL-CONNECTOR-CAPABILITIES.md`.
 
 ### Voice Language, Pacing & Reference Documents (`src/domain/workspace.ts`, `VoiceSection.tsx`)
 - **Language mode:** Supports `Auto` (default — follows whichever language you type in chat, seamlessly switching between Bahasa Indonesia and English without changing settings), `Bahasa Indonesia`, or `English`.

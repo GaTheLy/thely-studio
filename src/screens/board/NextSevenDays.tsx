@@ -47,7 +47,7 @@ export function NextSevenDays({ db, today, family, marks }: { db: Db; today: ISO
       </div>
 
       {open && (
-        <div className="max-h-40 overflow-auto border-t border-line">
+        <div className="overflow-x-auto border-t border-line">
           <div className="grid min-w-160 grid-cols-7 divide-x divide-line">
             {days.map((d) => {
               const dayItems = items.filter((i) => i.kind !== 'day-off' && i.date === d);

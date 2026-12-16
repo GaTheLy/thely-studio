@@ -1,7 +1,7 @@
-import { Plus } from 'lucide-react';
+import { Archive, Plus } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { STAGE_NAMES, boardColumns, canMoveStage, nextStage, stageFlow } from '../../domain/board';
+import { STAGE_NAMES, archivedPublished, boardColumns, canMoveStage, nextStage, stageFlow } from '../../domain/board';
 import { changedToday } from '../../domain/changes';
 import { familyOf } from '../../domain/format';
 import { STAGES, type FormatFamily, type Piece, type Stage } from '../../domain/types';
@@ -14,6 +14,7 @@ import { BoardColumn } from './BoardColumn';
 import { applyColumnOrder, loadBoardOrder, placeInColumn, saveBoardOrder, type BoardOrder } from './boardOrder';
 import { NextSevenDays } from './NextSevenDays';
 import { PieceCard } from './PieceCard';
+import { PublishedArchiveSheet } from './PublishedArchiveSheet';
 import { useBoardDrag } from './useBoardDrag';
 import { useMoveWithUndo } from './useMoveWithUndo';
 
@@ -27,6 +28,7 @@ export function BoardScreen() {
   const link = useChangeLink();
   const [filter, setFilter] = useState<Filter>('all');
   const [creating, setCreating] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [boardOrder, setBoardOrder] = useState<BoardOrder>(() => loadBoardOrder());
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -130,6 +132,7 @@ export function BoardScreen() {
   }
 
   const onBoard = Object.values(orderedCols).flat();
+  const archived = archivedPublished(all, Object.values(data.outputs), today);
   const visible = onBoard.filter(shown);
   const posts = Object.values(data.outputs).filter((o) => visible.some((p) => p.id === o.pieceId)).length;
   const count = (f: FormatFamily) => onBoard.filter((p) => familyOf(p.format) === f).length;
@@ -200,6 +203,18 @@ export function BoardScreen() {
                   onReorder={reorder}
                   onCardPointerDown={handleCardPointerDown}
                   shouldSuppressClick={shouldSuppressClick}
+                  footer={
+                    s === 'published' && archived.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setArchiveOpen(true)}
+                        className="flex items-center justify-center gap-1.5 rounded-card border border-dashed border-line-strong px-3 py-2 text-caption text-ink-3 transition-colors hover:border-ink-3 hover:bg-raised hover:text-ink"
+                      >
+                        <Archive className="size-3.5 shrink-0" aria-hidden="true" />
+                        <span>View {archived.length} older published</span>
+                      </button>
+                    ) : undefined
+                  }
                 />
               ))}
             </div>
@@ -233,6 +248,7 @@ export function BoardScreen() {
           document.body,
         )}
 
+      <PublishedArchiveSheet db={data} pieces={archived} open={archiveOpen} onClose={() => setArchiveOpen(false)} />
       <NewIdeaSheet db={data} open={creating} onClose={() => setCreating(false)} />
     </div>
   );

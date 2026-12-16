@@ -246,6 +246,11 @@ describe('P2.4 Local HTTP API', () => {
     expect(pieceId).toBeDefined();
     if (!pieceId) return;
 
+    // 7a. suggest_edit rejects an empty script instead of emitting a bogus receipt
+    const rBadSuggest = await callTool('suggest_edit', { pieceId, edits: [{ blockId: 'missing', text: 'Nope' }] });
+    expect(rBadSuggest.status).toBe(400);
+    expect(rBadSuggest.json.error).toContain('create_content');
+
     // 7. create_content (drafts script on untouched piece)
     const rContent = await callTool('create_content', { pieceId, blocks: [{ audio: 'Stop hiding cables with tape.' }, { audio: 'Use one tray instead.' }] });
     expect(rContent.status).toBe(200);

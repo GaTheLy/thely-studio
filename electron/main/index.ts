@@ -70,7 +70,8 @@ function createMainWindow(): BrowserWindow {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'CDE',
+    title: 'TheLy',
+    backgroundColor: '#09090b',
     show: false,
     webPreferences: {
       preload: PRELOAD,

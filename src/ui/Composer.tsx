@@ -5,7 +5,7 @@ import { listeningLabel, MicButton, type Voice } from './MicButton';
 
 const MAX_COMPOSER_HEIGHT_PX = 160;
 
-/** Chat input in one box: auto-growing textarea (up to a cap), context line, and Send/Stop. Enter sends, Shift+Enter adds a line. */
+/** Chat input in one box: full-width context strip on top, auto-growing textarea (up to a cap), and bottom controls. */
 export function Composer({
   onSend,
   onStop,
@@ -46,8 +46,20 @@ export function Composer({
     setText('');
   };
 
+  const statusLine =
+    voice && voice.listening !== null
+      ? `${listeningLabel(voice.listening)} Let go when you're done.`
+      : context;
+
   return (
     <div className="flex flex-col gap-2 rounded-card bg-surface p-3 shadow-ring-strong transition-shadow focus-within:ring-1 focus-within:ring-ink-3">
+      {/* Full-width context strip so it never gets crushed by the model picker on narrow sidebars */}
+      <div
+        title={statusLine}
+        className="truncate border-b border-line pb-1.5 font-mono text-micro text-ink-3"
+      >
+        {statusLine}
+      </div>
       <textarea
         ref={textareaRef}
         aria-label="Message the agent"
@@ -65,9 +77,8 @@ export function Composer({
         className="max-h-40 resize-none overflow-y-auto bg-transparent text-body text-ink placeholder:text-ink-4 focus-visible:outline-none"
       />
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-caption text-ink-3">{voice && voice.listening !== null ? `${listeningLabel(voice.listening)} Let go when you're done.` : context}</span>
+        <div className="min-w-0">{footerRight}</div>
         <div className="flex shrink-0 items-center gap-1">
-          {footerRight}
           {voice && <MicButton compact voice={voice} onHeard={(heard) => setText((t) => (t.trim() ? `${t.trimEnd()} ${heard}` : heard))} />}
           {working && onStop ? (
             <Button variant="destructive-ghost" size="sm" icon={Square} loading={stopping} aria-label="Stop agent" onClick={onStop} />

@@ -70,7 +70,7 @@ export function PieceCard({
       onClick={handleCardClick}
       className={`group min-w-0 rounded-card bg-surface p-3 transition-colors duration-150 ${
         isOverlay
-          ? 'pointer-events-none select-none shadow-elevated ring-1 ring-cta'
+          ? 'pointer-events-none select-none shadow-elevated'
           : 'cursor-grab shadow-card hover:bg-bg active:cursor-grabbing'
       }`}
     >

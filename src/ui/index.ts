@@ -27,6 +27,7 @@ export * from './MicButton';
 export * from './DayCell';
 export * from './drag';
 export * from './DropZone';
+export * from './markdown';
 export * from './Message';
 export * from './Toast';
 export * from './Tooltip';

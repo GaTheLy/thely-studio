@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { fmtDay } from '../../domain/dates';
 import type { Db, Piece } from '../../domain/types';
 import { useBase } from '../../hooks/useBase';
-import { EmptyState, ListGroup, Section, Text } from '../../ui';
+import { EmptyState, ListGroup, Markdown, Section, Text } from '../../ui';
 import { BriefLists } from '../ideas/BriefLists';
 
 /** What the piece came from: notes, finds, and interactive checklists for prep ("Before you make it") and sources. */
@@ -18,8 +18,7 @@ export function ResearchTab({ db, piece }: { db: Db; piece: Piece }) {
     <div className="flex w-full flex-col gap-8">
       {idea && notes && (
         <Section title="Your notes">
-          {/* Notes keep their line breaks. */}
-          <div className="whitespace-pre-line"><Text variant="reading" tone="secondary">{notes}</Text></div>
+          <Markdown text={notes} className="text-reading text-ink-2" />
           <Text variant="small" tone="muted"><Link to={`${base}/ideas/${idea.id}`} className="rounded-tag text-ink hover:underline">Edit on the idea</Link></Text>
         </Section>
       )}

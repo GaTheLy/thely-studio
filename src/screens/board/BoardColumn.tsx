@@ -69,9 +69,9 @@ export function BoardColumn(props: {
   }
 
   const laneClass = isHoveredValid
-    ? 'bg-raised shadow-selected border border-transparent'
+    ? 'bg-raised/60 border border-transparent'
     : activeDrag && isValidTarget && !isOrigin
-      ? 'border border-dashed border-line-strong bg-raised/40'
+      ? 'border border-dashed border-line-strong bg-raised/30'
       : 'border border-transparent';
 
   return (

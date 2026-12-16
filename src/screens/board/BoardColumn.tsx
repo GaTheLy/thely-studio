@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { canMoveStage, nextStage, STAGE_NAMES, stageFlow } from '../../domain/board';
 import type { Db, ISODate, Piece, Stage } from '../../domain/types';
 import { Text } from '../../ui';
@@ -12,7 +12,7 @@ const HINTS: Record<Stage, string> = {
   production: 'Shot list and shooting',
   editing: 'Cutting, captions and exports',
   scheduled: 'Ready. Reminders are set on your phone.',
-  published: 'Out. Add numbers after 48 hours.',
+  published: 'Last 7 days · add numbers after 48 hours',
 };
 
 const CARD_SPRING = { type: 'spring' as const, stiffness: 520, damping: 38, mass: 0.6 };
@@ -29,6 +29,7 @@ export function BoardColumn(props: {
   onReorder: (piece: Piece, dir: -1 | 1) => void;
   onCardPointerDown: (piece: Piece, e: ReactPointerEvent<HTMLDivElement>) => void;
   shouldSuppressClick: () => boolean;
+  footer?: ReactNode;
 }) {
   const { stage, pieces, activeDrag } = props;
 
@@ -138,6 +139,7 @@ export function BoardColumn(props: {
           );
         })}
       </div>
+      {props.footer}
     </section>
   );
 }

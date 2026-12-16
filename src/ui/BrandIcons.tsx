@@ -1,4 +1,5 @@
 import type { AgentProviderId, Platform } from '../domain/types';
+import { useTheme } from '../hooks/useTheme';
 
 interface IconProps {
   size?: number;
@@ -15,6 +16,19 @@ export function TheLyLogo({ size = 24, className = '' }: IconProps) {
       height={size}
       aria-hidden
       className={`shrink-0 rounded-chip object-cover shadow-ring ${className}`}
+    />
+  );
+}
+
+/** Full horizontal [Ga] TheLy wordmark lockup (auto-adapts to dark & light themes). */
+export function TheLyWordmark({ height = 24, className = '' }: { height?: number; className?: string }) {
+  const { theme } = useTheme();
+  return (
+    <img
+      src={theme === 'dark' ? '/thely-wordmark.png' : '/thely-wordmark-light.png'}
+      alt="TheLy"
+      style={{ height }}
+      className={`w-auto shrink-0 select-none object-contain ${className}`}
     />
   );
 }

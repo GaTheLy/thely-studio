@@ -1,8 +1,8 @@
-import { Sparkles, X } from 'lucide-react';
+import { Lock, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useBase } from '../../hooks/useBase';
-import { useSendMessage } from '../../hooks/useDb';
+import { useSendMessage, useSocialKeyStatus } from '../../hooks/useDb';
 import { Button, Input, PlatformIcon, Text, Textarea } from '../../ui';
 
 /** Builds a clean, human-readable ATM (Amati → Tiru → Modifikasi) remix message; full agent instructions live in context.ts Rule 10. */
@@ -28,19 +28,23 @@ function detectVideoPlatform(raw: string): 'youtube' | 'tiktok' | 'instagram' | 
 
 /**
  * Compact docked card inside the Agent chat sidebar: paste a YouTube, TikTok, or Instagram
- * video/Reel link (plus optional spin/notes) to break down why it worked and pitch 3 fresh angles in your voice.
+ * video/Reel link to break down why it worked and pitch 3 fresh angles in your voice.
+ * TikTok & Instagram are gated until a ScrapeCreators API key is connected in Settings › Setup.
  */
 export function RemixVideoDock({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState('');
   const [notes, setNotes] = useState('');
   const send = useSendMessage();
+  const socialStatus = useSocialKeyStatus();
+  const hasSocialKey = Boolean(socialStatus.data?.hasKey);
   const base = useBase();
   const navigate = useNavigate();
 
   const trimmed = url.trim();
   const detected = detectVideoPlatform(trimmed);
-  const validUrl = detected !== null;
-  const unsupportedTyped = trimmed.length > 0 && /^https?:\/\//i.test(trimmed) && !validUrl;
+  const blockedByGate = (detected === 'tiktok' || detected === 'instagram') && !hasSocialKey;
+  const validUrl = detected !== null && !blockedByGate;
+  const unsupportedTyped = trimmed.length > 0 && /^https?:\/\//i.test(trimmed) && detected === null;
 
   const submit = () => {
     if (!validUrl) return;
@@ -57,8 +61,12 @@ export function RemixVideoDock({ onClose }: { onClose: () => void }) {
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-small font-medium text-ink">
           <PlatformIcon platform="youtube" size={14} />
-          <PlatformIcon platform="tiktok" size={13} />
-          <PlatformIcon platform="instagram" size={13} />
+          {hasSocialKey && (
+            <>
+              <PlatformIcon platform="tiktok" size={13} />
+              <PlatformIcon platform="instagram" size={13} />
+            </>
+          )}
           Remix video
         </span>
         <button
@@ -72,15 +80,46 @@ export function RemixVideoDock({ onClose }: { onClose: () => void }) {
       </div>
 
       <Text variant="caption" tone="muted">
-        Breaks down why a hit YouTube, TikTok, or Instagram video worked (hook, pacing, format) and pitches 3 fresh angles in your voice.
+        {hasSocialKey
+          ? 'Breaks down why a hit YouTube, TikTok, or Instagram video worked (hook, pacing, format) and pitches 3 fresh angles in your voice.'
+          : 'Breaks down why a hit YouTube video or Short worked (hook, pacing, format) and pitches 3 fresh angles in your voice.'}
       </Text>
+
+      <div className="flex flex-wrap items-center gap-1.5 text-caption">
+        <span className="inline-flex items-center gap-1.5 rounded-chip bg-raised px-2 py-0.5 text-ink-2 shadow-ring">
+          <PlatformIcon platform="youtube" size={12} />
+          <span>YouTube &amp; Shorts</span>
+        </span>
+        {hasSocialKey ? (
+          <span className="inline-flex items-center gap-1.5 rounded-chip bg-raised px-2 py-0.5 text-ink-2 shadow-ring">
+            <PlatformIcon platform="tiktok" size={11} />
+            <PlatformIcon platform="instagram" size={11} />
+            <span>TikTok &amp; Reels</span>
+          </span>
+        ) : (
+          <Link
+            to="/workspace/setup"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 rounded-chip bg-raised px-2 py-0.5 text-ink-3 opacity-80 shadow-ring transition-colors hover:bg-hover hover:text-ink"
+          >
+            <Lock size={11} aria-hidden />
+            <PlatformIcon platform="tiktok" size={11} />
+            <PlatformIcon platform="instagram" size={11} />
+            <span>Connect in Settings</span>
+          </Link>
+        )}
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <Input
           type="url"
           autoFocus
           aria-label="Video link"
-          placeholder="Paste YouTube, TikTok, or Instagram Reel link…"
+          placeholder={
+            hasSocialKey
+              ? 'Paste YouTube, TikTok, or Instagram Reel link…'
+              : 'Paste YouTube or Shorts link…'
+          }
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => {
@@ -88,9 +127,28 @@ export function RemixVideoDock({ onClose }: { onClose: () => void }) {
             if (e.key === 'Escape') onClose();
           }}
         />
+        {blockedByGate && (
+          <div className="flex items-center justify-between gap-2 rounded-control border border-line bg-raised px-2.5 py-2">
+            <span className="inline-flex items-center gap-1.5 text-caption text-ink-2">
+              <Lock size={12} className="shrink-0 text-ink-3" aria-hidden />
+              <span>
+                {detected === 'tiktok' ? 'TikTok' : 'Instagram'} requires ScrapeCreators in Settings › Setup.
+              </span>
+            </span>
+            <Link
+              to="/workspace/setup"
+              onClick={onClose}
+              className="shrink-0 rounded-chip bg-surface px-2 py-1 text-caption font-medium text-ink shadow-ring hover:bg-hover"
+            >
+              Open Setup
+            </Link>
+          </div>
+        )}
         {unsupportedTyped && (
           <Text variant="caption" tone="muted">
-            Paste a YouTube, TikTok, or Instagram video/Reel link.
+            {hasSocialKey
+              ? 'Paste a YouTube, TikTok, or Instagram video/Reel link.'
+              : 'Paste a YouTube or Shorts link.'}
           </Text>
         )}
       </div>

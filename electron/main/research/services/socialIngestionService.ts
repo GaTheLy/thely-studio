@@ -99,10 +99,10 @@ export function createSocialIngestionService(opts: SocialIngestionServiceOptions
           unavailableFields: [
             {
               field: 'all',
-              reason: `No configured provider for ${parsed.platform} ${parsed.urlType} URLs. Add a ScrapeCreators API key in Workspace › Setup (100 free credits on signup).`,
+              reason: `No configured provider for ${parsed.platform} ${parsed.urlType} URLs. Add a ScrapeCreators API key in Settings › Setup (100 free credits on signup).`,
             },
           ],
-          message: `Connect a ScrapeCreators API key in Workspace › Setup to analyze ${parsed.platform === 'instagram' ? 'Instagram' : 'TikTok'} ${parsed.urlType} URLs.`,
+          message: `Connect a ScrapeCreators API key in Settings › Setup to analyze ${parsed.platform === 'instagram' ? 'Instagram' : 'TikTok'} ${parsed.urlType} URLs.`,
           fetchedAt: now(),
         });
       }

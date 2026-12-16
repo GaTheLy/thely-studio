@@ -118,6 +118,7 @@ export const useAddOutput = () => useMutation({ mutationFn: (v: { pieceId: ID; o
 export const useRemoveOutput = () => useMutation({ mutationFn: (id: ID) => api.removeOutput(id) });
 
 export const useStopAgent = () => useMutation({ mutationFn: (thread: string) => api.stopAgent(thread) });
+export const useDeleteThread = () => useMutation({ mutationFn: (thread: string) => api.deleteThread(thread) });
 
 // Removals and their Undo; thumbnails and settings. Ideas, lists and the agent's cards are in useIdeas.
 export const useRemovePieces = () => useMutation({ mutationFn: (ids: ID[]) => api.removePieces(ids) });

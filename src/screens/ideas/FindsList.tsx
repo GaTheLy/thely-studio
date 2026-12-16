@@ -5,6 +5,7 @@ import { fmtDay } from '../../domain/dates';
 import type { Db } from '../../domain/types';
 import { useBase } from '../../hooks/useBase';
 import { useCheckResearch, useClearUnusedFinds, useDeleteFind, useSendMessage } from '../../hooks/useDb';
+import { getActiveSessionThread } from '../../shell/agent/activeSession';
 import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, LinkButton, ListGroup, Text } from '../../ui';
 import { NewIdeaSheet, type NewIdeaInitial } from './NewIdeaSheet';
@@ -123,8 +124,9 @@ export function FindsList({ db }: { db: Db }) {
                     icon={Sparkles}
                     onClick={() => {
                       if (!f.url) return;
-                      send.mutate({ thread: 'ideas', text: buildRemixPrompt(f.url, { title: f.title }) });
-                      if (phone) navigate('/m/agent/ideas');
+                      const target = getActiveSessionThread('ideas');
+                      send.mutate({ thread: target, text: buildRemixPrompt(f.url, { title: f.title }) });
+                      if (phone) navigate(`/m/agent/${encodeURIComponent(target)}`);
                     }}
                   >
                     Remix in my voice
@@ -134,9 +136,10 @@ export function FindsList({ db }: { db: Db }) {
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    send.mutate({ thread: 'ideas', text: `Tell me about "${f.title}"` });
+                    const target = getActiveSessionThread('ideas');
+                    send.mutate({ thread: target, text: `Tell me about "${f.title}"` });
                     // The phone has no agent panel beside the list, so it opens the conversation.
-                    if (phone) navigate('/m/agent/ideas');
+                    if (phone) navigate(`/m/agent/${encodeURIComponent(target)}`);
                   }}
                 >
                   Talk about this

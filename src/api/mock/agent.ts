@@ -1,5 +1,6 @@
 // The scripted agent. Deterministic. Intents are added milestone by milestone:
 // board and calendar (M3), Ideas (M4, M4b), pieces (M5). Otherwise it answers honestly.
+import { isBoardThread, isIdeasThread } from '../../domain/chatSessions';
 import { fmtDay, datePart, timePart } from '../../domain/dates';
 import { linkOrderProblems } from '../../domain/links';
 import { slips } from '../../domain/slips';
@@ -97,10 +98,10 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
         }
         pending.delete(thread);
         stopRequests.delete(thread);
-        if (thread === 'ideas') return await replyIdeas(thread, text);
+        if (isIdeasThread(thread)) return await replyIdeas(thread, text);
         if (thread.startsWith('idea:')) return await replyIdea(ideas, thread, text);
         if (thread.startsWith('piece:')) return await replyPiece(ideas, thread, text);
-        const intent = thread === 'board' ? parseMove(text, store.read(), opts.today) : null;
+        const intent = isBoardThread(thread) ? parseMove(text, store.read(), opts.today) : null;
         if (!intent) return await say(thread, FALLBACK_REPLY);
         if (!intent.ok) return await say(thread, MOVE_HELP[intent.reason]);
         await move(thread, intent.outputId, intent.to);

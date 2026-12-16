@@ -1,4 +1,24 @@
-import { Check, ChevronDown, ChevronRight, Loader2, RotateCw, Sparkles } from 'lucide-react';
+import {
+  BarChart3,
+  BookOpen,
+  Brain,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Clapperboard,
+  Globe,
+  Lightbulb,
+  ListChecks,
+  Loader2,
+  PenLine,
+  RotateCw,
+  Scissors,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Video,
+} from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isBoardThread, isIdeasThread } from '../../domain/chatSessions';
@@ -32,6 +52,36 @@ const QUICK_PROMPTS: Record<string, string[]> = {
   piece: ['Write a first draft of the script.', 'Give me 3 hook options', 'Tighten pacing without losing my voice', 'Draft captions for all posts'],
   board: ['Check my weekly load', 'What is at risk this week?'],
 };
+
+/** Renders a semantic Lucide icon matching an agent activity step label. */
+function ActivityIcon({
+  label,
+  size,
+  strokeWidth = 1.9,
+  className,
+}: {
+  label: string;
+  size: number;
+  strokeWidth?: number;
+  className: string;
+}) {
+  const s = label.toLowerCase();
+  const props = { size, strokeWidth, className, 'aria-hidden': true as const };
+  if (s.includes('think') || s.includes('review')) return <Brain {...props} />;
+  if (s.includes('web')) return <Globe {...props} />;
+  if (s.includes('workspace') || s.includes('search')) return <Search {...props} />;
+  if (s.includes('page') || s.includes('research') || s.includes('brief')) return <BookOpen {...props} />;
+  if (s.includes('audit') || s.includes('result') || s.includes('analytics')) return <BarChart3 {...props} />;
+  if (s.includes('video') || s.includes('social')) return <Video {...props} />;
+  if (s.includes('idea') || s.includes('pitch') || s.includes('option') || s.includes('brainstorm') || s.includes('find')) return <Lightbulb {...props} />;
+  if (s.includes('shot')) return <Clapperboard {...props} />;
+  if (s.includes('cut') || s.includes('edit')) return <Scissors {...props} />;
+  if (s.includes('draft') || s.includes('script') || s.includes('suggest') || s.includes('reply') || s.includes('post') || s.includes('content')) return <PenLine {...props} />;
+  if (s.includes('week') || s.includes('schedule') || s.includes('plan') || s.includes('moving')) return <CalendarDays {...props} />;
+  if (s.includes('task')) return <ListChecks {...props} />;
+  if (s.includes('strategy')) return <SlidersHorizontal {...props} />;
+  return <Sparkles {...props} />;
+}
 
 /** Collapsible live step-by-step execution timeline while the agent is running. */
 function LiveAgentTimeline({ label, stopping, onStop }: { label: string; stopping: boolean; onStop: () => void }) {
@@ -70,7 +120,7 @@ function LiveAgentTimeline({ label, stopping, onStop }: { label: string; stoppin
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
         >
           {expanded ? <ChevronDown size={14} className="shrink-0 text-ink-3" aria-hidden /> : <ChevronRight size={14} className="shrink-0 text-ink-3" aria-hidden />}
-          <span className="size-2 shrink-0 animate-pulse rounded-full bg-cta" aria-hidden />
+          <ActivityIcon label={current} size={14} strokeWidth={1.9} className="shrink-0 animate-pulse text-cta" />
           <span className="truncate text-small font-medium text-ink">{current}</span>
         </button>
         <span className="shrink-0 font-mono text-micro tabular-nums text-ink-3">{elapsedSec}s</span>
@@ -89,13 +139,15 @@ function LiveAgentTimeline({ label, stopping, onStop }: { label: string; stoppin
             <ol className="flex flex-col gap-1.5">
               {completed.map((step, idx) => (
                 <li key={`${idx}-${step}`} className="flex items-center gap-2 text-caption text-ink-3">
-                  <Check size={12} strokeWidth={2.25} className="shrink-0 text-ok" aria-hidden />
-                  <span className="truncate">{step}</span>
+                  <ActivityIcon label={step} size={12} strokeWidth={1.85} className="shrink-0 text-ink-3" />
+                  <span className="min-w-0 flex-1 truncate">{step}</span>
+                  <Check size={11} strokeWidth={2.25} className="shrink-0 text-ok" aria-hidden />
                 </li>
               ))}
               <li className="flex items-center gap-2 text-caption font-medium text-ink">
-                <Loader2 size={12} className="shrink-0 animate-spin text-cta" aria-hidden />
-                <span className="truncate">{current}</span>
+                <ActivityIcon label={current} size={12} strokeWidth={2} className="shrink-0 text-cta" />
+                <span className="min-w-0 flex-1 truncate">{current}</span>
+                <Loader2 size={11} className="shrink-0 animate-spin text-cta" aria-hidden />
               </li>
             </ol>
           </motion.div>
@@ -244,7 +296,11 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                           />
                         )}
                         {changes.length > 0 && (
-                          <ReceiptList>
+                          <ReceiptList
+                            defaultExpanded={false}
+                            forceExpanded={changes.some((c) => link.selected === c.id)}
+                            summary={`${changes.length} ${changes.length === 1 ? 'change' : 'changes'} · ${changes.map((c) => c.summary).join(', ')}`}
+                          >
                             {changes.map((c) => (
                               <Receipt
                                 key={c.id}

@@ -107,4 +107,30 @@ describe('P3.2 cde-mcp stdio MCP server', () => {
     await client.close();
     await server.close();
   });
+
+  it('includes create_content and script/production tools on piece:* threads', async () => {
+    const store = createSqliteStore(':memory:', 'seed');
+    stores.push(store);
+    const httpApi = await startLocalHttpApi(store);
+    apis.push(httpApi);
+
+    const server = createCdeMcpServer({ connection: { port: httpApi.port, token: httpApi.token }, thread: 'piece:p-1' });
+    const client = new Client({ name: 'test-client', version: '0.1.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    const listed = await client.listTools();
+    const names = listed.tools.map((t) => t.name);
+    expect(names).toContain('create_content');
+    expect(names).toContain('suggest_edit');
+    expect(names).toContain('save_draft');
+    expect(names).toContain('propose_variations');
+    expect(names).toContain('set_shot_list');
+    expect(names).toContain('set_cut_list');
+    expect(names).toContain('enter_results');
+    expect(names).not.toContain('propose_plan');
+
+    await client.close();
+    await server.close();
+  });
 });

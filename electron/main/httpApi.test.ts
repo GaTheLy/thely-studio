@@ -246,6 +246,11 @@ describe('P2.4 Local HTTP API', () => {
     expect(pieceId).toBeDefined();
     if (!pieceId) return;
 
+    // 7a. suggest_edit rejects an empty script instead of emitting a bogus receipt
+    const rBadSuggest = await callTool('suggest_edit', { pieceId, edits: [{ blockId: 'missing', text: 'Nope' }] });
+    expect(rBadSuggest.status).toBe(400);
+    expect(rBadSuggest.json.error).toContain('create_content');
+
     // 7. create_content (drafts script on untouched piece)
     const rContent = await callTool('create_content', { pieceId, blocks: [{ audio: 'Stop hiding cables with tape.' }, { audio: 'Use one tray instead.' }] });
     expect(rContent.status).toBe(200);
@@ -333,6 +338,31 @@ describe('P2.4 Local HTTP API', () => {
     const rNotes = await callTool('write_brief', { ideaId, notes: 'Cover Belkin 2019 and Nakkiran 2019.' });
     expect(rNotes.status).toBe(200);
     expect(store.read().ideas[ideaId]?.notes).toContain('Belkin 2019');
+
+    // 19b. write_brief replace/clear flags + atomic 1-click Undo
+    const beforeReplace = store.read().ideas[ideaId];
+    expect(beforeReplace?.brief.sources.length).toBeGreaterThan(0);
+    const rReplace = await callTool('write_brief', {
+      ideaId,
+      notes: 'Desktop-only promo brief.',
+      replaceNotes: true,
+      replaceSources: true,
+      sources: [],
+      replacePrep: true,
+      prep: [{ text: 'Capture Mac demo' }],
+    });
+    expect(rReplace.status).toBe(200);
+    const afterReplace = store.read().ideas[ideaId];
+    expect(afterReplace?.notes).toBe('Desktop-only promo brief.');
+    expect(afterReplace?.brief.sources).toEqual([]);
+    expect(afterReplace?.brief.prep.map((p) => p.text)).toEqual(['Capture Mac demo']);
+    const replaceChangeId = rReplace.json.change?.id;
+    expect(replaceChangeId).toBeTruthy();
+    if (replaceChangeId) store.undo(replaceChangeId);
+    const afterUndo = store.read().ideas[ideaId];
+    expect(afterUndo?.notes).toBe(beforeReplace?.notes);
+    expect(afterUndo?.brief.sources).toEqual(beforeReplace?.brief.sources);
+    expect(afterUndo?.brief.prep).toEqual(beforeReplace?.brief.prep);
 
     // 20. search_workspace (read-only) + save_draft extended fields
     const rSearch = await callTool('search_workspace', { query: 'Double descent', scope: 'ideas' });

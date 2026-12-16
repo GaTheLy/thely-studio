@@ -77,6 +77,33 @@ describe('P3b.3 Google AntigravityProvider', () => {
     });
   });
 
+  it('extracts per-step and result usage including agy cache_read_tokens', () => {
+    expect(
+      parseAgyEventLine(
+        '{"event":"step_update","step_update":{"conversation_id":"conv-99","state":"DONE","step_type":"agent_response","text_delta":"\\n","usage":{"input_tokens":2407,"output_tokens":3,"cache_read_tokens":18681}}}',
+      ),
+    ).toEqual({
+      sessionId: 'conv-99',
+      text: '\n',
+      delta: true,
+      activity: { phase: 'writing', label: 'Writing a reply…' },
+      usage: { inputTokens: 21088, outputTokens: 3, cachedInputTokens: 18681 },
+      usageScope: 'step',
+    });
+
+    expect(
+      parseAgyEventLine(
+        '{"event":"result","result":{"conversation_id":"conv-99","status":"SUCCESS","response":"Done","usage":{"input_tokens":23284,"output_tokens":5,"cache_read_tokens":18681}}}',
+      ),
+    ).toEqual({
+      sessionId: 'conv-99',
+      text: 'Done',
+      activity: { phase: 'writing', label: 'Writing a reply…' },
+      usage: { inputTokens: 41965, outputTokens: 5, cachedInputTokens: 18681 },
+      usageScope: 'result',
+    });
+  });
+
   it('translates Antigravity errors into plain creator-facing English', () => {
     expect(translateAgyError(new Error('ENOENT'))).toContain('not installed');
     expect(translateAgyError(new Error('401 unauthorized'))).toContain('agy login');

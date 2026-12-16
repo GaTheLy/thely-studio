@@ -129,13 +129,42 @@ export interface ParsedAgyEvent {
   text?: string;
   delta?: boolean;
   error?: string;
-  usage?: { inputTokens: number; outputTokens: number };
+  usage?: { inputTokens: number; outputTokens: number; cachedInputTokens?: number };
+  /** `'step'` = single LLM step in the current turn; `'result'` = cumulative conversation usage fallback. */
+  usageScope?: 'step' | 'result';
 }
 
-function extractUsage(raw: unknown): { inputTokens: number; outputTokens: number } | undefined {
+function extractUsage(raw: unknown): { inputTokens: number; outputTokens: number; cachedInputTokens?: number } | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const u = raw as Record<string, unknown>;
-  const inTok =
+  const details =
+    u.prompt_tokens_details && typeof u.prompt_tokens_details === 'object'
+      ? (u.prompt_tokens_details as Record<string, unknown>)
+      : u.input_tokens_details && typeof u.input_tokens_details === 'object'
+        ? (u.input_tokens_details as Record<string, unknown>)
+        : undefined;
+  // `agy` (`cache_read_tokens`), Claude (`cache_read_input_tokens`), and Codex (`cached_input_tokens`)
+  // report `input_tokens` as *uncached* input tokens, separate from cached tokens.
+  const exclusiveCached =
+    typeof u.cache_read_tokens === 'number'
+      ? u.cache_read_tokens
+      : typeof u.cache_read_input_tokens === 'number'
+        ? u.cache_read_input_tokens
+        : typeof u.cached_input_tokens === 'number'
+          ? u.cached_input_tokens
+          : undefined;
+  // Gemini API (`cachedContentTokenCount`) and OpenAI (`prompt_tokens_details.cached_tokens`)
+  // already include cached tokens inside `promptTokenCount` / `prompt_tokens`.
+  const inclusiveCached =
+    typeof u.cachedContentTokenCount === 'number'
+      ? u.cachedContentTokenCount
+      : typeof details?.cached_tokens === 'number'
+        ? details.cached_tokens
+        : typeof u.cached_tokens === 'number'
+          ? u.cached_tokens
+          : 0;
+  const cachedTok = exclusiveCached ?? inclusiveCached;
+  const baseIn =
     typeof u.input_tokens === 'number'
       ? u.input_tokens
       : typeof u.prompt_tokens === 'number'
@@ -143,6 +172,7 @@ function extractUsage(raw: unknown): { inputTokens: number; outputTokens: number
         : typeof u.promptTokenCount === 'number'
           ? u.promptTokenCount
           : 0;
+  const inTok = exclusiveCached !== undefined ? baseIn + exclusiveCached : Math.max(baseIn, cachedTok);
   const outTok =
     typeof u.output_tokens === 'number'
       ? u.output_tokens
@@ -151,7 +181,9 @@ function extractUsage(raw: unknown): { inputTokens: number; outputTokens: number
         : typeof u.candidatesTokenCount === 'number'
           ? u.candidatesTokenCount
           : 0;
-  return inTok > 0 || outTok > 0 ? { inputTokens: inTok, outputTokens: outTok } : undefined;
+  return inTok > 0 || outTok > 0 || cachedTok > 0
+    ? { inputTokens: inTok, outputTokens: outTok, ...(cachedTok > 0 ? { cachedInputTokens: cachedTok } : {}) }
+    : undefined;
 }
 
 /** Parses one NDJSON line emitted by `agy -p --output-format stream-json`. */
@@ -197,6 +229,13 @@ export function parseAgyEventLine(line: string): ParsedAgyEvent | null {
       } else if (stepType.includes('think') || stepType.includes('plan')) {
         out.activity = { phase: 'thinking', label: 'Thinking…' };
       }
+      if (su.state === 'DONE' || su.state === undefined) {
+        const suUsage = extractUsage(su.usage ?? su.token_usage);
+        if (suUsage) {
+          out.usage = suUsage;
+          out.usageScope = 'step';
+        }
+      }
       return Object.keys(out).length > 0 ? out : null;
     }
 
@@ -219,7 +258,10 @@ export function parseAgyEventLine(line: string): ParsedAgyEvent | null {
         out.activity = { phase: 'writing', label: 'Writing a reply…' };
       }
       const resUsage = extractUsage(res.usage ?? res.token_usage ?? obj.usage ?? obj.usageMetadata);
-      if (resUsage) out.usage = resUsage;
+      if (resUsage) {
+        out.usage = resUsage;
+        out.usageScope = 'result';
+      }
       return Object.keys(out).length > 0 ? out : null;
     }
 
@@ -363,7 +405,9 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
     const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
 
-    const execute = (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number }> =>
+    const execute = (
+      resumeSessionId: string | undefined,
+    ): Promise<{ text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number }> =>
       new Promise((resolve, reject) => {
         writeAgyMcpPlugin(opts.workspaceDir, {
           thread: req.thread,
@@ -389,9 +433,33 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
         let buf = '';
         let stderr = '';
         let finalText = '';
-        let inputTokens = 0;
-        let outputTokens = 0;
+        let sawStepUsage = false;
+        let stepIn = 0;
+        let stepOut = 0;
+        let stepCached = 0;
+        let resultIn = 0;
+        let resultOut = 0;
+        let resultCached = 0;
         let streamError: string | undefined;
+
+        const recordUsage = (ev: ParsedAgyEvent) => {
+          if (!ev.usage) return;
+          if (ev.usageScope === 'step') {
+            sawStepUsage = true;
+            stepIn += ev.usage.inputTokens;
+            stepOut += ev.usage.outputTokens;
+            stepCached += ev.usage.cachedInputTokens ?? 0;
+          } else {
+            resultIn = ev.usage.inputTokens;
+            resultOut = ev.usage.outputTokens;
+            resultCached = ev.usage.cachedInputTokens ?? 0;
+          }
+        };
+
+        const resolveUsage = () =>
+          sawStepUsage
+            ? { inputTokens: stepIn, outputTokens: stepOut, cachedInputTokens: stepCached }
+            : { inputTokens: resultIn, outputTokens: resultOut, cachedInputTokens: resultCached };
 
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', (chunk: string) => {
@@ -404,10 +472,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             if (ev.sessionId) opts.store.setAgentSession(req.thread, 'antigravity', ev.sessionId);
             if (ev.activity) req.onActivity?.(ev.activity);
             if (ev.text) finalText = ev.delta ? finalText + ev.text : ev.text;
-            if (ev.usage) {
-              inputTokens += ev.usage.inputTokens;
-              outputTokens += ev.usage.outputTokens;
-            }
+            recordUsage(ev);
             if (ev.error) streamError = ev.error;
           }
         });
@@ -428,14 +493,12 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             const ev = parseAgyEventLine(buf);
             if (ev?.sessionId) opts.store.setAgentSession(req.thread, 'antigravity', ev.sessionId);
             if (ev?.text) finalText = ev.text;
-            if (ev?.usage) {
-              inputTokens += ev.usage.inputTokens;
-              outputTokens += ev.usage.outputTokens;
-            }
+            if (ev) recordUsage(ev);
             if (ev?.error) streamError = ev.error;
           }
+          const usage = resolveUsage();
           if (abortController.signal.aborted) {
-            resolve({ text: '', inputTokens, outputTokens });
+            resolve({ text: '', ...usage });
             return;
           }
           if (streamError) {
@@ -453,12 +516,12 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             reject(new Error(stderr.trim() || "Antigravity didn't return a reply. Press Retry to try again."));
             return;
           }
-          resolve({ text: finalText, inputTokens, outputTokens });
+          resolve({ text: finalText, ...usage });
         });
       });
 
     const resumeSessionId = opts.store.getAgentSession(req.thread, 'antigravity');
-    let runResult: { text: string; inputTokens: number; outputTokens: number };
+    let runResult: { text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number };
     try {
       try {
         runResult = await execute(resumeSessionId);
@@ -493,6 +556,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
       usage: {
         inputTokens: runResult.inputTokens,
         outputTokens: runResult.outputTokens,
+        ...(runResult.cachedInputTokens > 0 ? { cachedInputTokens: runResult.cachedInputTokens } : {}),
         provider: 'antigravity',
         mode: req.mode,
       },

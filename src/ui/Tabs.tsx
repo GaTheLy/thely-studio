@@ -57,7 +57,7 @@ export function Tabs({
               <span className="sr-only">, {item.locked}</span>
             </span>
           ) : (
-            <NavLink key={item.id} to={item.to ?? ''} className={({ isActive }) => tabClass(isActive)}>
+            <NavLink key={item.id} to={item.to ?? ''} end className={({ isActive }) => tabClass(isActive)}>
               <Label item={item} />
             </NavLink>
           ),

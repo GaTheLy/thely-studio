@@ -71,22 +71,42 @@ export function addIdea(store: Store, title: string, suggestedFormat: Format) {
 }
 
 export interface BriefWrite {
+  notes?: string;
   sources?: { title: string; note?: string; url?: string }[];
   prep?: { text: string; note?: string; url?: string }[];
+  replaceNotes?: boolean;
+  replaceSources?: boolean;
+  replacePrep?: boolean;
 }
 
-/** write_brief: adds to the idea's research (sources, and things to do before making it). Lists are added to, never replaced. */
+/**
+ * write_brief: updates an idea's notes, research sources, and prep checklist in one atomic Undo-able write.
+ * Appends by default; pass replaceNotes / replaceSources / replacePrep to replace or clear when explicitly requested.
+ */
 export function writeBrief(store: Store, ideaId: ID, write: BriefWrite, meta: { tool: 'write_brief' | 'research_topic'; summary: string; detail: string }) {
   const idea = store.read().ideas[ideaId];
   if (!idea) throw new Error("Couldn't find that idea.");
+  const trimmedNotes = write.notes?.trim() ?? '';
+  const nextNotes = write.replaceNotes
+    ? trimmedNotes
+    : trimmedNotes
+      ? idea.notes.trim()
+        ? `${idea.notes.trim()}\n\n${trimmedNotes}`
+        : trimmedNotes
+      : idea.notes;
+  const newSources = (write.sources ?? []).map((s) => ({ id: newId('src'), ...s }));
+  const newPrep = (write.prep ?? []).map((p) => ({ id: newId('prep'), ...p, done: false }));
+  const nextSources = write.replaceSources ? newSources : [...idea.brief.sources, ...newSources];
+  const nextPrep = write.replacePrep ? newPrep : [...idea.brief.prep, ...newPrep];
   const { change } = store.write(
     (tx) =>
       tx.put('ideas', ideaId, {
         ...idea,
+        notes: nextNotes,
         brief: {
           ...idea.brief,
-          sources: [...idea.brief.sources, ...(write.sources ?? []).map((s) => ({ id: newId('src'), ...s }))],
-          prep: [...idea.brief.prep, ...(write.prep ?? []).map((p) => ({ id: newId('prep'), ...p, done: false }))],
+          sources: nextSources,
+          prep: nextPrep,
         },
       }),
     { ...meta, target: { kind: 'idea', id: ideaId } },

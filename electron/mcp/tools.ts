@@ -107,14 +107,18 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   write_brief: {
-    description: 'Add a brief description (notes), research sources, or prep tasks to an existing idea. Appends to existing notes without overwriting creator text.',
+    description:
+      'Add or update an idea’s brief description (notes), research sources, or prep tasks. Appends by default; set replaceNotes, replaceSources, or replacePrep to true when the creator explicitly asks to replace or clear existing items (every change has 1-click Undo).',
     inputSchema: {
       type: 'object',
       properties: {
         ideaId: { type: 'string' },
-        notes: { type: 'string', description: 'Brief description or notes to add to the idea.' },
+        notes: { type: 'string', description: 'Brief description or notes to add (or replace when replaceNotes is true).' },
         sources: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, note: { type: 'string' }, url: { type: 'string' } }, required: ['title'] } },
         prep: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, note: { type: 'string' }, url: { type: 'string' } }, required: ['text'] } },
+        replaceNotes: { type: 'boolean', description: 'When true, replace existing notes with `notes` (or clear if omitted/empty).' },
+        replaceSources: { type: 'boolean', description: 'When true, replace existing sources with `sources` (or clear all sources if omitted/empty).' },
+        replacePrep: { type: 'boolean', description: 'When true, replace existing prep items with `prep` (or clear all prep items if omitted/empty).' },
       },
       required: ['ideaId'],
     },

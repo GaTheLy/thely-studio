@@ -7,6 +7,7 @@ import '@fontsource-variable/geist-mono';
 import './styles/index.css';
 import { initTheme } from './hooks/useTheme';
 import { router } from './router';
+import { SplashScreen } from './shell/SplashScreen';
 import { api } from './api';
 import { queryClient } from './hooks/queryClient';
 
@@ -27,6 +28,7 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <SplashScreen />
     </QueryClientProvider>
   </StrictMode>,
 );

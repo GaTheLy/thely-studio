@@ -70,7 +70,8 @@ function createMainWindow(): BrowserWindow {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'CDE',
+    title: 'TheLy',
+    backgroundColor: '#09090b',
     show: false,
     webPreferences: {
       preload: PRELOAD,
@@ -100,7 +101,7 @@ function openPhoneWindow() {
     height: 844,
     minWidth: 360,
     minHeight: 640,
-    title: 'CDE — Phone',
+    title: 'TheLy — Phone',
     show: false,
     webPreferences: {
       preload: PRELOAD,
@@ -144,7 +145,7 @@ function installMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-app.setName('CDE');
+app.setName('TheLy');
 
 void app.whenReady().then(async () => {
   const userData = app.getPath('userData');

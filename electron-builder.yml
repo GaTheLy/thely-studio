@@ -1,5 +1,5 @@
-appId: dev.cde.desktop
-productName: CDE
+appId: app.thely.desktop
+productName: TheLy
 directories:
   output: release
 files:
@@ -13,15 +13,18 @@ asarUnpack:
   - node_modules/better-sqlite3/**/*
   - node_modules/@anthropic-ai/claude-agent-sdk/**/*
 mac:
+  icon: build/icon.icns
   category: public.app-category.productivity
   target:
     - target: dmg
       arch:
         - arm64
+        - x64
   hardenedRuntime: true
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
 dmg:
-  artifactName: CDE-${version}-${arch}.dmg
+  title: TheLy ${version}
+  artifactName: TheLy-${version}-${arch}.dmg
 # Signing & notarisation activate automatically when CSC_LINK + APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID are set.

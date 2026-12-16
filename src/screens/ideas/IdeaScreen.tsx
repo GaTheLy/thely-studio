@@ -1,12 +1,12 @@
-import { ArrowRight, Trash2 } from 'lucide-react';
+import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { STAGE_NAMES } from '../../domain/board';
 import { STAGES } from '../../domain/types';
 import { isMade, piecesOf } from '../../domain/ideas';
-import { useDb } from '../../hooks/useDb';
+import { useDb, useUpdateSettings } from '../../hooks/useDb';
 import { useUpdateIdea } from '../../hooks/useIdeas';
-import { BackLink, Button, EmptyState, LinkButton, LoadError, Select, Skeleton, StageSteps, Text } from '../../ui';
+import { BackLink, Button, EmptyState, Input, LinkButton, LoadError, Select, Skeleton, StageSteps, Text } from '../../ui';
 import { BriefLists } from './BriefLists';
 import { IdeaLists } from './IdeaLists';
 import { IdeaNotes } from './IdeaNotes';
@@ -27,8 +27,11 @@ export function IdeaScreen() {
   const { ideaId = '' } = useParams();
   const db = useDb();
   const update = useUpdateIdea();
+  const updateSettings = useUpdateSettings();
   const remove = useRemoveIdeaWithUndo('/ideas');
   const [making, setMaking] = useState(false);
+  const [addingPillar, setAddingPillar] = useState(false);
+  const [newPillarName, setNewPillarName] = useState('');
 
   if (!db.data) return db.isError ? <LoadError /> : <Skeleton rows={8} label="Loading the idea" />;
   const data = db.data;
@@ -39,6 +42,23 @@ export function IdeaScreen() {
   const made = isMade(data, idea);
   const pieces = piecesOf(data, idea);
   const set = (patch: Parameters<typeof update.mutate>[0]['patch']) => update.mutate({ id: idea.id, patch });
+
+  const createPillar = () => {
+    const name = newPillarName.trim();
+    if (!name) return;
+    const id = `pil-${Date.now().toString(36)}`;
+    const nextPillars = [...pillars, { id, name, description: '' }];
+    updateSettings.mutate(
+      { strategy: { ...data.settings.strategy, pillars: nextPillars } },
+      {
+        onSuccess: () => {
+          set({ pillarId: id });
+          setNewPillarName('');
+          setAddingPillar(false);
+        },
+      },
+    );
+  };
 
   return (
     <div className="flex w-full flex-col gap-6 pb-12">
@@ -56,11 +76,64 @@ export function IdeaScreen() {
       <dl className="flex flex-col gap-1">
         <div className="flex items-center gap-3">
           <dt className="w-24 shrink-0"><Text as="span" variant="small" tone="muted">Pillar</Text></dt>
-          <dd className="w-64">
-            <Select aria-label="Pillar" value={idea.pillarId ?? ''} onChange={(e) => set({ pillarId: e.target.value || undefined })}>
-              <option value="">No pillar</option>
-              {pillars.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Select>
+          <dd className="min-w-0 flex-1">
+            {addingPillar ? (
+              <div className="flex max-w-sm items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    autoFocus
+                    aria-label="New pillar name"
+                    placeholder="e.g. Creator workflows"
+                    value={newPillarName}
+                    onChange={(e) => setNewPillarName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') createPillar();
+                      if (e.key === 'Escape') {
+                        setAddingPillar(false);
+                        setNewPillarName('');
+                      }
+                    }}
+                  />
+                </div>
+                <Button size="sm" variant="primary" disabled={!newPillarName.trim() || updateSettings.isPending} onClick={createPillar}>
+                  Add
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setAddingPillar(false);
+                    setNewPillarName('');
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : pillars.length === 0 ? (
+              <Button size="sm" icon={Plus} onClick={() => setAddingPillar(true)}>
+                Add a pillar
+              </Button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <div className="w-64">
+                  <Select
+                    aria-label="Pillar"
+                    value={idea.pillarId ?? ''}
+                    onChange={(e) => {
+                      if (e.target.value === '__new__') {
+                        setAddingPillar(true);
+                        return;
+                      }
+                      set({ pillarId: e.target.value || undefined });
+                    }}
+                  >
+                    <option value="">No pillar</option>
+                    {pillars.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    <option value="__new__">+ Add new pillar…</option>
+                  </Select>
+                </div>
+              </div>
+            )}
           </dd>
         </div>
         <div className="flex items-center gap-3">

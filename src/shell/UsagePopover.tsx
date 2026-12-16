@@ -5,19 +5,20 @@ import { useNavigate } from 'react-router';
 import { addDays, datePart, inRange } from '../domain/dates';
 import type { AgentProviderId, Db, ISODate } from '../domain/types';
 import { AGENT_PROVIDERS } from '../domain/workspace';
-import { useAgentStatus, useUpdateSettings } from '../hooks/useDb';
+import { useAllProviderStatuses } from '../hooks/useDb';
 import { ProviderIcon } from '../ui';
-import { useToast } from './Toasts';
 
 interface ProviderStats {
-  todayTokens: number;
+  todayIn: number;
+  todayOut: number;
   todayTurns: number;
-  weekTokens: number;
+  weekIn: number;
+  weekOut: number;
   weekTurns: number;
 }
 
 function emptyStats(): ProviderStats {
-  return { todayTokens: 0, todayTurns: 0, weekTokens: 0, weekTurns: 0 };
+  return { todayIn: 0, todayOut: 0, todayTurns: 0, weekIn: 0, weekOut: 0, weekTurns: 0 };
 }
 
 export function formatTokens(n: number): string {
@@ -33,74 +34,53 @@ export function aggregateProviderUsage(db: Db, today: ISODate) {
     antigravity: emptyStats(),
     codex: emptyStats(),
   };
-  let totalToday = 0;
-  let totalWeek = 0;
+  let totalTodayIn = 0;
+  let totalTodayOut = 0;
+  let totalWeekIn = 0;
+  let totalWeekOut = 0;
 
   for (const m of Object.values(db.messages)) {
     if (!m.usage) continue;
-    const tokens = m.usage.inputTokens + m.usage.outputTokens;
+    const inp = m.usage.inputTokens;
+    const out = m.usage.outputTokens;
     const day = datePart(m.at);
     const bucket = byProvider[m.usage.provider];
     if (!bucket) continue;
     if (inRange(day, weekStart, today)) {
-      bucket.weekTokens += tokens;
+      bucket.weekIn += inp;
+      bucket.weekOut += out;
       bucket.weekTurns += 1;
-      totalWeek += tokens;
+      totalWeekIn += inp;
+      totalWeekOut += out;
     }
     if (day === today) {
-      bucket.todayTokens += tokens;
+      bucket.todayIn += inp;
+      bucket.todayOut += out;
       bucket.todayTurns += 1;
-      totalToday += tokens;
+      totalTodayIn += inp;
+      totalTodayOut += out;
     }
   }
-  return { byProvider, totalToday, totalWeek };
-}
-
-function UsageBar({ ratio, active }: { ratio: number; active: boolean }) {
-  const pct = ratio <= 0 ? 0 : Math.max(8, Math.min(100, Math.round(ratio * 100)));
-  return (
-    <span className="inline-flex h-1.5 w-12 overflow-hidden rounded-full bg-sunken align-middle" aria-hidden>
-      {pct > 0 && (
-        <span
-          className={`h-full rounded-full ${active ? 'bg-cta' : 'bg-ink-3'}`}
-          style={{ width: `${pct}%` }}
-        />
-      )}
-    </span>
-  );
+  return {
+    byProvider,
+    totalTodayIn,
+    totalTodayOut,
+    totalWeekIn,
+    totalWeekOut,
+    totalToday: totalTodayIn + totalTodayOut,
+    totalWeek: totalWeekIn + totalWeekOut,
+  };
 }
 
 export function UsagePopover({ db, today, trigger }: { db: Db; today: ISODate; trigger: ReactNode }) {
   const navigate = useNavigate();
-  const toast = useToast();
-  const agentStatus = useAgentStatus();
-  const updateSettings = useUpdateSettings();
+  const allStatuses = useAllProviderStatuses();
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<'detailed' | 'compact'>('detailed');
 
-  const activeProvider: AgentProviderId = db.settings.agent.provider ?? 'claude';
-  const mode = db.settings.agent.mode;
-  const realStatus = agentStatus.data && agentStatus.data.provider === activeProvider ? agentStatus.data : undefined;
-  const signedIn = realStatus ? realStatus.signedIn : db.settings.agent.signedIn !== false;
-
-  const { byProvider, totalToday, totalWeek } = useMemo(() => aggregateProviderUsage(db, today), [db, today]);
-
-  const onSelectProvider = (provider: AgentProviderId, label: string) => {
-    if (provider === activeProvider) {
-      setOpen(false);
-      navigate('/workspace/setup');
-      return;
-    }
-    updateSettings.mutate(
-      { agent: { ...db.settings.agent, provider } },
-      {
-        onSuccess: () => {
-          void agentStatus.refetch();
-          toast({ text: `Switched active provider to ${label}.` });
-        },
-      },
-    );
-  };
+  const { byProvider, totalWeekIn, totalWeekOut, totalWeek } = useMemo(
+    () => aggregateProviderUsage(db, today),
+    [db, today],
+  );
 
   return (
     <RadixPopover.Root open={open} onOpenChange={setOpen}>
@@ -113,122 +93,77 @@ export function UsagePopover({ db, today, trigger }: { db: Db; today: ISODate; t
           className="z-50 w-popover max-w-full overflow-hidden rounded-panel bg-surface text-ink shadow-elevated focus:outline-none"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
+          <div className="flex items-center justify-between gap-2 px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="text-card font-semibold text-ink">Usage</span>
-              <span className="text-caption text-ink-3">· all agents</span>
+              <span className="text-caption text-ink-3">· 7d</span>
               <button
                 type="button"
                 aria-label="Refresh provider status"
-                disabled={agentStatus.isFetching}
-                onClick={() => void agentStatus.refetch()}
+                disabled={allStatuses.isFetching}
+                onClick={() => void allStatuses.refetch()}
                 className="flex size-6 cursor-pointer items-center justify-center rounded-chip text-ink-3 transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
               >
-                <RefreshCw size={13} strokeWidth={1.75} className={agentStatus.isFetching ? 'animate-spin' : ''} aria-hidden />
+                <RefreshCw size={13} strokeWidth={1.75} className={allStatuses.isFetching ? 'animate-spin' : ''} aria-hidden />
               </button>
             </div>
-            <span className="font-mono text-caption tabular-nums text-ink-3">
-              {totalWeek > 0 ? `${formatTokens(totalWeek)} / 7d` : 'BYO-AI'}
+            <span className="font-mono text-micro tabular-nums text-ink-3">
+              {totalWeek > 0 ? `${formatTokens(totalWeekIn)} in · ${formatTokens(totalWeekOut)} out` : 'BYO-AI'}
             </span>
           </div>
 
-          {/* Detailed / Compact segmented toggle */}
-          <div className="px-4 pb-3">
-            <div role="tablist" aria-label="Usage density" className="grid grid-cols-2 rounded-control bg-sunken p-0.5 shadow-ring">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === 'detailed'}
-                onClick={() => setView('detailed')}
-                className={`h-7 cursor-pointer rounded-chip text-caption font-medium transition-colors ${
-                  view === 'detailed' ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'
-                }`}
-              >
-                Detailed
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === 'compact'}
-                onClick={() => setView('compact')}
-                className={`h-7 cursor-pointer rounded-chip text-caption font-medium transition-colors ${
-                  view === 'compact' ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'
-                }`}
-              >
-                Compact
-              </button>
-            </div>
-          </div>
-
-          {/* Provider rows */}
+          {/* Compact non-clickable provider rows */}
           <div className="border-t border-line py-1.5">
             {AGENT_PROVIDERS.map((p) => {
-              const isActive = p.id === activeProvider;
+              const st = allStatuses.data?.[p.id];
+              const configured = Boolean(st?.cli.signedIn || st?.apiKey.hasKey);
               const stats = byProvider[p.id];
-              const hasTokens = stats.weekTokens > 0 || stats.todayTokens > 0;
+              const hasWeekTokens = stats.weekIn > 0 || stats.weekOut > 0;
+              const hasTodayTokens = stats.todayIn > 0 || stats.todayOut > 0;
               const hasTurns = stats.weekTurns > 0 || stats.todayTurns > 0;
-              const badge = isActive
-                ? signedIn
-                  ? `Active · ${mode === 'api-key' ? 'API key' : 'CLI plan'}`
-                  : 'Active · needs setup'
-                : 'Available';
+
+              const modeParts: string[] = [];
+              if (st?.cli.signedIn) modeParts.push('CLI');
+              if (st?.apiKey.hasKey) modeParts.push('API');
+              const statusText = configured ? `Configured · ${modeParts.join(' + ')}` : 'Not configured';
 
               return (
-                <button
+                <div
                   key={p.id}
-                  type="button"
-                  onClick={() => onSelectProvider(p.id, p.shortLabel)}
-                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-hover"
+                  className="flex items-center gap-3 px-4 py-2"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-raised shadow-ring">
-                    <ProviderIcon provider={p.id} size={16} />
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-raised shadow-ring">
+                    <ProviderIcon provider={p.id} size={15} />
                   </span>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div className="flex items-center gap-1.5">
                       <span className="text-small font-medium text-ink">{p.shortLabel}</span>
-                      {isActive && <span className={`size-1.5 rounded-full ${signedIn ? 'bg-ok' : 'bg-ink-4'}`} aria-hidden />}
-                      <span className="truncate text-caption text-ink-3">{badge}</span>
+                      <span className={`size-1.5 rounded-full ${configured ? 'bg-ok' : 'bg-ink-4'}`} aria-hidden />
+                      <span className="truncate text-caption text-ink-3">{statusText}</span>
                     </div>
 
-                    {view === 'detailed' ? (
-                      hasTokens ? (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro tabular-nums text-ink-2">
-                          <span className="flex items-center gap-1.5">
-                            <span className="text-ink-3">today</span>
-                            <UsageBar ratio={totalToday > 0 ? stats.todayTokens / totalToday : 0} active={isActive} />
-                            <span>{formatTokens(stats.todayTokens)}</span>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-micro tabular-nums text-ink-3">
+                      {hasWeekTokens ? (
+                        <>
+                          {hasTodayTokens && (
+                            <span>
+                              today {formatTokens(stats.todayIn)} in · {formatTokens(stats.todayOut)} out
+                            </span>
+                          )}
+                          <span>
+                            7d {formatTokens(stats.weekIn)} in · {formatTokens(stats.weekOut)} out
                           </span>
-                          <span className="flex items-center gap-1.5">
-                            <span className="text-ink-3">7d</span>
-                            <UsageBar ratio={totalWeek > 0 ? stats.weekTokens / totalWeek : 0} active={isActive} />
-                            <span>{formatTokens(stats.weekTokens)}</span>
-                          </span>
-                          <span className="text-ink-4">
-                            {stats.weekTurns} {stats.weekTurns === 1 ? 'turn' : 'turns'}
-                          </span>
-                        </div>
+                        </>
                       ) : hasTurns ? (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro tabular-nums text-ink-2">
-                          <span>today {stats.todayTurns} {stats.todayTurns === 1 ? 'turn' : 'turns'}</span>
-                          <span>7d {stats.weekTurns} {stats.weekTurns === 1 ? 'turn' : 'turns'}</span>
-                        </div>
-                      ) : (
-                        <span className="text-micro text-ink-4">
-                          No turns logged in last 7 days
+                        <span>
+                          today {stats.todayTurns} · 7d {stats.weekTurns} {stats.weekTurns === 1 ? 'turn' : 'turns'}
                         </span>
-                      )
-                    ) : (
-                      <span className="font-mono text-micro tabular-nums text-ink-3">
-                        {hasTokens
-                          ? `today ${formatTokens(stats.todayTokens)} · 7d ${formatTokens(stats.weekTokens)}`
-                          : hasTurns
-                            ? `today ${stats.todayTurns} · 7d ${stats.weekTurns} turns`
-                            : '0 turns (7d)'}
-                      </span>
-                    )}
+                      ) : (
+                        <span className="text-ink-4">0 in · 0 out (7d)</span>
+                      )}
+                    </div>
                   </div>
-                  <ChevronRight size={14} strokeWidth={1.75} className="shrink-0 text-ink-4" aria-hidden />
-                </button>
+                </div>
               );
             })}
           </div>
@@ -243,7 +178,7 @@ export function UsagePopover({ db, today, trigger }: { db: Db; today: ISODate; t
               }}
               className="flex w-full cursor-pointer items-center justify-between px-4 py-2 text-small text-ink-2 transition-colors hover:bg-hover hover:text-ink"
             >
-              <span>Manage providers & API keys…</span>
+              <span>Manage providers &amp; API keys…</span>
               <ChevronRight size={14} strokeWidth={1.75} className="text-ink-4" aria-hidden />
             </button>
           </div>

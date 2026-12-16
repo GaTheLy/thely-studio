@@ -1,11 +1,11 @@
 import { ArrowUp, Square } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { listeningLabel, MicButton, type Voice } from './MicButton';
 
-/** Chat input in one box: the text, then the context line and Send (or Stop while working). Enter sends, Shift+Enter adds a line. */
-/** `initialText` starts it filled (e.g. "Research: ") and focused; remount with a new key to set it again. */
-/** `voice` (the phone's) adds a mic beside Send: what's heard is added to the box, to fix before sending. */
+const MAX_COMPOSER_HEIGHT_PX = 160;
+
+/** Chat input in one box: auto-growing textarea (up to a cap), context line, and Send/Stop. Enter sends, Shift+Enter adds a line. */
 export function Composer({
   onSend,
   onStop,
@@ -30,14 +30,26 @@ export function Composer({
   footerRight?: ReactNode;
 }) {
   const [text, setText] = useState(initialText);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const next = Math.min(el.scrollHeight, MAX_COMPOSER_HEIGHT_PX);
+    el.style.height = `${next}px`;
+  }, [text]);
+
   const send = () => {
     if (!text.trim() || disabled || working) return;
     onSend(text.trim());
     setText('');
   };
+
   return (
     <div className="flex flex-col gap-2 rounded-card bg-surface p-3 shadow-ring-strong transition-shadow focus-within:ring-1 focus-within:ring-ink-3">
       <textarea
+        ref={textareaRef}
         aria-label="Message the agent"
         autoFocus={initialText !== ''}
         rows={2}
@@ -50,7 +62,7 @@ export function Composer({
             send();
           }
         }}
-        className="resize-none bg-transparent text-body text-ink placeholder:text-ink-4 focus-visible:outline-none"
+        className="max-h-40 resize-none overflow-y-auto bg-transparent text-body text-ink placeholder:text-ink-4 focus-visible:outline-none"
       />
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-mono text-caption text-ink-3">{voice && voice.listening !== null ? `${listeningLabel(voice.listening)} Let go when you're done.` : context}</span>

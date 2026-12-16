@@ -296,7 +296,11 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                           />
                         )}
                         {changes.length > 0 && (
-                          <ReceiptList>
+                          <ReceiptList
+                            defaultExpanded={false}
+                            forceExpanded={changes.some((c) => link.selected === c.id)}
+                            summary={`${changes.length} ${changes.length === 1 ? 'change' : 'changes'} · ${changes.map((c) => c.summary).join(', ')}`}
+                          >
                             {changes.map((c) => (
                               <Receipt
                                 key={c.id}

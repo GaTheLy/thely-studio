@@ -5,15 +5,13 @@ import { fmtDay } from '../../domain/dates';
 import { familyOf, FORMAT_NAMES } from '../../domain/format';
 import { filterIdeas, isMade, piecesOf, planOrder } from '../../domain/ideas';
 import { STAGE_NAMES } from '../../domain/board';
-import { insights } from '../../domain/insights';
 import type { Db, Idea } from '../../domain/types';
-import { useDb, useRestoreRows, useToday } from '../../hooks/useDb';
+import { useDb, useRestoreRows } from '../../hooks/useDb';
 import { useRemoveIdea, useRemoveList, useRestoreList } from '../../hooks/useIdeas';
 import { useToast } from '../../shell/Toasts';
 import { Button, EmptyState, FormatDot, ListGroup, LoadError, Segmented, Select, Skeleton, Table, Td, Text, Th, Tr } from '../../ui';
 import { IdeasHeader } from './IdeasHeader';
 import { MakeItSheet } from './MakeItSheet';
-import { WorkingSheet } from './WorkingSheet';
 
 /** What an idea was made as: each piece as "Format · Stage", linking to it. */
 function MadeAs({ db, idea }: { db: Db; idea: Idea }) {
@@ -32,11 +30,9 @@ function MadeAs({ db, idea }: { db: Db; idea: Idea }) {
  */
 export function IdeaBankScreen() {
   const db = useDb();
-  const today = useToday();
   const navigate = useNavigate();
   const [list, setList] = useState('all');
   const [pillar, setPillar] = useState('');
-  const [working, setWorking] = useState(false);
   const [showMade, setShowMade] = useState(false);
   const [making, setMaking] = useState<string>();
   const removeList = useRemoveList();
@@ -174,8 +170,6 @@ export function IdeaBankScreen() {
           )}
         </div>
       )}
-      {insights(data, today).length > 0 && <div><Button size="sm" variant="ghost" onClick={() => setWorking(true)}>What's working lately</Button></div>}
-      <WorkingSheet db={data} today={today} open={working} onClose={() => setWorking(false)} />
       {making && data.ideas[making] && <MakeItSheet db={data} idea={data.ideas[making]} open onClose={() => setMaking(undefined)} />}
     </div>
   );

@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Video,
+  X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -172,7 +173,10 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   const socialStatus = useSocialKeyStatus();
   const hasSocialKey = Boolean(socialStatus.data?.hasKey);
   const link = useChangeLink();
-  const [error, setError] = useState<string>();
+  // Errors belong to the thread they happened in, so switching sessions never carries them over.
+  const [errorState, setErrorState] = useState<{ thread: string; text: string }>();
+  const error = errorState?.thread === thread ? errorState.text : undefined;
+  const setError = (text?: string) => setErrorState(text ? { thread, text } : undefined);
   const [dismissedPickerId, setDismissedPickerId] = useState<string>();
   const [remixing, setRemixing] = useState(false);
   const [analyzingSocial, setAnalyzingSocial] = useState(false);
@@ -187,6 +191,13 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
       return () => cancelAnimationFrame(id);
     }
   }, [last?.id, last?.text, progress.data?.pagesRead, working, activity.data?.label, link.selected]);
+
+  // Notes like "Undo would lose your edits" are one-off: fade them out after a few seconds.
+  useEffect(() => {
+    if (!errorState) return;
+    const id = window.setTimeout(() => setErrorState(undefined), 8000);
+    return () => window.clearTimeout(id);
+  }, [errorState]);
 
   const list = messages.data ?? [];
   const activeHookMsg = [...list]
@@ -331,7 +342,15 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
           })
         )}
         {progress.data && <ResearchCard progress={progress.data} stopping={stop.isPending} onStop={() => stop.mutate(thread)} />}
-        {error && <Banner>{error}</Banner>}
+        {error && (
+          <Banner
+            action={
+              <Button size="sm" variant="ghost" icon={X} aria-label="Dismiss" onClick={() => setErrorState(undefined)} />
+            }
+          >
+            {error}
+          </Banner>
+        )}
         </>)}
         <div ref={end} />
       </div>

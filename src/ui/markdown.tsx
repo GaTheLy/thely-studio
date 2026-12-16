@@ -151,7 +151,7 @@ const isQuote = (l: string) => /^\s*>\s?/.test(l);
 const isUl = (l: string) => /^\s*[-*]\s+/.test(l);
 const isOl = (l: string) => /^\s*\d+\.\s+/.test(l);
 const isHr = (l: string) => /^\s*([-*_])\1{2,}\s*$/.test(l);
-const headingText = (l: string) => /^(#{1,3})\s+(.+)$/.exec(l)?.[2];
+const headingText = (l: string) => /^(#{1,4})\s+(.+)$/.exec(l)?.[2];
 
 /** Pure line-by-line Markdown block parser (zero external deps, XSS-safe). */
 export function parseMarkdownBlocks(raw: string): MdBlock[] {
@@ -261,13 +261,13 @@ function renderLines(lines: string[]): ReactNode[] {
 }
 
 /**
- * Lightweight, safe Markdown renderer for agent chat replies.
+ * Lightweight, safe Markdown renderer shared across chat messages, research notes, and briefs.
  * Supports paragraphs, headings, blockquotes, lists, code blocks, horizontal rules, and inline formatting.
  */
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, className = 'text-body text-ink' }: { text: string; className?: string }) {
   const blocks = parseMarkdownBlocks(text);
   return (
-    <div className="flex flex-col gap-3 text-body text-ink">
+    <div className={`flex flex-col gap-3 ${className}`}>
       {blocks.map((block, idx) => {
         switch (block.type) {
           case 'heading':

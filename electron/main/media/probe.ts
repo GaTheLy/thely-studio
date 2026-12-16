@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { findCliExecutable } from '../platform';
 
 const execFileAsync = promisify(execFile);
 
@@ -20,20 +20,7 @@ export function findFfprobeExecutable(env?: NodeJS.ProcessEnv): string | undefin
   if (!env && cachedFfprobePath !== undefined) {
     return cachedFfprobePath ?? undefined;
   }
-  const sourceEnv = env ?? process.env;
-  const pathDirs = (sourceEnv['PATH'] ?? '').split(':').filter(Boolean);
-  const candidates = [
-    ...pathDirs.map((d) => join(d, 'ffprobe')),
-    '/opt/homebrew/bin/ffprobe',
-    '/usr/local/bin/ffprobe',
-  ];
-  let found: string | undefined;
-  for (const p of candidates) {
-    if (existsSync(p)) {
-      found = p;
-      break;
-    }
-  }
+  const found = findCliExecutable('ffprobe', { env: env ?? process.env });
   if (!env) cachedFfprobePath = found ?? null;
   return found;
 }

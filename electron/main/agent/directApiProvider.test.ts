@@ -109,4 +109,43 @@ describe('DirectApiProvider (P0.1 Zero-Terminal BYO-AI)', () => {
     expect(bad.ok).toBe(false);
     expect(bad.detail).toContain('Invalid API key');
   });
+
+  it('replays multi-turn session history per thread without duplicating the current prompt or leaking across sessions', async () => {
+    const store = createSqliteStore(':memory:', 'seed');
+    const keyStore = makeKeyStore('claude', 'sk-ant-test-key');
+
+    // Seed an existing session with 2 prior turns + the current prompt already persisted by sendMessage
+    store.write((tx) => {
+      tx.put('messages', 'hm1', { id: 'hm1', thread: 'ideas:s_1', role: 'user', text: 'Give me 3 angles on desk setups', at: '2026-12-16T10:00', changeIds: [] });
+      tx.put('messages', 'hm2', { id: 'hm2', thread: 'ideas:s_1', role: 'agent', text: 'Here are 3 angles: 1) Budget, 2) Cable management, 3) Lighting.', at: '2026-12-16T10:01', changeIds: [] });
+      tx.put('messages', 'hm3', { id: 'hm3', thread: 'ideas:s_1', role: 'user', text: 'Make #2 punchier', at: '2026-12-16T10:02', changeIds: [] });
+      // Another session that must NOT leak into ideas:s_1
+      tx.put('messages', 'other1', { id: 'other1', thread: 'ideas:s_other', role: 'user', text: 'Unrelated secret topic', at: '2026-12-16T09:00', changeIds: [] });
+    });
+
+    const capturedBodies: Record<string, unknown>[] = [];
+    const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
+      capturedBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      return jsonResponse({
+        content: [{ type: 'text', text: 'Punchier #2 ready.' }],
+        usage: { input_tokens: 300, output_tokens: 20 },
+      });
+    });
+
+    const provider = createDirectApiProvider({ provider: 'claude', store, keyStore, fetchImpl: fetchMock });
+    await provider.runTurn({ thread: 'ideas:s_1', prompt: 'Make #2 punchier', mode: 'api-key' });
+
+    const sentMsgs = capturedBodies[0]?.messages as { role: string; content: unknown }[];
+    expect(sentMsgs).toHaveLength(3);
+    expect(sentMsgs[0]).toEqual({ role: 'user', content: 'Give me 3 angles on desk setups' });
+    expect(sentMsgs[1]?.role).toBe('assistant');
+    expect(sentMsgs[2]).toEqual({ role: 'user', content: 'Make #2 punchier' });
+    expect(JSON.stringify(sentMsgs)).not.toContain('Unrelated secret topic');
+
+    // A brand-new session starts completely clean
+    await provider.runTurn({ thread: 'ideas:s_brand_new', prompt: 'Fresh start', mode: 'api-key' });
+    const freshMsgs = capturedBodies[1]?.messages as { role: string; content: unknown }[];
+    expect(freshMsgs).toEqual([{ role: 'user', content: 'Fresh start' }]);
+    store.close();
+  });
 });

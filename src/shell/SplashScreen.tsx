@@ -13,8 +13,8 @@ const TOTAL_WIDTH = MARK_WIDTH + LOCKUP_GAP + TEXT_WIDTH; // 213px
 const MARK_CENTER_X = TOTAL_WIDTH / 2 - MARK_WIDTH / 2; // 73px
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
-const SPLASH_DURATION_MS = 1480;
-const REDUCED_DURATION_MS = 550;
+const SPLASH_DURATION_MS = 2550;
+const REDUCED_DURATION_MS = 900;
 
 /**
  * Brief launch screen shown once when opening TheLy:
@@ -52,14 +52,14 @@ export function SplashScreen() {
           onClick={() => setVisible(false)}
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.015 }}
-          transition={{ duration: 0.32, ease: EASE_OUT_EXPO }}
+          transition={{ duration: 0.48, ease: EASE_OUT_EXPO }}
           className="fixed inset-0 z-50 flex select-none items-center justify-center bg-bg"
         >
           <div
             className="relative flex items-center"
             style={{ width: TOTAL_WIDTH, height: LOCKUP_HEIGHT, gap: LOCKUP_GAP }}
           >
-            {/* Step 1 + 2: [Ga] mark starts dead-center, fades/scales in, then glides left */}
+            {/* Step 1 + 2: [Ga] mark fades in dead-center, holds briefly, then glides left */}
             <motion.img
               src={markSrc}
               alt=""
@@ -76,18 +76,18 @@ export function SplashScreen() {
                 reducedMotion
                   ? { opacity: 1, x: 0, scale: 1 }
                   : {
-                      opacity: [0, 1, 1],
-                      scale: [0.86, 1, 1],
-                      x: [MARK_CENTER_X, MARK_CENTER_X, 0],
+                      opacity: [0, 1, 1, 1],
+                      scale: [0.86, 1, 1, 1],
+                      x: [MARK_CENTER_X, MARK_CENTER_X, MARK_CENTER_X, 0],
                     }
               }
               transition={
                 reducedMotion
-                  ? { duration: 0.25, ease: EASE_OUT_EXPO }
+                  ? { duration: 0.35, ease: EASE_OUT_EXPO }
                   : {
-                      duration: 0.98,
-                      times: [0, 0.42, 1],
-                      ease: [EASE_OUT_EXPO, EASE_OUT_EXPO],
+                      duration: 1.7,
+                      times: [0, 0.38, 0.53, 1],
+                      ease: [EASE_OUT_EXPO, 'linear', EASE_OUT_EXPO],
                     }
               }
             />
@@ -102,7 +102,7 @@ export function SplashScreen() {
               initial={
                 reducedMotion
                   ? { opacity: 0 }
-                  : { opacity: 0, x: -16, clipPath: 'inset(0 100% 0 0)' }
+                  : { opacity: 0, x: -18, clipPath: 'inset(0 100% 0 0)' }
               }
               animate={
                 reducedMotion
@@ -111,8 +111,8 @@ export function SplashScreen() {
               }
               transition={
                 reducedMotion
-                  ? { duration: 0.25, ease: EASE_OUT_EXPO }
-                  : { delay: 0.56, duration: 0.48, ease: EASE_OUT_EXPO }
+                  ? { duration: 0.35, ease: EASE_OUT_EXPO }
+                  : { delay: 1.15, duration: 0.75, ease: EASE_OUT_EXPO }
               }
             />
           </div>

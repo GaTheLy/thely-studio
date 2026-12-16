@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { AgentProviderId } from '../../../src/domain/types';
+import { needsWindowsShell, withExtraPath } from '../platform';
 import { buildAgyEnv, findAgyExecutable } from './antigravityProvider';
 import { buildClaudeEnv, findClaudeExecutable } from './claudeProvider';
 import { buildCodexEnv, findCodexExecutable } from './codexProvider';
@@ -8,9 +9,7 @@ const LOGIN_TIMEOUT_MS = 2 * 60 * 1000;
 const activeLogins = new Map<AgentProviderId, { child: ChildProcess; cancel: () => void }>();
 
 function withSystemPath(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const current = (env['PATH'] ?? '').split(':').filter(Boolean);
-  const ensured = [...new Set([...current, '/usr/bin', '/bin'])];
-  return { ...env, PATH: ensured.join(':') };
+  return process.platform === 'win32' ? env : withExtraPath(env, ['/usr/bin', '/bin']);
 }
 
 /** Cancels any in-progress browser login for the given provider so the UI never gets stuck. */
@@ -79,6 +78,7 @@ export function startCliBrowserLogin(provider: AgentProviderId): Promise<{ ok: b
     const child = spawn(exe, args, {
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
+      shell: needsWindowsShell(exe),
     });
 
     const timer = setTimeout(() => {

@@ -8,6 +8,7 @@ import type { AgentStatus } from '../../../src/api/types';
 import { AGENT_TOOLS } from '../../../src/domain/workspace';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
+import { findCliExecutable, needsWindowsShell, withExtraPath } from '../platform';
 import { activityForTool } from './activity';
 import { buildSystemPrompt } from './context';
 import { cacheClaudeCliModels } from './models';
@@ -36,20 +37,10 @@ export const CLAUDE_DISALLOWED_TOOLS: string[] = [
  * (where macOS GUI apps don't inherit Homebrew/nvm/local PATH entries).
  */
 export function findClaudeExecutable(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const pathDirs = (env['PATH'] ?? '').split(':').filter(Boolean);
-  const home = homedir();
-  const candidates = [
-    ...pathDirs.map((d) => join(d, 'claude')),
-    join(home, '.local', 'bin', 'claude'),
-    '/opt/homebrew/bin/claude',
-    '/usr/local/bin/claude',
-    join(home, '.npm-global', 'bin', 'claude'),
-    join(home, '.claude', 'local', 'claude'),
-  ];
-  for (const p of candidates) {
-    if (existsSync(p)) return p;
-  }
-  return undefined;
+  return findCliExecutable('claude', {
+    env,
+    extraDirs: [join(homedir(), '.claude', 'local')],
+  });
 }
 
 const execFileAsync = promisify(execFile);
@@ -67,6 +58,7 @@ async function checkClaudeCliLoggedIn(claudePath: string): Promise<boolean> {
     const { stdout } = await execFileAsync(claudePath, ['auth', 'status'], {
       env: buildClaudeEnv('plan') as NodeJS.ProcessEnv,
       timeout: 4_000,
+      shell: needsWindowsShell(claudePath),
     });
     const match = /"loggedIn"\s*:\s*(true|false)/i.exec(stdout);
     if (match?.[1]) return match[1].toLowerCase() === 'true';
@@ -82,12 +74,7 @@ async function checkClaudeCliLoggedIn(claudePath: string): Promise<boolean> {
 }
 
 export function buildClaudeEnv(mode: AgentMode, baseEnv: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = { ...baseEnv };
-  // Ensure common macOS user binary dirs are on PATH for child processes
-  const home = homedir();
-  const extra = [join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'];
-  const current = (env['PATH'] ?? '').split(':').filter(Boolean);
-  env['PATH'] = [...new Set([...current, ...extra])].join(':');
+  const env: Record<string, string | undefined> = { ...withExtraPath(baseEnv) };
 
   if (mode === 'plan') {
     // In "Your Claude plan" mode, omit ANTHROPIC_API_KEY so Claude Code uses the user's Claude subscription.

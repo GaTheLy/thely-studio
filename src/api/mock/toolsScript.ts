@@ -69,19 +69,25 @@ export function rewriteScript(store: Store, pieceId: ID, rewrite: (text: string)
 /** suggest_edit: attaches suggestions. The line itself doesn't change. */
 export function suggestEdits(store: Store, pieceId: ID, edits: { blockId: ID; text: string }[]): AgentChange {
   const script = readScript(store, pieceId);
+  if (script.blocks.length === 0) {
+    throw new Error('This script has no blocks yet. Use create_content to draft the first version.');
+  }
   const byId = new Map(edits.map((e) => [e.blockId, e.text]));
+  let matched = 0;
+  const nextBlocks = script.blocks.map((b) => {
+    const text = byId.get(b.id);
+    if (!text) return b;
+    matched += 1;
+    return { ...b, suggestion: { id: newId('sg'), text, by: 'agent' as const } };
+  });
+  if (matched === 0) {
+    throw new Error('None of the provided blockId values match blocks in this script.');
+  }
   const title = store.read().pieces[pieceId]?.title ?? 'Script';
   return must(
     store.write(
-      (tx) =>
-        tx.put('scripts', pieceId, {
-          ...script,
-          blocks: script.blocks.map((b) => {
-            const text = byId.get(b.id);
-            return text ? { ...b, suggestion: { id: newId('sg'), text, by: 'agent' } } : b;
-          }),
-        }),
-      { tool: 'suggest_edit', summary: title, detail: edits.length === 1 ? '1 suggestion' : `${edits.length} suggestions`, target: { kind: 'script', id: pieceId } },
+      (tx) => tx.put('scripts', pieceId, { ...script, blocks: nextBlocks }),
+      { tool: 'suggest_edit', summary: title, detail: matched === 1 ? '1 suggestion' : `${matched} suggestions`, target: { kind: 'script', id: pieceId } },
     ).change,
   );
 }

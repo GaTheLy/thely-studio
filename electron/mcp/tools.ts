@@ -428,6 +428,7 @@ const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
   'research_topic',
   'save_find',
   'write_brief',
+  'create_content',
   'add_output',
   'reschedule',
   'save_draft',

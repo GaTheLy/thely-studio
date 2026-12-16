@@ -1,3 +1,4 @@
+import { isBoardThread, isIdeasThread } from '../../src/domain/chatSessions';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 
 export type AgentToolName = (typeof AGENT_TOOLS)[number];
@@ -446,10 +447,10 @@ const PIECE_THREAD_TOOLS = new Set<AgentToolName>([
  */
 export function mcpToolsForThread(thread?: string): McpToolDef[] {
   if (!thread) return MCP_TOOLS;
-  if (thread === 'ideas' || thread.startsWith('idea:')) {
+  if (isIdeasThread(thread) || thread.startsWith('idea:')) {
     return MCP_TOOLS.filter((t) => IDEAS_THREAD_TOOLS.has(t.name));
   }
-  if (thread === 'board') {
+  if (isBoardThread(thread)) {
     return MCP_TOOLS.filter((t) => BOARD_THREAD_TOOLS.has(t.name));
   }
   if (thread.startsWith('piece:')) {

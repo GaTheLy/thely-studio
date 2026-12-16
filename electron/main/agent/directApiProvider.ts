@@ -11,6 +11,55 @@ import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult, Agent
 
 const MAX_TOOL_STEPS = 8;
 const TIMEOUT_MS = 90_000;
+const MAX_HISTORY_MESSAGES = 20;
+const MAX_HISTORY_CHARS = 2_500;
+
+/**
+ * Loads prior messages from SQLite for `thread` and normalizes them into strictly
+ * alternating user/assistant turns (ending with the current prompt) so Direct API
+ * mode has full multi-turn session memory matching CLI mode across Anthropic, OpenAI, and Gemini.
+ */
+function buildSessionTurns(
+  store: Store,
+  thread: string,
+  currentPrompt: string,
+): { role: 'user' | 'assistant'; content: string }[] {
+  const all = Object.values(store.read().messages)
+    .filter((m) => m.thread === thread && !m.failedPrompt && m.text.trim().length > 0)
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+
+  // `sendMessage` persists the current user prompt before calling runTurn; drop that trailing copy so we don't duplicate it.
+  const trimmedPrompt = currentPrompt.trim();
+  const last = all[all.length - 1];
+  if (last && last.role === 'user' && last.text.trim() === trimmedPrompt) {
+    all.pop();
+  }
+
+  const recent = all.slice(-MAX_HISTORY_MESSAGES);
+  const turns: { role: 'user' | 'assistant'; content: string }[] = [];
+
+  for (const m of recent) {
+    const role: 'user' | 'assistant' = m.role === 'user' ? 'user' : 'assistant';
+    if (turns.length === 0 && role === 'assistant') continue; // Anthropic & Gemini require starting with user
+    const raw = m.text.trim();
+    const content = raw.length > MAX_HISTORY_CHARS ? `${raw.slice(0, MAX_HISTORY_CHARS)}…` : raw;
+    const prev = turns[turns.length - 1];
+    if (prev && prev.role === role) {
+      prev.content = `${prev.content}\n\n${content}`;
+    } else {
+      turns.push({ role, content });
+    }
+  }
+
+  const prev = turns[turns.length - 1];
+  if (prev && prev.role === 'user') {
+    prev.content = `${prev.content}\n\n${currentPrompt}`;
+  } else {
+    turns.push({ role: 'user', content: currentPrompt });
+  }
+
+  return turns;
+}
 
 export const DIRECT_API_MODELS: Record<AgentProviderId, string> = {
   claude: process.env.CDE_ANTHROPIC_MODEL || 'claude-sonnet-5-5',
@@ -106,6 +155,7 @@ async function runAnthropicTurn(
   store: Store,
   signal: AbortSignal,
   fetchImpl: FetchLike,
+  socialService?: SocialIngestionService,
 ): Promise<AgentTurnResult> {
   const scopedTools = directToolsForThread(req.thread);
   const tools = scopedTools.map((t, idx) => ({
@@ -116,13 +166,17 @@ async function runAnthropicTurn(
   }));
 
   type AnthropicBlock =
-    | { type: 'text'; text: string }
+    | { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
     | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
     | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
 
-  const messages: { role: 'user' | 'assistant'; content: string | AnthropicBlock[] }[] = [
-    { role: 'user', content: req.prompt },
-  ];
+  const sessionTurns = buildSessionTurns(store, req.thread, req.prompt);
+  const lastHistoryIdx = sessionTurns.length >= 3 ? sessionTurns.length - 2 : -1;
+  const messages: { role: 'user' | 'assistant'; content: string | AnthropicBlock[] }[] = sessionTurns.map((t, idx) =>
+    idx === lastHistoryIdx
+      ? { role: t.role, content: [{ type: 'text', text: t.content, cache_control: { type: 'ephemeral' } }] }
+      : { role: t.role, content: t.content },
+  );
   const changeIds: string[] = [];
   let inputTokens = 0;
   let outputTokens = 0;
@@ -172,7 +226,7 @@ async function runAnthropicTurn(
     messages.push({ role: 'assistant', content: blocks });
     const results: AnthropicBlock[] = await Promise.all(
       toolUses.map(async (tu) => {
-        const exec = await executeTool(store, req.thread, tu.name, tu.input ?? {}, changeIds, req.onActivity);
+        const exec = await executeTool(store, req.thread, tu.name, tu.input ?? {}, changeIds, req.onActivity, socialService);
         return {
           type: 'tool_result' as const,
           tool_use_id: tu.id,
@@ -201,6 +255,7 @@ async function runOpenAiTurn(
   store: Store,
   signal: AbortSignal,
   fetchImpl: FetchLike,
+  socialService?: SocialIngestionService,
 ): Promise<AgentTurnResult> {
   const tools = directToolsForThread(req.thread).map((t) => ({
     type: 'function',
@@ -218,7 +273,7 @@ async function runOpenAiTurn(
 
   const messages: OpenAiMessage[] = [
     { role: 'system', content: system },
-    { role: 'user', content: req.prompt },
+    ...buildSessionTurns(store, req.thread, req.prompt),
   ];
   const changeIds: string[] = [];
   let inputTokens = 0;
@@ -266,7 +321,7 @@ async function runOpenAiTurn(
       } catch {
         args = {};
       }
-      const exec = await executeTool(store, req.thread, tc.function.name, args, changeIds, req.onActivity);
+      const exec = await executeTool(store, req.thread, tc.function.name, args, changeIds, req.onActivity, socialService);
       messages.push({
         role: 'tool',
         tool_call_id: tc.id,
@@ -292,6 +347,7 @@ async function runGeminiTurn(
   store: Store,
   signal: AbortSignal,
   fetchImpl: FetchLike,
+  socialService?: SocialIngestionService,
 ): Promise<AgentTurnResult> {
   const functionDeclarations = directToolsForThread(req.thread).map((t) => ({
     name: t.name,
@@ -304,9 +360,12 @@ async function runGeminiTurn(
     | { functionCall: { name: string; args?: Record<string, unknown> } }
     | { functionResponse: { name: string; response: { result: unknown } } };
 
-  const contents: { role: 'user' | 'model'; parts: GeminiPart[] }[] = [
-    { role: 'user', parts: [{ text: req.prompt }] },
-  ];
+  const contents: { role: 'user' | 'model'; parts: GeminiPart[] }[] = buildSessionTurns(store, req.thread, req.prompt).map(
+    (t) => ({
+      role: t.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: t.content }],
+    }),
+  );
   const changeIds: string[] = [];
   let inputTokens = 0;
   let outputTokens = 0;
@@ -357,7 +416,7 @@ async function runGeminiTurn(
     contents.push({ role: 'model', parts });
     const responseParts: GeminiPart[] = await Promise.all(
       calls.map(async (c) => {
-        const exec = await executeTool(store, req.thread, c.functionCall.name, c.functionCall.args ?? {}, changeIds, req.onActivity);
+        const exec = await executeTool(store, req.thread, c.functionCall.name, c.functionCall.args ?? {}, changeIds, req.onActivity, socialService);
         return {
           functionResponse: {
             name: c.functionCall.name,
@@ -437,6 +496,7 @@ export function createDirectApiProvider(opts: {
   provider: AgentProviderId;
   store: Store;
   keyStore: ApiKeyStore;
+  socialService?: SocialIngestionService;
   fetchImpl?: FetchLike;
 }): AgentProvider {
   const fetchImpl = opts.fetchImpl ?? fetch;
@@ -469,7 +529,7 @@ export function createDirectApiProvider(opts: {
   async function runTurn(req: AgentTurnRequest): Promise<AgentTurnResult> {
     const apiKey = opts.keyStore.getKey(opts.provider);
     if (!apiKey) {
-      throw new Error(`No ${providerDisplayName(opts.provider)} API key saved yet. Paste your key in Workspace › Setup.`);
+      throw new Error(`No ${providerDisplayName(opts.provider)} API key saved yet. Paste your key in Settings › Setup.`);
     }
 
     stop(req.thread);
@@ -481,12 +541,12 @@ export function createDirectApiProvider(opts: {
       const system = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
       const model = req.model && req.model !== 'default' ? req.model : DIRECT_API_MODELS[opts.provider];
       if (opts.provider === 'claude') {
-        return await runAnthropicTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl);
+        return await runAnthropicTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService);
       }
       if (opts.provider === 'codex') {
-        return await runOpenAiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl);
+        return await runOpenAiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService);
       }
-      return await runGeminiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl);
+      return await runGeminiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService);
     } catch (err) {
       if (ac.signal.aborted) throw new Error('Stopped.', { cause: err });
       throw err;

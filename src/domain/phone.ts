@@ -1,4 +1,5 @@
 // What the phone shows: a shoot's shots in the order you film them, post reminders, and its routes.
+import { isBoardThread, isIdeasThread } from './chatSessions';
 import { addDays, datePart } from './dates';
 import { calendarItems, type CalendarItem } from './calendar';
 import { familyOf } from './format';
@@ -98,8 +99,8 @@ export type NeedsYou =
 
 /** What a thread is called on the phone. */
 export function threadTitle(db: Db, thread: string): string {
-  if (thread === 'board') return 'Your week';
-  if (thread === 'ideas') return 'Your ideas';
+  if (isBoardThread(thread)) return 'Your week';
+  if (isIdeasThread(thread)) return 'Your ideas';
   if (thread.startsWith('idea:')) return db.ideas[thread.slice(5)]?.title ?? 'Removed idea';
   if (thread.startsWith('piece:')) return db.pieces[thread.slice(6)]?.title ?? 'Removed piece';
   return thread;
@@ -164,7 +165,7 @@ export const ideaRows = (db: Db, list: string): { idea: Idea; lists: string[]; m
 
 /** What the agent is looking at in a thread, worded as the Mac's panel words it ("Context: …"). */
 export function threadContext(db: Db | undefined, thread: string): string {
-  if (thread === 'ideas') return 'your ideas and finds';
+  if (isIdeasThread(thread)) return 'your ideas and finds';
   if (thread.startsWith('idea:')) return db?.ideas[thread.slice(5)]?.title ?? 'this idea';
   if (thread.startsWith('piece:')) return db?.pieces[thread.slice(6)]?.title ?? 'this piece';
   return 'board';

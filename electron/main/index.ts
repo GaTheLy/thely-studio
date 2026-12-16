@@ -199,9 +199,9 @@ void app.whenReady().then(async () => {
         },
         'claude',
         {
-          claude: createDirectApiProvider({ provider: 'claude', store: service.store, keyStore }),
-          codex: createDirectApiProvider({ provider: 'codex', store: service.store, keyStore }),
-          antigravity: createDirectApiProvider({ provider: 'antigravity', store: service.store, keyStore }),
+          claude: createDirectApiProvider({ provider: 'claude', store: service.store, keyStore, socialService: service.socialService }),
+          codex: createDirectApiProvider({ provider: 'codex', store: service.store, keyStore, socialService: service.socialService }),
+          antigravity: createDirectApiProvider({ provider: 'antigravity', store: service.store, keyStore, socialService: service.socialService }),
         },
       ),
     );

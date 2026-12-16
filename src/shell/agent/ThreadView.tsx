@@ -1,6 +1,7 @@
 import { Check, ChevronDown, ChevronRight, Loader2, RotateCw, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { isBoardThread, isIdeasThread } from '../../domain/chatSessions';
 import { fmtDay, timePart } from '../../domain/dates';
 import { useAgentActivity, useAgentState, useDb, useSendMessage, useSocialKeyStatus, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
 import { useChooseOption, useResearchProgress } from '../../hooks/useIdeas';
@@ -139,7 +140,14 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   const activeHookMsg = [...list]
     .reverse()
     .find((m) => m.hookPicker && m.hookPicker.options.length > 0 && !m.hookPicker.resolved && m.id !== dismissedPickerId);
-  const promptKey = db.data?.pieces[thread.slice(6)]?.format === 'photo' ? 'photo' : (thread.split(':')[0] ?? 'board');
+  const ideasScope = isIdeasThread(thread);
+  const promptKey = db.data?.pieces[thread.slice(6)]?.format === 'photo'
+    ? 'photo'
+    : ideasScope
+      ? 'ideas'
+      : isBoardThread(thread)
+        ? 'board'
+        : (thread.split(':')[0] ?? 'board');
   const starters = QUICK_PROMPTS[promptKey] ?? QUICK_PROMPTS.board ?? [];
   const emptySubtitle = EMPTY_SUBTITLE[promptKey] ?? EMPTY_SUBTITLE.board;
 
@@ -211,7 +219,7 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
                             </Button>
                           </div>
                         )}
-                        {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={thread === 'ideas' ? () => send.mutate({ thread, text: 'Fill my week around this brief' }) : undefined} />)}
+                        {briefs.map((b) => b && <BriefCard key={b.id} brief={b} onPlan={ideasScope ? () => send.mutate({ thread, text: 'Fill my week around this brief' }) : undefined} />)}
                         {m.choice?.kind === 'overload' && <OverloadChoice choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {m.choice?.kind === 'proposal' && <ProposalCard thread={thread} messageId={m.id} db={data} choice={m.choice} busy={choose.isPending || working} onChoose={(optionId) => choose.mutate({ messageId: m.id, optionId }, { onError: (e) => setError(e.message) })} />}
                         {m.hookPicker?.resolved && m.hookPicker.resolved !== 'dismissed' && (
@@ -297,13 +305,13 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
         />
       ) : (
         <div className="flex flex-col gap-2 border-t border-line p-3">
-          {thread === 'ideas' && remixing ? (
-            <RemixVideoDock onClose={() => setRemixing(false)} />
-          ) : thread === 'ideas' && analyzingSocial ? (
+          {ideasScope && remixing ? (
+            <RemixVideoDock thread={thread} onClose={() => setRemixing(false)} />
+          ) : ideasScope && analyzingSocial ? (
             <SocialAnalyzeDock thread={thread} onClose={() => setAnalyzingSocial(false)} />
           ) : (
             <>
-              {thread === 'ideas' && (
+              {ideasScope && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"

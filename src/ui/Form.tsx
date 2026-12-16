@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 
 const CONTROL =
-  'w-full rounded-control bg-surface text-body text-ink shadow-ring-strong placeholder:text-ink-4 disabled:bg-raised disabled:text-ink-4';
+  'w-full rounded-control bg-surface text-body text-ink shadow-ring-strong transition-shadow placeholder:text-ink-4 focus:outline-none focus:ring-1 focus:ring-ink-3 disabled:bg-raised disabled:text-ink-4';
 
 /** A label wrapping its control (implicit association), with an optional hint. */
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {

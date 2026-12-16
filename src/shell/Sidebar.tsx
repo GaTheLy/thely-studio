@@ -5,7 +5,7 @@ import { boardColumns } from '../domain/board';
 import { toMake } from '../domain/ideas';
 import { useDb, useToday } from '../hooks/useDb';
 import { useTheme } from '../hooks/useTheme';
-import { Kbd, TheLyLogo, Tooltip } from '../ui';
+import { Kbd, TheLyWordmark, Tooltip } from '../ui';
 
 function NavRow({ to, icon: Icon, label, count, onNavigate }: { to: string; icon: LucideIcon; label: string; count?: number; onNavigate?: () => void }) {
   return (
@@ -38,11 +38,10 @@ export function Sidebar({ onClose, onOpenSearch, onNavigate }: { onClose: () => 
 
   return (
     <nav aria-label="Main" className="flex h-full w-sidebar shrink-0 flex-col gap-3 border-r border-line bg-raised p-3 pb-2">
-      {/* Brand header: [Ga] TheLy + Hide sidebar (matches top-left open button) */}
+      {/* Brand header: [Ga] TheLy horizontal wordmark + Hide sidebar */}
       <div className="flex items-center gap-2 pt-0.5 pl-1">
-        <Link to="/ideas" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-0.5 pr-1 hover:opacity-90">
-          <TheLyLogo size={22} />
-          <span className="text-section leading-none tracking-tight text-ink">TheLy</span>
+        <Link to="/ideas" onClick={onNavigate} aria-label="TheLy home" className="flex min-w-0 flex-1 items-center rounded-control py-0.5 pr-1 hover:opacity-90">
+          <TheLyWordmark height={24} />
         </Link>
         <Tooltip content="Hide sidebar" side="bottom">
           <button type="button" onClick={onClose} aria-label="Hide sidebar" className={FOOTER_ICON_CLASS}>

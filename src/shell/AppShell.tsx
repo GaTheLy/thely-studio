@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Navigate, Outlet, useLocation, useMatches } from 'react-router';
 import { useDb } from '../hooks/useDb';
 import { useStoredFlag } from '../hooks/useStoredFlag';
-import { Button, TheLyLogo, TooltipProvider } from '../ui';
+import { Button, TheLyWordmark, TooltipProvider } from '../ui';
 import { AgentPanel } from './AgentPanel';
 import { QuickSwitcher } from './QuickSwitcher';
 import { Sidebar } from './Sidebar';
@@ -116,8 +116,7 @@ export function AppShell() {
           <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-line bg-raised px-3 lg:hidden">
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" icon={PanelLeftOpen} aria-label="Show sidebar" onClick={() => setSidebarOpen(true)} />
-              <TheLyLogo size={20} />
-              <span className="text-card tracking-tight text-ink">TheLy</span>
+              <TheLyWordmark height={20} />
             </div>
             <div className="flex items-center gap-1">
               <Button variant="ghost" size="sm" icon={Search} aria-label="Search" onClick={() => setSearchOpen(true)} />

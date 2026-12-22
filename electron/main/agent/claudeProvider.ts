@@ -1,4 +1,4 @@
-import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
+import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -11,6 +11,7 @@ import type { SqliteStore } from '../db/sqliteStore';
 import { findCliExecutable, needsWindowsShell, withExtraPath } from '../platform';
 import { activityForTool } from './activity';
 import { buildSystemPrompt } from './context';
+import { loadTurnImage, type TurnImage } from './image';
 import { cacheClaudeCliModels } from './models';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
@@ -143,6 +144,24 @@ export function translateClaudeError(err: unknown, mode: AgentMode): string {
   return raw || "Couldn't reach Claude Code. Check Workspace > Setup.";
 }
 
+/** Claude Code can't open files here (its Read tool is off), so a picture travels inside the message. */
+export function claudePrompt(prompt: string, image?: TurnImage): string | AsyncIterable<SDKUserMessage> {
+  if (!image) return prompt;
+  return (async function* () {
+    yield {
+      type: 'user' as const,
+      parent_tool_use_id: null,
+      message: {
+        role: 'user' as const,
+        content: [
+          { type: 'image' as const, source: { type: 'base64' as const, media_type: image.mediaType, data: image.base64 } },
+          { type: 'text' as const, text: prompt },
+        ],
+      },
+    };
+  })();
+}
+
 export interface ClaudeProviderOptions {
   store: SqliteStore;
   workspaceDir: string;
@@ -204,6 +223,8 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       throw new Error(translateClaudeError(new Error('Missing API key'), req.mode));
     }
 
+    const image = req.image ? loadTurnImage(opts.workspaceDir, req.image) : undefined;
+
     // Abort any earlier in-flight turn in the same thread so turns never race.
     const prev = running.get(req.thread);
     if (prev) prev.abort();
@@ -235,7 +256,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       let inputTokens = 0;
       let outputTokens = 0;
       let cachedInputTokens = 0;
-      const stream = query({ prompt: req.prompt, options });
+      const stream = query({ prompt: claudePrompt(req.prompt, image), options });
       if (req.mode === 'plan') {
         void stream.supportedModels().then(cacheClaudeCliModels).catch(() => {});
       }

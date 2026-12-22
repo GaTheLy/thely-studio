@@ -1,7 +1,7 @@
 import { newId, type Store } from '../../src/api/mock/store';
 import { makePiecesTool, reschedule } from '../../src/api/mock/tools';
 import { addIdea, researchTopic, suggestIdeas, writeBrief } from '../../src/api/mock/toolsIdeas';
-import { fixLinkOrder, proposeThumbnails, readScreenshot } from '../../src/api/mock/toolsPublish';
+import { fixLinkOrder, proposeThumbnails } from '../../src/api/mock/toolsPublish';
 import { proposeHooks, setShotList, suggestEdits } from '../../src/api/mock/toolsScript';
 import { fmtDay } from '../../src/domain/dates';
 import { defaultPlatforms, piecesOf, toMake, toPlanIdea } from '../../src/domain/ideas';
@@ -708,45 +708,25 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     }
 
     case 'enter_results': {
-      if (typeof body.outputId === 'string') {
-        const output = store.read().outputs[body.outputId];
-        const piece = output && store.read().pieces[output.pieceId];
-        if (!output || !piece) throw new Error("Couldn't find that post.");
-        const num = (k: string) => {
+      // Real numbers only: the demo's simulated screenshot must never be reachable from here (rule 10).
+      if (typeof body.outputId !== 'string') throw new Error('enter_results requires { outputId } and the numbers you can see.');
+      const output = store.read().outputs[body.outputId];
+      const piece = output && store.read().pieces[output.pieceId];
+      if (!output || !piece) throw new Error("Couldn't find that post.");
+      const numbers = Object.fromEntries(
+        (['views', 'likes', 'saves', 'comments', 'follows'] as const).flatMap((k) => {
           const v = body[k];
-          return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
-        };
-        const resultRow = {
-          outputId: output.id,
-          enteredAt: serviceNow(store),
-          views: num('views'),
-          likes: num('likes'),
-          saves: num('saves'),
-          comments: num('comments'),
-          follows: num('follows'),
-        };
-        if (
-          resultRow.views === undefined &&
-          resultRow.likes === undefined &&
-          resultRow.saves === undefined &&
-          resultRow.comments === undefined &&
-          resultRow.follows === undefined
-        ) {
-          throw new Error('enter_results requires at least one non-negative number.');
-        }
-        const { change } = store.write(
-          (tx) => tx.put('results', output.id, resultRow),
-          { tool: 'enter_results', summary: piece.title, detail: `Entered results for ${output.label}`, target: { kind: 'output', id: output.id } },
-        );
-        if (!change) throw new Error('Nothing changed.');
-        announce(`piece:${piece.id}`, `Entered results for ${output.label}.`, change);
-        return { change };
-      }
-      const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
-      if (!pieceId) throw new Error('enter_results requires { outputId, ...numbers } or { pieceId }.');
-      const { change } = readScreenshot(store, pieceId);
-      if (!change) throw new Error('Every post that has gone out already has its numbers.');
-      announce(`piece:${pieceId}`, 'Entered 48-hour results.', change);
+          return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? [[k, v]] : [];
+        }),
+      );
+      if (Object.keys(numbers).length === 0) throw new Error('enter_results requires at least one non-negative number.');
+      const { change } = store.write(
+        // Numbers already there stay, unless this call gives a new value for them.
+        (tx) => tx.put('results', output.id, { ...tx.get('results', output.id), ...numbers, outputId: output.id, enteredAt: serviceNow(store) }),
+        { tool: 'enter_results', summary: piece.title, detail: `Entered results for ${output.label}`, target: { kind: 'output', id: output.id } },
+      );
+      if (!change) throw new Error('Nothing changed.');
+      announce(`piece:${piece.id}`, `Entered results for ${output.label}.`, change);
       return { change };
     }
 

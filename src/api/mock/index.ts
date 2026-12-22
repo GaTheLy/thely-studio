@@ -30,7 +30,7 @@ export interface MockOptions {
   /** Optional status provider for the real agent (Mac app only). */
   getAgentStatus?: () => Promise<AgentStatus>;
   /** Optional real agent turn runner (Mac app only; returns undefined to fall back to scripted mock). */
-  getRealAgentRunner?: () => ((thread: string, text: string, onActivity: (a: AgentActivity) => void) => Promise<{ text: string; changeIds: string[]; usage?: ChatMessage['usage'] }>) | undefined;
+  getRealAgentRunner?: () => ((thread: string, text: string, onActivity: (a: AgentActivity) => void, image?: string) => Promise<{ text: string; changeIds: string[]; usage?: ChatMessage['usage'] }>) | undefined;
   /** Optional real agent stop handler. */
   stopRealAgent?: (thread: string) => void;
   /** Optional cleanup hook when a chat thread is deleted (clears persisted CLI session ID). */
@@ -238,7 +238,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
         const stagedRelPath = await opts.prepareScreenshot(filePath);
         if (!stagedRelPath) return null;
         const thread = `piece:${pieceId}`;
-        const prompt = `Read the 48-hour analytics screenshot at ${stagedRelPath} for this piece. Look only at numbers actually visible in the image (views, likes, saves, comments, follows) and save them to the matching posted output(s) using enter_results. Leave out any metric not visible; never guess.`;
+        const prompt = `Read the attached 48-hour analytics screenshot for this piece (the file is ${stagedRelPath}). Look only at numbers actually visible in the image (views, likes, saves, comments, follows) and save them to the posted output they belong to using enter_results. Leave out any metric not visible; never guess. If you can't see the image, or can't tell which post it's for, save nothing and ask.`;
         store.write((tx) => {
           const id = newId('msg');
           tx.put('messages', id, { id, thread, role: 'user', text: 'Read 48-hour numbers from this screenshot', changeIds: [], at: getNow() });
@@ -252,7 +252,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
           try {
             const reply = await runner(thread, prompt, (activity) => {
               if (isCurrent()) store.emit({ type: 'activity', thread, activity });
-            });
+            }, stagedRelPath);
             if (isCurrent() && (reply.text || reply.changeIds.length)) {
               store.write((tx) => {
                 const id = newId('msg');
@@ -272,7 +272,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
               const msg = err instanceof Error ? err.message : String(err);
               store.write((tx) => {
                 const id = newId('msg');
-                tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: prompt, at: getNow() });
+                tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: prompt, failedImage: stagedRelPath, at: getNow() });
               });
             }
           } finally {
@@ -298,6 +298,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
 
     sendMessage: delayed((thread: string, text: string, options?: { retryMessageId?: string }) => {
       const asleep = !!store.read().meta.macAsleep;
+      const image = options?.retryMessageId ? store.read().messages[options.retryMessageId]?.failedImage : undefined;
       store.write((tx) => {
         for (const m of Object.values(tx.db.messages)) {
           if (m.thread === thread && m.hookPicker && !m.hookPicker.resolved) {
@@ -324,7 +325,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
           try {
             const reply = await runner(thread, text, (activity) => {
               if (isCurrent()) store.emit({ type: 'activity', thread, activity });
-            });
+            }, image);
             if (isCurrent() && (reply.text || reply.changeIds.length)) {
               store.write((tx) => {
                 // If a tool posted an interactive hookPicker card during this turn, merge it onto
@@ -358,7 +359,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
               const msg = err instanceof Error ? err.message : String(err);
               store.write((tx) => {
                 const id = newId('msg');
-                tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: text, at: getNow() });
+                tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: text, ...(image ? { failedImage: image } : {}), at: getNow() });
               });
             }
           } finally {

@@ -18,6 +18,8 @@ export interface AgentTurnRequest {
   mode: AgentMode;
   model?: string;
   effort?: AgentEffort;
+  /** A picture for this turn: its path from `stageScreenshot`, inside the agent workspace. */
+  image?: string;
   onActivity?: (activity: AgentActivity) => void;
 }
 

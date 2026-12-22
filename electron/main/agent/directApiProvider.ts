@@ -6,6 +6,7 @@ import { serviceToday } from '../clock';
 import { runNamedToolAsync } from '../httpTools';
 import type { SocialIngestionService } from '../research/services/socialIngestionService';
 import { buildSystemPrompt } from './context';
+import { loadTurnImage, type TurnImage } from './image';
 import type { ApiKeyStore } from './keyStore';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult, AgentTurnUsage } from './provider';
 
@@ -156,6 +157,7 @@ async function runAnthropicTurn(
   signal: AbortSignal,
   fetchImpl: FetchLike,
   socialService?: SocialIngestionService,
+  image?: TurnImage,
 ): Promise<AgentTurnResult> {
   const scopedTools = directToolsForThread(req.thread);
   const tools = scopedTools.map((t, idx) => ({
@@ -167,6 +169,7 @@ async function runAnthropicTurn(
 
   type AnthropicBlock =
     | { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
+    | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
     | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
     | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
 
@@ -177,6 +180,13 @@ async function runAnthropicTurn(
       ? { role: t.role, content: [{ type: 'text', text: t.content, cache_control: { type: 'ephemeral' } }] }
       : { role: t.role, content: t.content },
   );
+  const lastTurn = messages.at(-1);
+  if (image && lastTurn && typeof lastTurn.content === 'string') {
+    lastTurn.content = [
+      { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.base64 } },
+      { type: 'text', text: lastTurn.content },
+    ];
+  }
   const changeIds: string[] = [];
   let inputTokens = 0;
   let outputTokens = 0;
@@ -256,6 +266,7 @@ async function runOpenAiTurn(
   signal: AbortSignal,
   fetchImpl: FetchLike,
   socialService?: SocialIngestionService,
+  image?: TurnImage,
 ): Promise<AgentTurnResult> {
   const tools = directToolsForThread(req.thread).map((t) => ({
     type: 'function',
@@ -267,7 +278,8 @@ async function runOpenAiTurn(
   }));
 
   type OpenAiMessage =
-    | { role: 'system' | 'user'; content: string }
+    | { role: 'system'; content: string }
+    | { role: 'user'; content: string | ({ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } })[] }
     | { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
     | { role: 'tool'; tool_call_id: string; content: string };
 
@@ -275,6 +287,13 @@ async function runOpenAiTurn(
     { role: 'system', content: system },
     ...buildSessionTurns(store, req.thread, req.prompt),
   ];
+  const lastTurn = messages.at(-1);
+  if (image && lastTurn?.role === 'user' && typeof lastTurn.content === 'string') {
+    lastTurn.content = [
+      { type: 'text', text: lastTurn.content },
+      { type: 'image_url', image_url: { url: `data:${image.mediaType};base64,${image.base64}` } },
+    ];
+  }
   const changeIds: string[] = [];
   let inputTokens = 0;
   let outputTokens = 0;
@@ -348,6 +367,7 @@ async function runGeminiTurn(
   signal: AbortSignal,
   fetchImpl: FetchLike,
   socialService?: SocialIngestionService,
+  image?: TurnImage,
 ): Promise<AgentTurnResult> {
   const functionDeclarations = directToolsForThread(req.thread).map((t) => ({
     name: t.name,
@@ -357,6 +377,7 @@ async function runGeminiTurn(
 
   type GeminiPart =
     | { text: string }
+    | { inlineData: { mimeType: string; data: string } }
     | { functionCall: { name: string; args?: Record<string, unknown> } }
     | { functionResponse: { name: string; response: { result: unknown } } };
 
@@ -366,6 +387,7 @@ async function runGeminiTurn(
       parts: [{ text: t.content }],
     }),
   );
+  if (image) contents.at(-1)?.parts.unshift({ inlineData: { mimeType: image.mediaType, data: image.base64 } });
   const changeIds: string[] = [];
   let inputTokens = 0;
   let outputTokens = 0;
@@ -498,6 +520,8 @@ export function createDirectApiProvider(opts: {
   keyStore: ApiKeyStore;
   socialService?: SocialIngestionService;
   fetchImpl?: FetchLike;
+  /** Where staged screenshots live. Needed for turns that carry a picture. */
+  workspaceDir?: string;
 }): AgentProvider {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const controllers = new Map<string, AbortController>();
@@ -532,6 +556,9 @@ export function createDirectApiProvider(opts: {
       throw new Error(`No ${providerDisplayName(opts.provider)} API key saved yet. Paste your key in Settings › Setup.`);
     }
 
+    if (req.image && !opts.workspaceDir) throw new Error('Pictures are only available in the desktop app.');
+    const image = req.image && opts.workspaceDir ? loadTurnImage(opts.workspaceDir, req.image) : undefined;
+
     stop(req.thread);
     const ac = new AbortController();
     controllers.set(req.thread, ac);
@@ -541,12 +568,12 @@ export function createDirectApiProvider(opts: {
       const system = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
       const model = req.model && req.model !== 'default' ? req.model : DIRECT_API_MODELS[opts.provider];
       if (opts.provider === 'claude') {
-        return await runAnthropicTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService);
+        return await runAnthropicTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService, image);
       }
       if (opts.provider === 'codex') {
-        return await runOpenAiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService);
+        return await runOpenAiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService, image);
       }
-      return await runGeminiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService);
+      return await runGeminiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService, image);
     } catch (err) {
       if (ac.signal.aborted) throw new Error('Stopped.', { cause: err });
       throw err;

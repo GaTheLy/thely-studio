@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron';
+import { app, BrowserWindow, dialog, nativeImage } from 'electron';
 import { execFile } from 'node:child_process';
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join } from 'node:path';
@@ -246,6 +246,7 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
   async function stageScreenshot(workspaceDir: string, droppedPath?: string): Promise<string | null> {
     const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
     const MAX_SCREENSHOT_BYTES = 25 * 1024 * 1024;
+    const MAX_SENT_BYTES = 3 * 1024 * 1024;
     let srcPath: string | undefined;
 
     if (droppedPath) {
@@ -274,6 +275,16 @@ export function createFileManager(store: Store, opts: { bookmarksPath?: string; 
     mkdirSync(dir, { recursive: true });
     const safeName = basename(srcPath).replace(/[^A-Za-z0-9._-]/g, '_');
     const filename = `${Date.now()}-${safeName}`;
+    if (st.size > MAX_SENT_BYTES) {
+      // AI companies refuse big pictures, so send a smaller copy. The creator's file isn't touched.
+      const image = nativeImage.createFromPath(srcPath);
+      if (image.isEmpty()) throw new Error('Screenshot is too large. Save it as a PNG or JPG under 3 MB.');
+      const { width, height } = image.getSize();
+      const small = Math.max(width, height) <= 2000 ? image : image.resize(width >= height ? { width: 2000 } : { height: 2000 });
+      const jpgName = `${filename.replace(/\.[^.]+$/, '')}.jpg`;
+      writeFileSync(join(dir, jpgName), small.toJPEG(85));
+      return `screenshots/${jpgName}`;
+    }
     copyFileSync(srcPath, join(dir, filename));
     return `screenshots/${filename}`;
   }

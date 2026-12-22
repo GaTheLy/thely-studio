@@ -277,12 +277,12 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   enter_results: {
-    description: 'Record 48-hour post results (views, likes, saves, comments, follows).',
+    description: 'Record 48-hour results for one post (views, likes, saves, comments, follows). Send only numbers you have really seen; the others stay as they are.',
     inputSchema: {
       type: 'object',
+      required: ['outputId'],
       properties: {
         outputId: { type: 'string' },
-        pieceId: { type: 'string' },
         views: { type: 'number' },
         likes: { type: 'number' },
         saves: { type: 'number' },

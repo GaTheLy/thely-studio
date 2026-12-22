@@ -115,7 +115,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     getRealAgentRunner: () => {
       if (!registry) return undefined;
       const active = registry;
-      return async (thread, text, onActivity) => {
+      return async (thread, text, onActivity, image) => {
         const { provider, models, effort } = store.read().settings.agent;
         const activeId = provider ?? 'claude';
         const effectiveMode = await resolveEffectiveMode(activeId);
@@ -125,6 +125,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
           mode: effectiveMode,
           model: models?.[activeId],
           effort,
+          ...(image ? { image } : {}),
           onActivity,
         });
       };

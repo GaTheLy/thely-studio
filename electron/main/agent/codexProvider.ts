@@ -61,6 +61,8 @@ export function buildCodexArgs(params: BuildCodexArgsParams): string[] {
     '-c', 'sandbox_mode="read-only"',
     '-c', `mcp_servers.cde.command=${JSON.stringify(process.execPath)}`,
     '-c', `mcp_servers.cde.args=${JSON.stringify([params.mcpScriptPath])}`,
+    // `codex exec` can't ask anyone, so without this it refuses every CDE tool. Our own rules still apply (httpTools.ts).
+    '-c', 'mcp_servers.cde.default_tools_approval_mode="approve"',
     '-c', 'mcp_servers.cde.env.ELECTRON_RUN_AS_NODE="1"',
     '-c', `mcp_servers.cde.env.CDE_API_INFO=${JSON.stringify(params.apiInfoPath)}`,
     '-c', `mcp_servers.cde.env.CDE_THREAD=${JSON.stringify(params.thread)}`,

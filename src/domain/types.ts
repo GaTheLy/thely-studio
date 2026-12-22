@@ -374,6 +374,8 @@ export interface ChatMessage {
   waiting?: true;
   /** Set when an agent turn failed, storing the prompt so the user can retry in one click. */
   failedPrompt?: string;
+  /** The staged screenshot the failed turn carried, so Retry sends it again. */
+  failedImage?: string;
   /** Transparent BYO-AI token usage when returned by a provider turn. */
   usage?: { inputTokens: number; outputTokens: number; cachedInputTokens?: number; provider: AgentProviderId; mode: 'plan' | 'api-key'; model?: string };
   at: ISODateTime;

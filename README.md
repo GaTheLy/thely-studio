@@ -29,7 +29,6 @@ Push a `v*` tag. GitHub Actions runs the checks, builds the Mac and Windows inst
 | File | What it covers |
 |---|---|
 | `CLAUDE.md` | The rules for working in this repo, including the 14 product rules |
-| `docs/HANDOVER.md` | Where things stand, how the product owner works, known problems |
 | `docs/UNDER-THE-HOOD.md` | How the app works and why it was built this way |
 | `docs/thely-ai-handbook.html` | Interactive guide to the AI side. Open it in a browser |
 | `docs/PRODUCT.md` | Every screen, and how to know it's right |
@@ -39,7 +38,6 @@ Push a `v*` tag. GitHub Actions runs the checks, builds the Mac and Windows inst
 | `docs/SOCIAL-CONNECTOR-CAPABILITIES.md` | What TikTok and Instagram links can and can't give us |
 | `docs/FUTURE-VISUAL-SIGNATURE.md` | A deferred idea |
 | `docs/superpowers/specs/` | Approved designs, with the reasons behind them |
-| `docs/archive/` | Finished plans and old audits. History, not instructions |
 
 ## Stack
 

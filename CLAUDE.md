@@ -8,7 +8,7 @@ It is niche-agnostic. A baker, a fitness coach and a tech reviewer should all fe
 
 ## Status (22 Dec 2026)
 
-v1.0.3. The desktop app is done and on `main`: SQLite, three AI providers (each by CLI plan or API key), real research and media hand-off. After those came zero-terminal onboarding, the UI rebuild with a dark theme, video remix, voice memory, social connectors, Audit Profile and multiple chats. **The phone is in progress, not a finished feature:** the phone screens (`src/mobile`), the companion server and the iPhone app are merged but incomplete. Don't describe them as shipped. What's missing is in `docs/ROADMAP.md`, along with what's next. Known problems are in `docs/HANDOVER.md`.
+v1.0.3. The desktop app is done and on `main`: SQLite, three AI providers (each by CLI plan or API key), real research and media hand-off. After those came zero-terminal onboarding, the UI rebuild with a dark theme, video remix, voice memory, social connectors, Audit Profile and multiple chats. **The phone is in progress, not a finished feature:** the phone screens (`src/mobile`), the companion server and the iPhone app are merged but incomplete. Don't describe them as shipped. What's missing is in `docs/ROADMAP.md`, along with what's next. Known problems are in `docs/private/HANDOVER.md`.
 
 Work one milestone at a time.
 
@@ -141,8 +141,7 @@ These came out of two rounds of review with a working creator. Each one fixed a 
 - `docs/DESIGN.md`: tokens, type, components, patterns, copy
 - `docs/UNDER-THE-HOOD.md`: how it works and why
 - `docs/ROADMAP.md`: what's done and what's next
-- `docs/HANDOVER.md`: where things stand, how the product owner works, known problems
 - `docs/superpowers/specs/`: approved designs and their reasons
-- `docs/archive/`: finished plans and old audits. History only; don't follow them
+- `docs/private/`: internal notes, only on the owner's computer and never committed. `HANDOVER.md` (where things stand, how the product owner works, known problems: read it first if it's there) and `archive/` (finished plans, audits, research: history only, don't follow them). Keep anything about other companies, unfixed problems or how people work in here, not in the public docs
 
 If a doc and the code disagree, the code shows what is; fix the doc. If an archived file disagrees with anything, ignore the archived file.

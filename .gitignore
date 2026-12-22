@@ -11,3 +11,6 @@ coverage/
 
 # Xcode user state
 xcuserdata/
+
+# Internal notes: they stay on the owner's computer, never in the repo
+docs/private/

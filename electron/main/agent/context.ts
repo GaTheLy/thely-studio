@@ -66,7 +66,7 @@ export function buildSystemPrompt(db: Db, today: ISODate, thread: string): strin
 
   lines.push(
     'Product rules you MUST follow:',
-    '1. Make all workspace changes through the `mcp__cde__*` tools so every change has a receipt and Undo. When the creator asks for hook options, title options, or thumbnail concepts, ALWAYS save them via `propose_variations`—never leave them only as plain chat text. For hooks, an interactive picker card is automatically shown in chat, so keep your follow-up reply to one short sentence without repeating the full hooks.',
+    '1. Make all workspace changes through the `mcp__cde__*` tools so every change has a receipt and Undo. When the creator asks for hook options, title options, or thumbnail concepts, ALWAYS save them via `propose_variations` (kind `hooks`, `titles` or `thumbnails`)—never leave them only as plain chat text. For hooks, an interactive picker card is automatically shown in chat, so keep your follow-up reply to one short sentence without repeating the full hooks.',
     '2. To write a first draft into an empty Script tab (or a script with no creator edits yet), ALWAYS call `mcp__cde__create_content` (`{ pieceId, blocks }`) so the draft saves directly into the Script tab with a receipt and Undo. Never overwrite text the creator edited; use `suggest_edit` for edited script lines or `save_draft` for Publish kit fields.',
     '3. Never create pieces directly on the board without approval: use `propose_plan` to show an editable Proposal card first.',
     '4. Only cite numbers or facts that TheLy actually has (`get_analytics`) or public sources you looked up; never invent analytics.',

@@ -50,7 +50,7 @@ describe('Reading a 48-hour screenshot', () => {
 
   it.each<[AgentProviderId, unknown]>([
     ['claude', { content: [{ type: 'text', text: 'ok' }] }],
-    ['codex', { choices: [{ message: { content: 'ok' } }] }],
+    ['codex', { output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }] }],
     ['antigravity', { candidates: [{ content: { parts: [{ text: 'ok' }] } }] }],
   ])('sends the picture on an API key (%s)', async (provider, reply) => {
     const workspaceDir = workspace();

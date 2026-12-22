@@ -144,9 +144,9 @@ export function modelsForProvider(provider: AgentProviderId, mode: 'plan' | 'api
   if (mode === 'api-key') {
     return [
       { id: 'default', label: 'Default (Auto)', shortLabel: 'Auto', note: 'Recommended Gemini API default' },
-      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', shortLabel: '2.5 Pro', note: 'gemini-2.5-pro · Strongest long-form writing' },
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', shortLabel: '2.5 Flash', note: 'gemini-2.5-flash · Fast + thinking budget' },
-      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', shortLabel: '2.0 Flash', note: 'gemini-2.0-flash · Lightweight & instant' },
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', shortLabel: '3.8 Flash', note: 'gemini-3.8-flash · Strongest of these for long scripts' },
+      { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', shortLabel: '3.6 Flash', note: 'gemini-3.6-flash · Balanced' },
+      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', shortLabel: '3.5 Lite', note: 'gemini-3.5-flash-lite · Fastest & lowest cost' },
     ];
   }
   return [

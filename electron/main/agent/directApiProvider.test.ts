@@ -68,14 +68,14 @@ describe('DirectApiProvider (P0.1 Zero-Terminal BYO-AI)', () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
         jsonResponse({
-          choices: [{ message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'get_analytics', arguments: '{}' } }] } }],
-          usage: { prompt_tokens: 300, completion_tokens: 20 },
+          output: [{ type: 'function_call', call_id: 'c1', name: 'get_analytics', arguments: '{}' }],
+          usage: { input_tokens: 300, output_tokens: 20 },
         }),
       )
       .mockResolvedValueOnce(
         jsonResponse({
-          choices: [{ message: { content: 'Checked your analytics.' } }],
-          usage: { prompt_tokens: 380, completion_tokens: 12 },
+          output: [{ type: 'message', content: [{ type: 'output_text', text: 'Checked your analytics.' }] }],
+          usage: { input_tokens: 380, output_tokens: 12 },
         }),
       );
 

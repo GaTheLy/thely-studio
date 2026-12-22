@@ -6,12 +6,14 @@ import { serviceToday } from '../clock';
 import { runNamedToolAsync } from '../httpTools';
 import type { SocialIngestionService } from '../research/services/socialIngestionService';
 import { buildSystemPrompt } from './context';
-import { loadTurnImage, type TurnImage } from './image';
+import { claudeAdapter, geminiAdapter, openAiAdapter, type AdapterInput, type DirectAdapter, type PostJson, type SessionTurn } from './directAdapters';
+import { loadTurnImage } from './image';
 import type { ApiKeyStore } from './keyStore';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult, AgentTurnUsage } from './provider';
 
 const MAX_TOOL_STEPS = 8;
-const TIMEOUT_MS = 90_000;
+/** How long one request may take. A long script takes minutes; Node's fetch gives up at 5. */
+const STEP_TIMEOUT_MS = 240_000;
 const MAX_HISTORY_MESSAGES = 20;
 const MAX_HISTORY_CHARS = 2_500;
 
@@ -24,10 +26,11 @@ function buildSessionTurns(
   store: Store,
   thread: string,
   currentPrompt: string,
-): { role: 'user' | 'assistant'; content: string }[] {
+): SessionTurn[] {
   const all = Object.values(store.read().messages)
-    .filter((m) => m.thread === thread && !m.failedPrompt && m.text.trim().length > 0)
-    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+    .filter((m) => m.thread === thread && !m.failedPrompt && !m.waiting && m.text.trim().length > 0)
+    // Times are to the minute. Messages in the same minute keep the order they were saved in.
+    .sort((a, b) => a.at.localeCompare(b.at));
 
   // `sendMessage` persists the current user prompt before calling runTurn; drop that trailing copy so we don't duplicate it.
   const trimmedPrompt = currentPrompt.trim();
@@ -37,7 +40,7 @@ function buildSessionTurns(
   }
 
   const recent = all.slice(-MAX_HISTORY_MESSAGES);
-  const turns: { role: 'user' | 'assistant'; content: string }[] = [];
+  const turns: SessionTurn[] = [];
 
   for (const m of recent) {
     const role: 'user' | 'assistant' = m.role === 'user' ? 'user' : 'assistant';
@@ -65,7 +68,7 @@ function buildSessionTurns(
 export const DIRECT_API_MODELS: Record<AgentProviderId, string> = {
   claude: process.env.CDE_ANTHROPIC_MODEL || 'claude-sonnet-5-5',
   codex: process.env.CDE_OPENAI_MODEL || 'gpt-6.2-sol',
-  antigravity: process.env.CDE_GEMINI_MODEL || 'gemini-2.5-flash',
+  antigravity: process.env.CDE_GEMINI_MODEL || 'gemini-3.8-flash',
 };
 
 function directToolsForThread(thread: string): McpToolDef[] {
@@ -146,315 +149,76 @@ async function readErrorMessage(res: Response): Promise<string> {
   }
 }
 
-// ---- Anthropic Messages API ----
+const ADAPTERS: Record<AgentProviderId, (input: AdapterInput) => DirectAdapter> = {
+  claude: claudeAdapter,
+  codex: openAiAdapter,
+  antigravity: geminiAdapter,
+};
 
-async function runAnthropicTurn(
-  apiKey: string,
-  model: string,
-  system: string,
-  req: AgentTurnRequest,
-  store: Store,
-  signal: AbortSignal,
-  fetchImpl: FetchLike,
-  socialService?: SocialIngestionService,
-  image?: TurnImage,
-): Promise<AgentTurnResult> {
-  const scopedTools = directToolsForThread(req.thread);
-  const tools = scopedTools.map((t, idx) => ({
-    name: t.name,
-    description: t.description,
-    input_schema: t.inputSchema,
-    ...(idx === scopedTools.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}),
-  }));
+const WRAP_UP =
+  "You've used all the tool steps for this turn, so you can't call tools now. In two or three sentences, tell the creator what you finished and what is still left to do.";
 
-  type AnthropicBlock =
-    | { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
-    | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
-    | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
-    | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
-
-  const sessionTurns = buildSessionTurns(store, req.thread, req.prompt);
-  const lastHistoryIdx = sessionTurns.length >= 3 ? sessionTurns.length - 2 : -1;
-  const messages: { role: 'user' | 'assistant'; content: string | AnthropicBlock[] }[] = sessionTurns.map((t, idx) =>
-    idx === lastHistoryIdx
-      ? { role: t.role, content: [{ type: 'text', text: t.content, cache_control: { type: 'ephemeral' } }] }
-      : { role: t.role, content: t.content },
-  );
-  const lastTurn = messages.at(-1);
-  if (image && lastTurn && typeof lastTurn.content === 'string') {
-    lastTurn.content = [
-      { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.base64 } },
-      { type: 'text', text: lastTurn.content },
-    ];
-  }
+/**
+ * Asks the model, runs the tools it calls, and asks again, up to MAX_TOOL_STEPS. Then one last request
+ * without tools, so the turn ends with what was done. Changes already saved keep their receipts, even if
+ * a later step fails.
+ */
+async function runToolLoop(opts: {
+  adapter: DirectAdapter;
+  provider: AgentProviderId;
+  model: string;
+  req: AgentTurnRequest;
+  store: Store;
+  signal: AbortSignal;
+  socialService?: SocialIngestionService;
+}): Promise<AgentTurnResult> {
+  const { adapter, provider, model, req, store, signal, socialService } = opts;
+  const name = providerDisplayName(provider);
   const changeIds: string[] = [];
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let cachedInputTokens = 0;
-  let finalText = '';
-
-  for (let step = 0; step < MAX_TOOL_STEPS; step++) {
-    req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
-    const body: Record<string, unknown> = {
-      model,
-      max_tokens: req.effort === 'high' ? 8192 : req.effort === 'low' ? 2048 : 4096,
-      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-      tools,
-      messages,
-    };
-    if (req.effort === 'high' && /sonnet|opus/i.test(model)) {
-      body.thinking = { type: 'enabled', budget_tokens: 4096 };
-    }
-    const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      signal,
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(`Anthropic API error: ${await readErrorMessage(res)}`);
-
-    const data = (await res.json()) as {
-      content?: AnthropicBlock[];
-      usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
-    };
-    const cacheRead = data.usage?.cache_read_input_tokens ?? 0;
-    inputTokens += (data.usage?.input_tokens ?? 0) + cacheRead + (data.usage?.cache_creation_input_tokens ?? 0);
-    cachedInputTokens += cacheRead;
-    outputTokens += data.usage?.output_tokens ?? 0;
-
-    const blocks = data.content ?? [];
-    const textParts = blocks.filter((b): b is { type: 'text'; text: string } => b.type === 'text').map((b) => b.text);
-    if (textParts.length > 0) finalText = textParts.join('\n').trim();
-
-    const toolUses = blocks.filter((b): b is { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> } => b.type === 'tool_use');
-    if (toolUses.length === 0) break;
-
-    messages.push({ role: 'assistant', content: blocks });
-    const results: AnthropicBlock[] = await Promise.all(
-      toolUses.map(async (tu) => {
-        const exec = await executeTool(store, req.thread, tu.name, tu.input ?? {}, changeIds, req.onActivity, socialService);
-        return {
-          type: 'tool_result' as const,
-          tool_use_id: tu.id,
-          content: JSON.stringify(exec.result),
-          ...(exec.ok ? {} : { is_error: true }),
-        };
-      }),
-    );
-    messages.push({ role: 'user', content: results });
-  }
-
-  return {
-    text: finalText || 'Done.',
+  const usage: AgentTurnUsage = { inputTokens: 0, outputTokens: 0, provider, mode: 'api-key', model };
+  let cached = 0;
+  let text = '';
+  let ranTool = false;
+  const agentMessages = () => Object.values(store.read().messages).filter((m) => m.thread === req.thread && m.role === 'agent').length;
+  const messagesBefore = agentMessages();
+  const end = (note?: string): AgentTurnResult => ({
+    text: [text, note].filter(Boolean).join('\n\n') || (ranTool ? 'Done.' : 'No reply received.'),
     changeIds,
-    usage: { inputTokens, outputTokens, ...(cachedInputTokens > 0 ? { cachedInputTokens } : {}), provider: 'claude', mode: 'api-key', model },
-  };
-}
+    usage: { ...usage, ...(cached > 0 ? { cachedInputTokens: cached } : {}) },
+  });
 
-// ---- OpenAI Chat Completions API ----
-
-async function runOpenAiTurn(
-  apiKey: string,
-  model: string,
-  system: string,
-  req: AgentTurnRequest,
-  store: Store,
-  signal: AbortSignal,
-  fetchImpl: FetchLike,
-  socialService?: SocialIngestionService,
-  image?: TurnImage,
-): Promise<AgentTurnResult> {
-  const tools = directToolsForThread(req.thread).map((t) => ({
-    type: 'function',
-    function: {
-      name: t.name,
-      description: t.description,
-      parameters: t.inputSchema,
-    },
-  }));
-
-  type OpenAiMessage =
-    | { role: 'system'; content: string }
-    | { role: 'user'; content: string | ({ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } })[] }
-    | { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
-    | { role: 'tool'; tool_call_id: string; content: string };
-
-  const messages: OpenAiMessage[] = [
-    { role: 'system', content: system },
-    ...buildSessionTurns(store, req.thread, req.prompt),
-  ];
-  const lastTurn = messages.at(-1);
-  if (image && lastTurn?.role === 'user' && typeof lastTurn.content === 'string') {
-    lastTurn.content = [
-      { type: 'text', text: lastTurn.content },
-      { type: 'image_url', image_url: { url: `data:${image.mediaType};base64,${image.base64}` } },
-    ];
-  }
-  const changeIds: string[] = [];
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let cachedInputTokens = 0;
-  let finalText = '';
-
-  for (let step = 0; step < MAX_TOOL_STEPS; step++) {
-    req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
-    const oaiBody: Record<string, unknown> = { model, messages, tools };
-    if (req.effort && /^(o1|o3|o4)/i.test(model)) {
-      oaiBody.reasoning_effort = req.effort;
-    }
-    const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      signal,
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(oaiBody),
-    });
-    if (!res.ok) throw new Error(`OpenAI API error: ${await readErrorMessage(res)}`);
-
-    const data = (await res.json()) as {
-      choices?: { message?: { content?: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] } }[];
-      usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
-    };
-    inputTokens += data.usage?.prompt_tokens ?? 0;
-    cachedInputTokens += data.usage?.prompt_tokens_details?.cached_tokens ?? 0;
-    outputTokens += data.usage?.completion_tokens ?? 0;
-
-    const msg = data.choices?.[0]?.message;
-    if (!msg) break;
-    if (msg.content?.trim()) finalText = msg.content.trim();
-
-    const calls = msg.tool_calls ?? [];
-    if (calls.length === 0) break;
-
-    messages.push({ role: 'assistant', content: msg.content ?? null, tool_calls: calls });
-    for (const tc of calls) {
-      let args: Record<string, unknown>;
-      try {
-        args = JSON.parse(tc.function.arguments || '{}') as Record<string, unknown>;
-      } catch {
-        args = {};
+  try {
+    for (let step = 0; step <= MAX_TOOL_STEPS; step++) {
+      const last = step === MAX_TOOL_STEPS;
+      req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
+      const r = await adapter.step(last ? WRAP_UP : undefined);
+      usage.inputTokens += r.inputTokens;
+      usage.outputTokens += r.outputTokens;
+      cached += r.cachedInputTokens;
+      if (r.text) text = r.text;
+      if (r.stopped === 'declined') return end(`${name} declined this request, so I stopped here. Try wording it differently.`);
+      if (r.stopped === 'cut-off') {
+        return end('That reply was cut off because it got too long. Ask for a smaller part, such as one section at a time.');
       }
-      const exec = await executeTool(store, req.thread, tc.function.name, args, changeIds, req.onActivity, socialService);
-      messages.push({
-        role: 'tool',
-        tool_call_id: tc.id,
-        content: JSON.stringify(exec.result),
-      });
+      if (last || r.calls.length === 0) break;
+      ranTool = true;
+      adapter.addResults(
+        await Promise.all(
+          r.calls.map(async (call) => ({
+            call,
+            ...(call.args
+              ? await executeTool(store, req.thread, call.name, call.args, changeIds, req.onActivity, socialService)
+              : { ok: false, result: 'The arguments were not valid JSON. Send them again.' }),
+          })),
+        ),
+      );
     }
+    return end();
+  } catch (err) {
+    // A failed turn offers Retry, which would save everything (or post a card) a second time. Keep what's done and say why it stopped.
+    if (changeIds.length === 0 && agentMessages() === messagesBefore) throw err;
+    return end(signal.aborted ? 'Stopped.' : `I stopped partway: ${err instanceof Error ? err.message : String(err)}`);
   }
-
-  return {
-    text: finalText || 'Done.',
-    changeIds,
-    usage: { inputTokens, outputTokens, ...(cachedInputTokens > 0 ? { cachedInputTokens } : {}), provider: 'codex', mode: 'api-key', model },
-  };
-}
-
-// ---- Google Gemini generateContent API ----
-
-async function runGeminiTurn(
-  apiKey: string,
-  model: string,
-  system: string,
-  req: AgentTurnRequest,
-  store: Store,
-  signal: AbortSignal,
-  fetchImpl: FetchLike,
-  socialService?: SocialIngestionService,
-  image?: TurnImage,
-): Promise<AgentTurnResult> {
-  const functionDeclarations = directToolsForThread(req.thread).map((t) => ({
-    name: t.name,
-    description: t.description,
-    parameters: t.inputSchema,
-  }));
-
-  type GeminiPart =
-    | { text: string }
-    | { inlineData: { mimeType: string; data: string } }
-    | { functionCall: { name: string; args?: Record<string, unknown> } }
-    | { functionResponse: { name: string; response: { result: unknown } } };
-
-  const contents: { role: 'user' | 'model'; parts: GeminiPart[] }[] = buildSessionTurns(store, req.thread, req.prompt).map(
-    (t) => ({
-      role: t.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: t.content }],
-    }),
-  );
-  if (image) contents.at(-1)?.parts.unshift({ inlineData: { mimeType: image.mediaType, data: image.base64 } });
-  const changeIds: string[] = [];
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let cachedInputTokens = 0;
-  let finalText = '';
-
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  for (let step = 0; step < MAX_TOOL_STEPS; step++) {
-    req.onActivity?.({ phase: 'thinking', label: step === 0 ? 'Thinking…' : 'Reviewing changes…' });
-    const gemBody: Record<string, unknown> = {
-      systemInstruction: { parts: [{ text: system }] },
-      contents,
-      tools: [{ functionDeclarations }],
-    };
-    if (req.effort && /gemini-2\.5/i.test(model)) {
-      const budget = req.effort === 'low' ? 0 : req.effort === 'high' ? 8192 : 2048;
-      gemBody.generationConfig = { thinkingConfig: { thinkingBudget: budget } };
-    }
-    const res = await fetchImpl(endpoint, {
-      method: 'POST',
-      signal,
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(gemBody),
-    });
-    if (!res.ok) throw new Error(`Gemini API error: ${await readErrorMessage(res)}`);
-
-    const data = (await res.json()) as {
-      candidates?: { content?: { parts?: GeminiPart[] } }[];
-      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number };
-    };
-    inputTokens += data.usageMetadata?.promptTokenCount ?? 0;
-    cachedInputTokens += data.usageMetadata?.cachedContentTokenCount ?? 0;
-    outputTokens += data.usageMetadata?.candidatesTokenCount ?? 0;
-
-    const parts = data.candidates?.[0]?.content?.parts ?? [];
-    const textParts = parts
-      .filter((p): p is { text: string } => 'text' in p && typeof p.text === 'string')
-      .map((p) => p.text);
-    if (textParts.length > 0) finalText = textParts.join('\n').trim();
-
-    const calls = parts.filter(
-      (p): p is { functionCall: { name: string; args?: Record<string, unknown> } } =>
-        'functionCall' in p && Boolean(p.functionCall?.name),
-    );
-    if (calls.length === 0) break;
-
-    contents.push({ role: 'model', parts });
-    const responseParts: GeminiPart[] = await Promise.all(
-      calls.map(async (c) => {
-        const exec = await executeTool(store, req.thread, c.functionCall.name, c.functionCall.args ?? {}, changeIds, req.onActivity, socialService);
-        return {
-          functionResponse: {
-            name: c.functionCall.name,
-            response: { result: exec.result },
-          },
-        };
-      }),
-    );
-    contents.push({ role: 'user', parts: responseParts });
-  }
-
-  return {
-    text: finalText || 'Done.',
-    changeIds,
-    usage: { inputTokens, outputTokens, ...(cachedInputTokens > 0 ? { cachedInputTokens } : {}), provider: 'antigravity', mode: 'api-key', model },
-  };
 }
 
 /**
@@ -512,7 +276,7 @@ export async function testDirectApiConnection(
 
 /**
  * Zero-terminal BYO-AI provider: runs Anthropic, OpenAI, or Gemini directly over HTTPS
- * using the creator's Keychain-stored (or env) API key, with full access to all 19 CDE tools.
+ * using the creator's Keychain-stored (or env) API key, with the same CDE tools as plan mode.
  */
 export function createDirectApiProvider(opts: {
   provider: AgentProviderId;
@@ -522,6 +286,7 @@ export function createDirectApiProvider(opts: {
   fetchImpl?: FetchLike;
   /** Where staged screenshots live. Needed for turns that carry a picture. */
   workspaceDir?: string;
+  stepTimeoutMs?: number;
 }): AgentProvider {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const controllers = new Map<string, AbortController>();
@@ -562,23 +327,44 @@ export function createDirectApiProvider(opts: {
     stop(req.thread);
     const ac = new AbortController();
     controllers.set(req.thread, ac);
-    const timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
+
+    const label = providerDisplayName(opts.provider);
+    const post: PostJson = async (url, headers, body) => {
+      const timeout = AbortSignal.timeout(opts.stepTimeoutMs ?? STEP_TIMEOUT_MS);
+      try {
+        const res = await fetchImpl(url, {
+          method: 'POST',
+          signal: AbortSignal.any([ac.signal, timeout]),
+          headers: { 'content-type': 'application/json', ...headers },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error(`${label} API error: ${await readErrorMessage(res)}`);
+        return (await res.json()) as unknown;
+      } catch (err) {
+        if (timeout.aborted && !ac.signal.aborted) throw new Error(`${label} took too long to answer. Try again, or ask for a smaller part.`, { cause: err });
+        throw err;
+      }
+    };
 
     try {
-      const system = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
-      const model = req.model && req.model !== 'default' ? req.model : DIRECT_API_MODELS[opts.provider];
-      if (opts.provider === 'claude') {
-        return await runAnthropicTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService, image);
-      }
-      if (opts.provider === 'codex') {
-        return await runOpenAiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService, image);
-      }
-      return await runGeminiTurn(apiKey, model, system, req, opts.store, ac.signal, fetchImpl, opts.socialService, image);
+      // Gemini 2.x is retired, but someone may have picked it before.
+      const picked = req.model && req.model !== 'default' && !/^gemini-2\./i.test(req.model) ? req.model : undefined;
+      const model = picked ?? DIRECT_API_MODELS[opts.provider];
+      const adapter = ADAPTERS[opts.provider]({
+        apiKey,
+        model,
+        system: buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread),
+        turns: buildSessionTurns(opts.store, req.thread, req.prompt),
+        tools: directToolsForThread(req.thread),
+        effort: req.effort,
+        image,
+        post,
+      });
+      return await runToolLoop({ adapter, provider: opts.provider, model, req, store: opts.store, signal: ac.signal, socialService: opts.socialService });
     } catch (err) {
       if (ac.signal.aborted) throw new Error('Stopped.', { cause: err });
       throw err;
     } finally {
-      clearTimeout(timer);
       if (controllers.get(req.thread) === ac) controllers.delete(req.thread);
     }
   }

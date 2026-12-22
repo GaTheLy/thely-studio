@@ -3,10 +3,11 @@ import { PLATFORM_NAMES } from '../../../domain/board';
 import { datePart, fmtDay, timePart } from '../../../domain/dates';
 import { chapters, feedPreview, mediumHtml } from '../../../domain/publish';
 import type { Db, Output, Piece } from '../../../domain/types';
-import { useMarkPosted, useUpdateOutput } from '../../../hooks/useDb';
-import { AgentCaret, Button, Card, Chip, CopyButton, FeedPreview, PlatformIcon, Radio, Text } from '../../../ui';
+import { useMarkPosted } from '../../../hooks/useDb';
+import { AgentCaret, Button, Card, Chip, CopyButton, FeedPreview, PlatformIcon, Text } from '../../../ui';
 import { ListField, PostField } from './PostField';
 import { ThumbnailConcepts } from './ThumbnailConcepts';
+import { TitleOptions } from './TitleOptions';
 
 const STATUS: Record<Output['status'], string> = { draft: 'Draft', ready: 'Ready', 'reminder-set': 'Reminder set', posted: 'Posted' };
 
@@ -21,7 +22,6 @@ const clipText = (o: Output) => [o.title, o.caption, o.hashtags?.join(' ')].filt
  */
 export function OutputCard({ db, piece, output: o, changed }: { db: Db; piece: Piece; output: Output; changed: boolean }) {
   const posted = useMarkPosted();
-  const update = useUpdateOutput();
   const original = o.linksTo ? db.outputs[o.linksTo] : undefined;
   const wps = db.settings.readingWordsPerSecond;
   const body = (db.scripts[piece.id]?.blocks ?? []).filter((b) => !b.section && b.change?.kind !== 'delete').map((b) => b.audio).join('\n\n');
@@ -44,14 +44,7 @@ export function OutputCard({ db, piece, output: o, changed }: { db: Db; piece: P
 
         {o.platform === 'youtube' && (
           <>
-            {o.titleOptions && o.titleOptions.length > 0 && (
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="pb-1"><Text as="span" variant="caption" tone="muted">Title options</Text></legend>
-                {o.titleOptions.map((t) => (
-                  <Radio key={t} name={`title-${o.id}`} checked={o.title === t} onChange={() => update.mutate({ id: o.id, patch: { title: t } })} label={<Text as="span" variant="small">{t} <Text as="span" variant="caption" tone="faint" mono>{t.length}</Text></Text>} />
-                ))}
-              </fieldset>
-            )}
+            <TitleOptions output={o} noun="title" />
             <PostField output={o} field="title" label="Title" limit={100} />
             <ThumbnailConcepts output={o} />
             <PostField output={o} field="description" label="Description" limit={5000} multiline />
@@ -74,12 +67,7 @@ export function OutputCard({ db, piece, output: o, changed }: { db: Db; piece: P
 
         {o.platform === 'linkedin' && (
           <>
-            {o.titleOptions && o.titleOptions.length > 0 && (
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="pb-1"><Text as="span" variant="caption" tone="muted">Headline options</Text></legend>
-                {o.titleOptions.map((t) => <Radio key={t} name={`title-${o.id}`} checked={o.title === t} onChange={() => update.mutate({ id: o.id, patch: { title: t } })} label={<Text as="span" variant="small">{t}</Text>} />)}
-              </fieldset>
-            )}
+            <TitleOptions output={o} noun="headline" />
             <PostField output={o} field="caption" label="Post" limit={3000} multiline />
             <div className="flex flex-col gap-2">
               <Text as="span" variant="caption" tone="muted">What people see in the feed</Text>

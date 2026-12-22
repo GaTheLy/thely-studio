@@ -118,7 +118,9 @@ export async function startLocalHttpApi(
           }
           const body = await readJsonBody(req);
           const { change, data } = await runNamedToolAsync(store, toolName, body, { socialService: opts.socialService });
-          sendJson(res, 200, { ok: true, ...(change ? { change } : {}), ...(data !== undefined ? { data } : {}) });
+          // The AI reads this reply, and pays for it again on every later step. The undo record can be 100 times bigger.
+          const receipt = change && { id: change.id, tool: change.tool, summary: change.summary, detail: change.detail };
+          sendJson(res, 200, { ok: true, ...(receipt ? { change: receipt } : {}), ...(data !== undefined ? { data } : {}) });
           return;
         }
 

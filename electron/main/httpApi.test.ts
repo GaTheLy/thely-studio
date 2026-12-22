@@ -263,7 +263,7 @@ describe('P2.4 Local HTTP API', () => {
     expect(rSuggest.json.change?.tool).toBe('suggest_edit');
 
     // 9. propose_variations (hooks)
-    const rHooks = await callTool('propose_variations', { pieceId, options: ['My 5-minute cable fix', 'Why your desk still looks messy'] });
+    const rHooks = await callTool('propose_variations', { pieceId, kind: 'hooks', options: ['My 5-minute cable fix', 'Why your desk still looks messy'] });
     expect(rHooks.status).toBe(200);
     expect(rHooks.json.change?.tool).toBe('propose_variations');
 

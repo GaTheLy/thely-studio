@@ -1,7 +1,7 @@
 import { newId, type Store } from '../../src/api/mock/store';
 import { makePiecesTool, reschedule } from '../../src/api/mock/tools';
 import { addIdea, researchTopic, suggestIdeas, writeBrief } from '../../src/api/mock/toolsIdeas';
-import { fixLinkOrder, proposeThumbnails } from '../../src/api/mock/toolsPublish';
+import { fixLinkOrder, proposeThumbnails, proposeTitles } from '../../src/api/mock/toolsPublish';
 import { proposeHooks, setShotList, suggestEdits } from '../../src/api/mock/toolsScript';
 import { fmtDay } from '../../src/domain/dates';
 import { defaultPlatforms, piecesOf, toMake, toPlanIdea } from '../../src/domain/ideas';
@@ -85,6 +85,16 @@ function postReceiptMessage(store: Store, thread: string, text: string, change?:
 
 function asStrings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : [];
+}
+
+/** Options for propose_variations: `{ text, why }`, or plain strings. */
+function asVariations(v: unknown): { text: string; why: string }[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((item: unknown) => {
+    const o = (item && typeof item === 'object' ? item : { text: item }) as { text?: unknown; why?: unknown };
+    const text = typeof o.text === 'string' ? o.text.trim() : '';
+    return text ? [{ text, why: typeof o.why === 'string' ? o.why.trim() : '' }] : [];
+  });
 }
 
 /** Async wrapper around `runNamedTool` supporting network-backed tools like `fetch_video_reference` and `ingest_social_url`. */
@@ -591,13 +601,23 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     case 'propose_variations': {
       const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
       if (!pieceId) throw new Error('propose_variations requires { pieceId }.');
+      if (body.kind !== 'hooks' && body.kind !== 'titles' && body.kind !== 'thumbnails') {
+        throw new Error('propose_variations needs a kind: hooks, titles or thumbnails.');
+      }
+      const variations = asVariations(body.options);
+      if (variations.length === 0) throw new Error('propose_variations needs options: [{ text }].');
       if (body.kind === 'thumbnails') {
-        const change = proposeThumbnails(store, pieceId);
+        const change = proposeThumbnails(store, pieceId, variations);
+        if (!change) throw new Error('Those thumbnail concepts are already there.');
         announce(`piece:${pieceId}`, 'Added thumbnail concepts on the YouTube post.', change);
         return { change };
       }
-      const options = asStrings(body.options);
-      if (options.length === 0) throw new Error('propose_variations requires { pieceId, options } or { pieceId, kind: "thumbnails" }.');
+      const options = variations.map((v) => v.text);
+      if (body.kind === 'titles') {
+        const change = proposeTitles(store, pieceId, options);
+        announce(`piece:${pieceId}`, 'Added title options in the Publish kit.', change);
+        return { change };
+      }
       const change = proposeHooks(store, pieceId, options);
       const savedHooks = store.read().scripts[pieceId]?.hookOptions ?? [];
       store.write((tx) => {

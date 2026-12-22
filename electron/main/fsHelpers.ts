@@ -63,6 +63,7 @@ export function createFolderWatcher(store: Store, opts: { debounceMs?: number } 
   const watchers = new Map<string, FSWatcher>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const debounceMs = opts.debounceMs ?? 200;
+  let closed = false;
 
   function probeInBackground(folderPath: string) {
     void (async () => {
@@ -92,7 +93,8 @@ export function createFolderWatcher(store: Store, opts: { debounceMs?: number } 
           }),
         );
       }
-      if (!probedAny) return;
+      // The database may have closed while the files were being probed.
+      if (!probedAny || closed) return;
       const enriched = scanFolder(folderPath);
       const matching = Object.values(store.read().pieces).filter((p) => p.footageFolder === folderPath);
       for (const piece of matching) {
@@ -175,6 +177,7 @@ export function createFolderWatcher(store: Store, opts: { debounceMs?: number } 
   });
 
   function close() {
+    closed = true;
     unsub();
     for (const t of timers.values()) clearTimeout(t);
     timers.clear();

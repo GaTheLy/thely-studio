@@ -89,7 +89,7 @@ function NewIdeaBody({ db, initial, onDone }: { db: Db; initial?: NewIdeaInitial
           {db.settings.strategy.pillars.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
       </Field>
-      <Field label="Notes" hint="Only you write here."><Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Angles, what you want to say, who it's for" /></Field>
+      <Field label="Notes" hint="They stay with the idea."><Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Angles, what you want to say, who it's for" /></Field>
       <Toggle label="Make it now" checked={now} onChange={() => setNow(!now)} />
       {now ? (
         <>

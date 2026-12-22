@@ -24,7 +24,7 @@ export const seedSettings: Settings = {
   templates,
   advanced: { showTerminal: false, showToolCount: false },
   phone: { paired: false },
-  footageFolder: '~/Movies/CDE',
+  footageFolder: '~/Movies/TheLy',
   strategy: seedStrategy,
   agent: { mode: 'plan', signedIn: true },
   // Drafted by the agent from three of Abelito's posts, so it carries the caret.
@@ -59,7 +59,7 @@ export const emptySettings: Settings = {
   templates,
   advanced: { showTerminal: false, showToolCount: false },
   phone: { paired: false },
-  footageFolder: '~/Movies/CDE',
+  footageFolder: '~/Movies/TheLy',
   strategy: emptyStrategy,
   agent: { mode: 'plan', signedIn: true },
   voice: { audience: '', rules: [], avoid: [], author: 'user', basedOn: null },

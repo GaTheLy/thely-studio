@@ -77,6 +77,16 @@ describe('P2.3 SQLite store and Drizzle migrations', () => {
     expect(snap.pieces[pieceIds[0] ?? '']).toBeDefined();
   });
 
+  it('undoes an untouched receipt after the app restarts', async () => {
+    const dbPath = tempDb();
+    createSqliteStore(dbPath, 'seed').close();
+    const s = createSqliteStore(dbPath, 'empty');
+    const api = createMockApi({ store: s, latency: [0, 0], agentDelay: [0, 0] });
+    await api.undoChange('ch-mr-reschedule');
+    expect(s.read().outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-17T19:00');
+    s.close();
+  });
+
   it('records agent receipts with Undo and refuses Undo if the user edited the row since', async () => {
     const dbPath = tempDb();
     const s1 = createSqliteStore(dbPath, 'seed');

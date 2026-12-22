@@ -65,6 +65,13 @@ describe('writes and undo', () => {
     expect(db.changes['ch-mr-reschedule']?.undone).toBe(true);
   });
 
+  test("undo on a demo receipt refuses once the user has moved the post by hand", async () => {
+    const api = fast();
+    await api.updateOutput('out-mr-youtube', { scheduledAt: '2026-12-19T19:00' });
+    await expect(api.undoChange('ch-mr-reschedule')).rejects.toThrow("You've changed this since");
+    expect((await api.getSnapshot()).outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-19T19:00');
+  });
+
   test('undo refuses while a later change touched the same thing', async () => {
     const api = fast();
     await expect(api.undoChange('ch-mr-teaser')).rejects.toThrow('Undo that one first: Teaser says "out Friday" until the video is out.');

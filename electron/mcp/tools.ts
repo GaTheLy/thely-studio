@@ -219,15 +219,26 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   propose_variations: {
-    description: 'Propose hook options for a script (up to 3 new ones; the current hook is always kept as an extra choice, so leave it out) or thumbnail concepts for a YouTube post.',
+    description:
+      'Save options the creator can pick from. hooks: up to 3 opening lines for the script. titles: for the YouTube or LinkedIn post. thumbnails: concepts for the YouTube post. Leave out what is there now; it is always kept.',
     inputSchema: {
       type: 'object',
       properties: {
         pieceId: { type: 'string' },
-        kind: { type: 'string', enum: ['hooks', 'thumbnails'] },
-        options: { type: 'array', items: { type: 'string' } },
+        kind: { type: 'string', enum: ['hooks', 'titles', 'thumbnails'] },
+        options: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              text: { type: 'string', description: 'The hook, the title, or the words on the thumbnail.' },
+              why: { type: 'string', description: 'Thumbnails only: what the picture shows and why it could work. Never an invented number.' },
+            },
+            required: ['text'],
+          },
+        },
       },
-      required: ['pieceId'],
+      required: ['pieceId', 'kind', 'options'],
     },
   },
   set_shot_list: {

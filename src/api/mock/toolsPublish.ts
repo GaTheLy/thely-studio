@@ -45,18 +45,42 @@ export function draftCaptions(store: Store, pieceId: ID): { change?: AgentChange
   return { change, written, suggested };
 }
 
-/** propose_variations: thumbnail concepts on the YouTube post, each with its reason. */
-export function proposeThumbnails(store: Store, pieceId: ID): AgentChange {
+/**
+ * propose_variations: thumbnail concepts on the YouTube post, each with its reason. They join the ones already
+ * there, which the user may have written. Without `concepts` it uses general templates, for the demo's scripted agent.
+ */
+export function proposeThumbnails(store: Store, pieceId: ID, concepts?: { text: string; why: string }[]): AgentChange {
   const db = store.read();
   const piece = db.pieces[pieceId];
   const yt = Object.values(db.outputs).find((o) => o.pieceId === pieceId && o.platform === 'youtube');
   if (!piece || !yt) throw new Error('This piece has no YouTube post to make thumbnails for.');
+  const kept = yt.thumbnails ?? [];
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const fresh = (concepts ?? thumbnailIdeas(piece)).filter((c) => !kept.some((k) => same(k.text, c.text)));
+  if (!fresh.length) throw new Error('Those thumbnail concepts are already there.');
   return must(
-    store.write((tx) => tx.update('outputs', yt.id, { thumbnails: thumbnailIdeas(piece).map((t) => ({ id: newId('th'), ...t })) }), {
+    store.write((tx) => tx.update('outputs', yt.id, { thumbnails: [...kept, ...fresh.map((t) => ({ id: newId('th'), ...t }))] }), {
       tool: 'propose_variations',
       summary: piece.title,
-      detail: '3 thumbnail concepts',
+      detail: `${fresh.length} thumbnail ${fresh.length === 1 ? 'concept' : 'concepts'}`,
       target: { kind: 'output', id: yt.id },
+    }).change,
+  );
+}
+
+/** propose_variations: title options to pick from. The current title stays, as the first option. */
+export function proposeTitles(store: Store, pieceId: ID, titles: string[]): AgentChange {
+  const db = store.read();
+  const posts = Object.values(db.outputs).filter((o) => o.pieceId === pieceId);
+  const post = posts.find((o) => o.platform === 'youtube') ?? posts.find((o) => o.platform === 'linkedin');
+  if (!post) throw new Error('Only YouTube and LinkedIn posts have title options. Use save_draft to write a title on another post.');
+  const options = [...new Set([post.title, ...titles].filter((t): t is string => !!t?.trim()))];
+  return must(
+    store.write((tx) => tx.update('outputs', post.id, { titleOptions: options }), {
+      tool: 'propose_variations',
+      summary: db.pieces[pieceId]?.title ?? post.label,
+      detail: `${titles.length} title ${titles.length === 1 ? 'option' : 'options'}`,
+      target: { kind: 'output', id: post.id },
     }).change,
   );
 }

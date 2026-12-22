@@ -97,6 +97,64 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     if (store.read().meta.macAsleep) throw new Error('Your Mac is asleep. Wake it to do this.');
   };
 
+  type RealRunner = NonNullable<ReturnType<NonNullable<MockOptions['getRealAgentRunner']>>>;
+  /** Runs one turn of the real AI and saves its reply. Every button and message that reaches the AI goes through here. */
+  const runRealTurn = async (runner: RealRunner, thread: string, prompt: string, turn: { image?: string; label?: string } = {}) => {
+    const { image, label = 'Thinking…' } = turn;
+    const turnId = (activeTurn.get(thread) ?? 0) + 1;
+    activeTurn.set(thread, turnId);
+    const isCurrent = () => activeTurn.get(thread) === turnId;
+    const beforeMsgIds = new Set(Object.keys(store.read().messages));
+    store.emit({ type: 'agent', thread, state: 'working' });
+    store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label } });
+    try {
+      const reply = await runner(thread, prompt, (activity) => {
+        if (isCurrent()) store.emit({ type: 'activity', thread, activity });
+      }, image);
+      if (isCurrent() && (reply.text || reply.changeIds.length)) {
+        store.write((tx) => {
+          // If a tool posted an interactive hookPicker card during this turn, merge it onto
+          // the final reply so it stays anchored at the bottom instead of scrolling off-screen.
+          let hookPicker: ChatMessage['hookPicker'];
+          const mergedChanges = [...reply.changeIds];
+          for (const m of Object.values(tx.db.messages)) {
+            if (!beforeMsgIds.has(m.id) && m.thread === thread && m.hookPicker) {
+              hookPicker = m.hookPicker;
+              for (const cid of m.changeIds) {
+                if (!mergedChanges.includes(cid)) mergedChanges.push(cid);
+              }
+              tx.remove('messages', m.id);
+            }
+          }
+          const id = newId('msg');
+          tx.put('messages', id, {
+            id,
+            thread,
+            role: 'agent',
+            text: reply.text,
+            changeIds: mergedChanges,
+            ...(hookPicker ? { hookPicker } : {}),
+            ...(reply.usage ? { usage: reply.usage } : {}),
+            at: getNow(),
+          });
+        });
+      }
+    } catch (err) {
+      if (isCurrent()) {
+        const msg = err instanceof Error ? err.message : String(err);
+        store.write((tx) => {
+          const id = newId('msg');
+          tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: prompt, ...(image ? { failedImage: image } : {}), at: getNow() });
+        });
+      }
+    } finally {
+      if (isCurrent()) {
+        store.emit({ type: 'activity', thread, activity: null });
+        store.emit({ type: 'agent', thread, state: 'idle' });
+      }
+    }
+  };
+
   /** Answers messages sent while the Mac slept, oldest first. */
   const answerWaiting = async () => {
     const waiting = Object.values(store.read().messages).filter((m) => m.waiting).sort((a, b) => a.at.localeCompare(b.at));
@@ -106,7 +164,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       const m = store.read().messages[id];
       if (!m?.waiting) continue;
       store.write((tx) => tx.update('messages', id, { waiting: undefined }));
-      await agent.reply(m.thread, m.text);
+      const runner = opts.getRealAgentRunner?.();
+      await (runner ? runRealTurn(runner, m.thread, m.text) : agent.reply(m.thread, m.text));
     }
   };
 
@@ -149,7 +208,18 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
         const id = newId('msg');
         tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'user', text: `On "${block.audio}": ${comment.text}`, changeIds: [], at: getNow() });
       });
-      void agent.comment(pieceId, blockId, commentId);
+      const runner = opts.getRealAgentRunner?.();
+      if (!runner) {
+        void agent.comment(pieceId, blockId, commentId);
+        return;
+      }
+      const about = comment.lines?.length ? comment.lines : [blockId];
+      const lines = (store.read().scripts[pieceId]?.blocks ?? []).filter((b) => about.includes(b.id)).map((b) => `- [${b.id}] ${b.audio}`);
+      void runRealTurn(
+        runner,
+        `piece:${pieceId}`,
+        `I left a note on my script (pieceId ${pieceId}).\nThe note: "${comment.text}"\nIt is about:\n${lines.join('\n')}\n\nIf it asks for a change, use suggest_edit on those lines only. If it asks a question, answer it. If you can't tell what I want, change nothing and ask.`,
+      );
     }),
     makeShotList: delayed((pieceId: string) => {
       const { change } = setShotList(store, pieceId);
@@ -243,45 +313,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
           const id = newId('msg');
           tx.put('messages', id, { id, thread, role: 'user', text: 'Read 48-hour numbers from this screenshot', changeIds: [], at: getNow() });
         });
-        const turnId = (activeTurn.get(thread) ?? 0) + 1;
-        activeTurn.set(thread, turnId);
-        const isCurrent = () => activeTurn.get(thread) === turnId;
-        void (async () => {
-          store.emit({ type: 'agent', thread, state: 'working' });
-          store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label: 'Reading your screenshot…' } });
-          try {
-            const reply = await runner(thread, prompt, (activity) => {
-              if (isCurrent()) store.emit({ type: 'activity', thread, activity });
-            }, stagedRelPath);
-            if (isCurrent() && (reply.text || reply.changeIds.length)) {
-              store.write((tx) => {
-                const id = newId('msg');
-                tx.put('messages', id, {
-                  id,
-                  thread,
-                  role: 'agent',
-                  text: reply.text,
-                  changeIds: reply.changeIds,
-                  ...(reply.usage ? { usage: reply.usage } : {}),
-                  at: getNow(),
-                });
-              });
-            }
-          } catch (err) {
-            if (isCurrent()) {
-              const msg = err instanceof Error ? err.message : String(err);
-              store.write((tx) => {
-                const id = newId('msg');
-                tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: prompt, failedImage: stagedRelPath, at: getNow() });
-              });
-            }
-          } finally {
-            if (isCurrent()) {
-              store.emit({ type: 'activity', thread, activity: null });
-              store.emit({ type: 'agent', thread, state: 'idle' });
-            }
-          }
-        })();
+        void runRealTurn(runner, thread, prompt, { image: stagedRelPath, label: 'Reading your screenshot…' });
         return null;
       }
       const { change } = readScreenshot(store, pieceId);
@@ -315,60 +347,7 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       if (asleep) return;
       const runner = opts.getRealAgentRunner?.();
       if (runner) {
-        const turnId = (activeTurn.get(thread) ?? 0) + 1;
-        activeTurn.set(thread, turnId);
-        const isCurrent = () => activeTurn.get(thread) === turnId;
-        void (async () => {
-          const beforeMsgIds = new Set(Object.keys(store.read().messages));
-          store.emit({ type: 'agent', thread, state: 'working' });
-          store.emit({ type: 'activity', thread, activity: { phase: 'thinking', label: 'Thinking…' } });
-          try {
-            const reply = await runner(thread, text, (activity) => {
-              if (isCurrent()) store.emit({ type: 'activity', thread, activity });
-            }, image);
-            if (isCurrent() && (reply.text || reply.changeIds.length)) {
-              store.write((tx) => {
-                // If a tool posted an interactive hookPicker card during this turn, merge it onto
-                // the final reply so it stays anchored at the bottom instead of scrolling off-screen.
-                let hookPicker: ChatMessage['hookPicker'];
-                const mergedChanges = [...reply.changeIds];
-                for (const m of Object.values(tx.db.messages)) {
-                  if (!beforeMsgIds.has(m.id) && m.thread === thread && m.hookPicker) {
-                    hookPicker = m.hookPicker;
-                    for (const cid of m.changeIds) {
-                      if (!mergedChanges.includes(cid)) mergedChanges.push(cid);
-                    }
-                    tx.remove('messages', m.id);
-                  }
-                }
-                const id = newId('msg');
-                tx.put('messages', id, {
-                  id,
-                  thread,
-                  role: 'agent',
-                  text: reply.text,
-                  changeIds: mergedChanges,
-                  ...(hookPicker ? { hookPicker } : {}),
-                  ...(reply.usage ? { usage: reply.usage } : {}),
-                  at: getNow(),
-                });
-              });
-            }
-          } catch (err) {
-            if (isCurrent()) {
-              const msg = err instanceof Error ? err.message : String(err);
-              store.write((tx) => {
-                const id = newId('msg');
-                tx.put('messages', id, { id, thread, role: 'agent', text: msg, changeIds: [], failedPrompt: text, ...(image ? { failedImage: image } : {}), at: getNow() });
-              });
-            }
-          } finally {
-            if (isCurrent()) {
-              store.emit({ type: 'activity', thread, activity: null });
-              store.emit({ type: 'agent', thread, state: 'idle' });
-            }
-          }
-        })();
+        void runRealTurn(runner, thread, text, { image });
         return;
       }
       void agent.reply(thread, text);

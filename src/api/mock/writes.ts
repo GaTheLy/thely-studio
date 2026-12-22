@@ -9,7 +9,6 @@ import { matchFiles } from '../../domain/footage';
 import { applyScriptChoice, defaultWpsForLanguage, shortNameOf, voiceFromAnswers } from '../../domain/workspace';
 import { extractVoiceExamples } from '../../domain/voiceMemory';
 import type { FirstRunAnswers } from '../types';
-import { mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
 
 const OUTPUT_FIELDS: OutputField[] = ['title', 'subtitle', 'caption', 'description', 'coverText'];
@@ -20,12 +19,12 @@ const setBlocks = (tx: Tx, pieceId: ID, fn: (blocks: ScriptBlock[]) => ScriptBlo
   tx.put('scripts', pieceId, { ...s, blocks: fn(s.blocks) });
 };
 
-function captureVoiceForPiece(tx: Tx, pieceId: ID): number {
+function captureVoiceForPiece(tx: Tx, pieceId: ID, now: ISODateTime): number {
   const piece = tx.get('pieces', pieceId);
   if (!piece) return 0;
   const s = tx.get('scripts', pieceId);
   const idea = tx.get('ideas', piece.ideaId);
-  const extracted = extractVoiceExamples(piece, s, idea?.pillarId, mockNow());
+  const extracted = extractVoiceExamples(piece, s, idea?.pillarId, now);
   if (extracted.length === 0) return 0;
 
   // Replace previous unpinned examples for this piece so re-running stays clean without duplicating.
@@ -151,7 +150,7 @@ export function userWrites(store: Store) {
           ...s,
           version: s.version + 1,
           blocks: old.blocks.map((b) => ({ ...b, change: undefined, suggestion: undefined })),
-          versions: [...(s.versions ?? []), { version: s.version, at: mockNow(), blocks: s.blocks }],
+          versions: [...(s.versions ?? []), { version: s.version, at: store.now(), blocks: s.blocks }],
         });
       }),
     reorderScriptBlocks: (pieceId: ID, ids: ID[]) =>
@@ -282,26 +281,26 @@ export function userWrites(store: Store) {
         }
         // Reminders don't move a piece backwards; one that's already out stays Published.
         if (tx.must('pieces', pieceId).stage !== 'published') tx.update('pieces', pieceId, { stage: 'scheduled' });
-        captureVoiceForPiece(tx, pieceId);
+        captureVoiceForPiece(tx, pieceId, store.now());
       }),
     /** "I posted it". A post counts as out only now. The piece is published once its main post is out. */
     markPosted: (outputId: ID) =>
       w((tx) => {
         const o = tx.must('outputs', outputId);
-        tx.update('outputs', outputId, { status: 'posted', postedAt: mockNow() });
+        tx.update('outputs', outputId, { status: 'posted', postedAt: store.now() });
         if (o.kind === 'main') {
           tx.update('pieces', o.pieceId, { stage: 'published' });
-          captureVoiceForPiece(tx, o.pieceId);
+          captureVoiceForPiece(tx, o.pieceId, store.now());
         }
       }),
-    learnVoiceFromPiece: (pieceId: ID): number => store.write((tx) => captureVoiceForPiece(tx, pieceId)).result,
+    learnVoiceFromPiece: (pieceId: ID): number => store.write((tx) => captureVoiceForPiece(tx, pieceId, store.now())).result,
     togglePinVoiceExample: (id: ID) =>
       w((tx) => {
         const ex = tx.must('voiceExamples', id);
         tx.update('voiceExamples', id, { pinned: !ex.pinned });
       }),
     deleteVoiceExample: (id: ID) => w((tx) => tx.remove('voiceExamples', id)),
-    enterResult: (r: Result) => w((tx) => tx.put('results', r.outputId, { ...r, enteredAt: mockNow() })),
+    enterResult: (r: Result) => w((tx) => tx.put('results', r.outputId, { ...r, enteredAt: store.now() })),
     toggleTask: (id: ID) => w((tx) => tx.update('tasks', id, { done: !tx.must('tasks', id).done })),
     upsertTopic(topic: Partial<Topic> & { name: string }): ID {
       const id = topic.id ?? newId('topic');

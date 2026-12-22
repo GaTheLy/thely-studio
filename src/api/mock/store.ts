@@ -79,6 +79,8 @@ export function createStore(storage?: Storage, initial: 'seed' | 'empty' = 'seed
 
   let db: Db = load() ?? (initial === 'empty' ? emptyDb() : seedDb());
   let saved = true;
+  /** What time it is for this data. Shared code asks the store, never a clock, so real work can't get the demo's date. */
+  const now = () => mockNow();
   const listeners = new Set<(e: DbEvent) => void>();
 
   const save = () => {
@@ -116,7 +118,7 @@ export function createStore(storage?: Storage, initial: 'seed' | 'empty' = 'seed
     let record: AgentChange | undefined;
     if (change) {
       const after = (p: Patch) => structuredClone((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
-      record = { ...change, id: newId('ch'), at: mockNow(), undo: tx.patches.map((p) => ({ ...p, after: after(p) })), undone: false };
+      record = { ...change, id: newId('ch'), at: now(), undo: tx.patches.map((p) => ({ ...p, after: after(p) })), undone: false };
       db.changes[record.id] = record;
     }
     save();
@@ -145,8 +147,8 @@ export function createStore(storage?: Storage, initial: 'seed' | 'empty' = 'seed
     const madeIdeas = new Set(change.undo.filter((p) => p.table === 'ideas' && p.before === null).map((p) => p.id));
     if (Object.values(db.pieces).some((p) => madeIdeas.has(p.ideaId))) throw new Error("Something was made from this idea since, so it can't be undone.");
     // The user's own edits since win: Undo never quietly throws them away. (Older receipts have no `after`.)
-    const now = (p: Patch) => JSON.stringify((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
-    if (change.undo.some((p) => p.after !== undefined && now(p) !== JSON.stringify(p.after))) {
+    const current = (p: Patch) => JSON.stringify((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+    if (change.undo.some((p) => p.after !== undefined && current(p) !== JSON.stringify(p.after))) {
       throw new Error("You've changed this since, so Undo would lose your edits. Change or remove it by hand instead.");
     }
     applyPatches(db, change.undo);
@@ -173,6 +175,7 @@ export function createStore(storage?: Storage, initial: 'seed' | 'empty' = 'seed
 
   return {
     read: () => db,
+    now,
     reload,
     snapshot: () => structuredClone(db),
     write,

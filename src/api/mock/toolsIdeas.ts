@@ -2,7 +2,7 @@ import { count } from '../../domain/dates';
 // Agent tools for the Ideas flow: research_topic, suggest_ideas (a list, or one idea) and write_brief.
 import { emptyBrief } from '../../domain/ideas';
 import type { AgentChange, Format, ID, Idea, ISODate } from '../../domain/types';
-import { MOCK_TODAY, mockNow } from './clock';
+import { MOCK_TODAY } from './clock';
 import { newId, type Store } from './store';
 
 const must = (c: AgentChange | undefined) => {
@@ -17,7 +17,7 @@ export function researchTopic(store: Store, question: string, findings: { text: 
     (tx) =>
       tx.put('finds', id, {
         id, kind: 'brief', source: `${sources.length} sources`, title: question, why: 'Research you asked for',
-        findings, sources, sourceCount: sources.length, savedAt: mockNow(),
+        findings, sources, sourceCount: sources.length, savedAt: store.now(),
       }),
     { tool: 'research_topic', summary: `Brief: ${question}`, detail: `${sources.length} sources · ${findings.length} findings`, target: { kind: 'find', id } },
   );
@@ -39,7 +39,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
   const formats: Format[] = ['short', 'article', 'carousel'];
   const { change } = store.write(
     (tx) => {
-      tx.put('ideaLists', listId, { id: listId, name: 'Ideas from this morning', description: "From today's finds, tied to your pillars", createdBy: 'agent', createdAt: mockNow() });
+      tx.put('ideaLists', listId, { id: listId, name: 'Ideas from this morning', description: "From today's finds, tied to your pillars", createdBy: 'agent', createdAt: store.now() });
       fresh.forEach((f, i) => {
         const id = newId('idea');
         const format = formats[i % formats.length] ?? 'short';
@@ -53,7 +53,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
           whyNow: { text: f.why, source: f.source, at: f.savedAt, findIds: [f.id] },
           listIds: [listId], findIds: [f.id],
           brief: { sources: [{ id: newId('src'), title: `${f.source}: ${f.title}`, note: 'The find this came from', ...(f.url ? { url: f.url } : {}) }], prep: [] },
-          createdBy: 'agent', createdAt: mockNow(),
+          createdBy: 'agent', createdAt: store.now(),
         });
       });
     },
@@ -65,7 +65,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
 /** suggest_ideas for one idea the user asked for ("Add a desk tour video"). It lands in Ideas; nothing is made yet. */
 export function addIdea(store: Store, title: string, suggestedFormat: Format) {
   const id = newId('idea');
-  const idea: Idea = { id, title, notes: '', suggestedFormat, listIds: [], findIds: [], brief: emptyBrief(), createdBy: 'agent', createdAt: mockNow() };
+  const idea: Idea = { id, title, notes: '', suggestedFormat, listIds: [], findIds: [], brief: emptyBrief(), createdBy: 'agent', createdAt: store.now() };
   const { change } = store.write((tx) => tx.put('ideas', id, idea), { tool: 'suggest_ideas', summary: '1 idea', detail: title, target: { kind: 'idea', id } });
   return { idea, change: must(change) };
 }

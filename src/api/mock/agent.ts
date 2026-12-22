@@ -8,7 +8,6 @@ import type { ChatMessage, ID, ISODate, ISODateTime } from '../../domain/types';
 import { add, answer, fillWeek, ideas as suggest, makeOne, research, talk, type IdeasCtx } from './agentIdeas';
 import { replyIdea } from './agentIdea';
 import { replyComment, replyPiece, watchLine } from './agentPiece';
-import { mockNow } from './clock';
 import { isNo, isYes, parseMove } from './intents';
 import { newId, type Store } from './store';
 import { DayOffError, reschedule } from './tools';
@@ -41,12 +40,12 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
       sofar += part;
       const t = sofar.trim();
       const lastPart = i === parts.length - 1;
-      store.write((tx) => tx.put('messages', id, { id, thread, role: 'agent', text: t, changeIds, at: mockNow(), ...(lastPart ? extra : {}) }));
+      store.write((tx) => tx.put('messages', id, { id, thread, role: 'agent', text: t, changeIds, at: store.now(), ...(lastPart ? extra : {}) }));
       if (!lastPart) await opts.chunk();
     }
     return id;
   }
-  const ideas: IdeasCtx = { store, today: opts.today, say, step: opts.step, stopped: (t) => stopRequests.has(t) };
+  const ideas: IdeasCtx = { store, get today() { return opts.today; }, say, step: opts.step, stopped: (t) => stopRequests.has(t) };
 
   async function replyIdeas(thread: string, text: string) {
     const research_ = /^\s*research:\s*(.+)$/i.exec(text);
@@ -160,7 +159,7 @@ export function createAgent(store: Store, opts: { think: () => Promise<void>; ch
           const text = `"${slip.title}" is overdue, and it blocks ${fmtDay(slip.blockDate)} for "${title}". I've listed your options on its page. Nothing changes until you pick one.`;
           for (const thread of [`piece:${slip.pieceId}`, 'board']) {
             const id = newId('msg');
-            tx.put('messages', id, { id, thread, role: 'agent', text, changeIds: [], at: mockNow() });
+            tx.put('messages', id, { id, thread, role: 'agent', text, changeIds: [], at: store.now() });
           }
         }
         tx.db.meta = { ...tx.db.meta, lastMorning: opts.today };

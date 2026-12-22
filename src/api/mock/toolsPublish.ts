@@ -3,7 +3,6 @@ import { datePart, fmtDay } from '../../domain/dates';
 import { linkOrderProblems } from '../../domain/links';
 import { draftCaption, simulatedResult, thumbnailIdeas } from '../../domain/publish';
 import type { AgentChange, ID, Output, OutputField } from '../../domain/types';
-import { mockNow } from './clock';
 import { newId, type Store } from './store';
 
 const must = (c: AgentChange | undefined) => {
@@ -93,7 +92,7 @@ export function readScreenshot(store: Store, pieceId: ID): { change?: AgentChang
   const posted = Object.values(db.outputs).filter((o) => o.pieceId === pieceId && o.status === 'posted' && !db.results[o.id]);
   if (!posted.length) return { count: 0 };
   const { change } = store.write(
-    (tx) => posted.forEach((o) => tx.put('results', o.id, { outputId: o.id, enteredAt: mockNow(), ...simulatedResult(o.id, o.platform) })),
+    (tx) => posted.forEach((o) => tx.put('results', o.id, { outputId: o.id, enteredAt: store.now(), ...simulatedResult(o.id, o.platform) })),
     { tool: 'enter_results', summary: db.pieces[pieceId]?.title ?? 'Results', detail: `48-hour numbers for ${posted.length} ${posted.length === 1 ? 'post' : 'posts'}, read from your screenshot`, target: { kind: 'piece', id: pieceId } },
   );
   return { change: must(change), count: posted.length };

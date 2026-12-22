@@ -81,8 +81,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   const store = opts.store ?? createStore(opts.storage, opts.initial);
   const wait = between(opts.latency ?? [150, 400]);
   const fastAgent = opts.agentDelay?.[1] === 0;
-  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), today: getToday() });
-  const writes = { ...userWrites(store), ...ideaWrites(store, getToday()), ...phoneWrites(store) };
+  const agent = createAgent(store, { think: between(opts.agentDelay ?? [600, 1200]), chunk: between(fastAgent ? [0, 0] : [250, 250]), step: between(fastAgent ? [0, 0] : [350, 650]), get today() { return getToday(); } });
+  const writes = { ...userWrites(store), ...ideaWrites(store, getToday), ...phoneWrites(store) };
   /** Tracks the active turn generation per thread so an aborted earlier turn never clobbers a newer turn's live working state. */
   const activeTurn = new Map<string, number>();
   const delayed =

@@ -2,7 +2,6 @@
 import { takeName } from '../../domain/phone';
 import { linkLabel, toLink } from '../../domain/urls';
 import type { ID } from '../../domain/types';
-import { mockNow } from './clock';
 import { newId, type Store, type Tx } from './store';
 
 export function phoneWrites(store: Store) {
@@ -20,7 +19,7 @@ export function phoneWrites(store: Store) {
         // A plausible length that differs a little by shot and take.
         const durationSec = 6 + ((shot.order * 7 + shot.takes.length * 5) % 19);
         const id = newId('take');
-        tx.put('pieces', piece.id, { ...piece, footage: [...(piece.footage ?? []), { name, kind: 'video', durationSec, at: mockNow() }] });
+        tx.put('pieces', piece.id, { ...piece, footage: [...(piece.footage ?? []), { name, kind: 'video', durationSec, at: store.now() }] });
         tx.put('shots', shotId, { ...shot, done: true, takes: [...shot.takes, { id, clip: name, durationSec, kept: shot.takes.length === 0 }] });
         return id;
       }),
@@ -32,7 +31,7 @@ export function phoneWrites(store: Store) {
         if (!link) throw new Error("That isn't a link.");
         const id = newId('find');
         const label = linkLabel(link);
-        tx.put('finds', id, { id, kind: 'find', source: new URL(link).hostname.replace(/^www\./, ''), title: note?.trim() || label, url: link, why: 'Saved from your phone', savedAt: mockNow() });
+        tx.put('finds', id, { id, kind: 'find', source: new URL(link).hostname.replace(/^www\./, ''), title: note?.trim() || label, url: link, why: 'Saved from your phone', savedAt: store.now() });
         return id;
       }),
   };

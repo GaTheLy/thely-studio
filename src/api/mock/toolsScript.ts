@@ -4,7 +4,6 @@ import { count, datePart, fmtDay, timePart } from '../../domain/dates';
 import { hookBlock, isHeading, promiseTask, reviewSummary, shotsFromNotes } from '../../domain/script';
 import type { AgentChange, ID, Idea, Script, ScriptBlock } from '../../domain/types';
 import { starterScript } from './starter';
-import { mockNow } from './clock';
 import { newId, type Store } from './store';
 
 const must = (c: AgentChange | undefined) => {
@@ -49,7 +48,7 @@ export function rewriteScript(store: Store, pieceId: ID, rewrite: (text: string)
                 ]
               : [b],
           );
-          tx.put('scripts', pieceId, { ...script, version, blocks, versions: [...(script.versions ?? []), { version: script.version, at: mockNow(), blocks: script.blocks }] });
+          tx.put('scripts', pieceId, { ...script, version, blocks, versions: [...(script.versions ?? []), { version: script.version, at: store.now(), blocks: script.blocks }] });
           const rewritten = new Map(own.map((x) => [x.b.id, x.text ?? '']));
           for (const shot of Object.values(tx.db.shots).filter((s) => s.pieceId === pieceId).sort((a, b) => a.order - b.order)) {
             const text = shot.scriptBlockId && rewritten.get(shot.scriptBlockId);

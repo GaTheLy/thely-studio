@@ -319,6 +319,9 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
   const listeners = new Set<(e: DbEvent) => void>();
   const emit = (e: DbEvent) => listeners.forEach((l) => l(e));
 
+  /** The real date and time; the demo's fixed day only while demo data is loaded. */
+  const now = () => (db.meta.demoClock ? mockNow() : localIsoDateTime());
+
   function write<R>(fn: (tx: Tx) => R, change?: ChangeMeta): { result: R; change?: AgentChange } {
     const beforeSettings = JSON.stringify(db.settings);
     const beforeMeta = JSON.stringify(db.meta);
@@ -336,11 +339,10 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
     let record: AgentChange | undefined;
     if (change) {
       const after = (p: Patch) => structuredClone((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
-      const at = db.meta.demoClock ? mockNow() : localIsoDateTime();
       record = {
         ...change,
         id: newId('ch'),
-        at,
+        at: now(),
         undo: tx.patches.map((p) => ({ ...p, after: after(p) })),
         undone: false,
       };
@@ -390,8 +392,8 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
     if (Object.values(db.pieces).some((p) => madeIdeas.has(p.ideaId))) {
       throw new Error("Something was made from this idea since, so it can't be undone.");
     }
-    const now = (p: Patch) => JSON.stringify((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
-    if (change.undo.some((p) => p.after !== undefined && now(p) !== JSON.stringify(p.after))) {
+    const current = (p: Patch) => JSON.stringify((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+    if (change.undo.some((p) => p.after !== undefined && current(p) !== JSON.stringify(p.after))) {
       throw new Error("You've changed this since, so Undo would lose your edits. Change or remove it by hand instead.");
     }
 
@@ -476,6 +478,7 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
   return {
     orm,
     read: () => db,
+    now,
     reload,
     snapshot: () => structuredClone(db),
     write,

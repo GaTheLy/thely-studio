@@ -6,7 +6,7 @@ import { hoursByWeek, placeAt } from '../../domain/placement';
 import { applyItemOp, applyResearchChange, type ItemOp, type ResearchChange } from '../../domain/items';
 import type { Format, ID, Idea, ISODate, Output, Platform, TableName, Tables } from '../../domain/types';
 import type { RemovedList, RemovedRows } from '../types';
-import { MOCK_TODAY, mockNow } from './clock';
+import { MOCK_TODAY } from './clock';
 import { makePieces } from './handoff';
 import { newId, type Store, type Tx } from './store';
 
@@ -16,7 +16,7 @@ const touch = (tx: Tx, id: ID, fn: (idea: Idea) => Idea) => tx.put('ideas', id, 
 /** Where a row lives in its table: scripts are keyed by pieceId, results by outputId, the rest by id. */
 const keyOf = (row: Tables[TableName]): ID => ('id' in row ? row.id : 'outputId' in row ? row.outputId : row.pieceId);
 
-export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
+export function ideaWrites(store: Store, today: () => ISODate = () => MOCK_TODAY) {
   const w = <R>(fn: (tx: Tx) => R) => store.write(fn).result;
   return {
     createIdea: ({
@@ -55,7 +55,7 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
           }
         }
         const sourceLabel = referenceSource?.trim() || refHost || undefined;
-        const now = mockNow();
+        const now = store.now();
         const brief = emptyBrief();
         if (cleanUrl) {
           brief.sources.push({
@@ -96,7 +96,7 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
           if (wrong) throw new Error(`${a.charAt(0).toUpperCase()}${a.slice(1)} can't go to ${PLATFORM_NAMES[wrong]}.`);
         }
         const idea = tx.must('ideas', ideaId);
-        const rows = pieces.map((p) => placeAt(toPlanIdea(idea, p.format, p.platforms), p.publishDate, tx.db, today));
+        const rows = pieces.map((p) => placeAt(toPlanIdea(idea, p.format, p.platforms), p.publishDate, tx.db, today()));
         return makePieces(tx, ideaId, rows, 'user');
       }),
 
@@ -115,7 +115,7 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
           const format = patch.format ?? r.format;
           const next = { ...r, ticked: patch.ticked ?? r.ticked, format, platforms: format === r.format ? r.platforms : defaultPlatforms(tx.db, format) };
           if (!patch.publishDate && format === r.format) return next;
-          const p = placeAt(next, patch.publishDate ?? r.publishDate, tx.db, today);
+          const p = placeAt(next, patch.publishDate ?? r.publishDate, tx.db, today());
           return { ...next, publishDate: p.publishDate, work: p.work, dayOff: p.dayOff, tooSoon: p.tooSoon, hoursThisWeek: hoursByWeek(p, tx.db).get(choice.weekStart) ?? 0 };
         });
         tx.put('messages', msg.id, { ...msg, choice: { ...choice, rows } });
@@ -159,7 +159,7 @@ export function ideaWrites(store: Store, today: ISODate = MOCK_TODAY) {
       w((tx) => {
         if (!name.trim()) throw new Error('A list needs a name.');
         const id = newId('list');
-        tx.put('ideaLists', id, { id, name: name.trim(), createdBy: 'user', createdAt: mockNow() });
+        tx.put('ideaLists', id, { id, name: name.trim(), createdBy: 'user', createdAt: store.now() });
         return id;
       }),
     /** Removes the list and takes it off its ideas; the ideas themselves stay. `restoreList` puts it back. */

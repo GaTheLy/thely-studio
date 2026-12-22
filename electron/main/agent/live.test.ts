@@ -15,6 +15,10 @@ const KEYS: [AgentProviderId, string | undefined][] = [
   ['antigravity', process.env['GEMINI_API_KEY']],
 ];
 
+it.runIf(process.env['CDE_LIVE'])('has a key to test with', () => {
+  expect(KEYS.some(([, key]) => key), 'No key found. Set ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY in this terminal first.').toBe(true);
+});
+
 describe.skipIf(!process.env['CDE_LIVE']).each(KEYS)('live: %s', (provider, key) => {
   it.skipIf(!key).each(['low', 'high'] as const)('saves an idea with a tool, at %s effort', async (effort) => {
     const store = createSqliteStore(':memory:', 'empty');

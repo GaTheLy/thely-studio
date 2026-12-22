@@ -15,7 +15,7 @@ const memory = () => {
 const fast = () => createMockApi({ storage: memory(), latency: [0, 0], agentDelay: [0, 0] });
 
 describe('seed', () => {
-  test('matches docs/DOMAIN.md', async () => {
+  test('matches the planned demo studio', async () => {
     const db = await fast().getSnapshot();
     const board = Object.values(boardColumns(Object.values(db.pieces), Object.values(db.outputs), MOCK_TODAY)).flat();
     expect(board).toHaveLength(11);

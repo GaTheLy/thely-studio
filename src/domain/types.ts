@@ -1,4 +1,4 @@
-// The data model from docs/DOMAIN.md. Collections are maps keyed by id so undo
+// The data model. Collections are maps keyed by id so undo
 // patches can restore any row directly.
 import type { Format, FormatFamily } from './format';
 export type { Format, FormatFamily };

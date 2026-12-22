@@ -136,6 +136,8 @@ These came out of two rounds of review with a working creator. Each one fixed a 
 
 ## Reference
 
+The `docs/` folder is only on the owner's computer. It is ignored by Git: never commit it, force-add it, or copy it somewhere that is committed.
+
 - `docs/PRODUCT.md`: screens, flows and the checklist for each
 - `docs/DOMAIN.md`: data model, rules, API, agent tools, seed data
 - `docs/DESIGN.md`: tokens, type, components, patterns, copy

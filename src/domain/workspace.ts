@@ -166,7 +166,7 @@ export function activeModelLabel(provider: AgentProviderId, mode: 'plan' | 'api-
   return modelId || list[0]?.shortLabel || 'Default';
 }
 
-/** The agent's tools (docs/DOMAIN.md). The real cde-mcp exposes the same names. */
+/** The agent's tools. The real cde-mcp exposes the same names. */
 export const AGENT_TOOLS = [
   'research_topic', 'save_find', 'propose_plan', 'make_pieces', 'suggest_ideas', 'write_brief', 'update_idea', 'create_content', 'add_output', 'reschedule',
   'save_draft', 'suggest_edit', 'propose_variations', 'set_shot_list', 'set_cut_list', 'add_task', 'enter_results', 'get_analytics',

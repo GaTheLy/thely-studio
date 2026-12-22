@@ -1,4 +1,4 @@
-// "What a year of posting daily taught me": the 1,240-word draft (docs/DOMAIN.md seed data).
+// "What a year of posting daily taught me": the 1,240-word draft.
 // [heading, paragraphs] in order. The user wrote it, so every line is theirs.
 export const YEAR_DAILY: [string, string[]][] = [
   ['What a year of posting daily taught me', [

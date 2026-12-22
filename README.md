@@ -1,44 +1,55 @@
 # TheLy
 
-A desktop studio for content creators, with an AI agent working inside it. Ideas and research, a board, a calendar, scripts, shot lists, editing hand-off, publishing kits and results live in one app on your own computer. Creators bring their own AI (Claude, OpenAI or Gemini). Every change the agent makes shows a receipt and can be undone, and everything it makes can also be changed by hand.
+![A minute to watch. A week to make.](.github/cover.jpg)
 
-**Status:** v1.0.3 (22 December 2026). Mac (Apple silicon and Intel) and Windows installers.
+**Everything around content creation, in one place.** Say "TAY-lee".
 
-**In progress:** using TheLy from a phone. The code is in the repo (`src/mobile`, `electron/main/phoneServer.ts`, `ios/CDE`), but it isn't finished, so don't count on it or advertise it yet.
+A one minute video can take a week to make, and the same goes for articles, carousels and photo posts. TheLy is a desktop app that keeps all of that work together: ideas, research, a board, a calendar, scripts, shot lists, captions and results. An AI works inside it, using the Claude, ChatGPT or Gemini plan you already have.
 
-**About the name:** the product is TheLy. It started as CDE (Content Development Environment), and the code still says so: `CdeApi`, `cde-mcp`, `cde.sqlite`, `ios/CDE`. They mean the same thing.
+## You decide
+
+- **Nothing reaches your board until you approve it.** The AI plans around your weekly hours and days off, and you pick what to keep.
+- **You accept or reject each change to a script.** If you've edited a line yourself, the AI can only suggest.
+- **Every change it makes is shown, with an Undo.** If you've changed something since, Undo stops so your work isn't lost.
+- **It never posts for you.** It prepares the caption, and you press post.
+- **Your work is saved on your own computer.**
+
+## How it works
+
+- **The AI never touches the database.** It can only call a fixed set of named tools over a local MCP server. The app checks each call and does the writing.
+- **Undo compares three states.** Each change stores the row before and after the AI's edit. If the row no longer matches "after", someone has edited it, and Undo refuses.
+- **One backend, two homes.** The same code runs in memory for the browser demo and the tests, and over SQLite in the desktop app.
+- **Rules are plain functions.** Capacity, days off and "a teaser can't go out before its video" live in `src/domain`, with no UI or database code, and are unit tested.
+- **Three AI providers, one interface.** Claude, OpenAI Codex and Google Antigravity run through their own command line tools, or directly with an API key.
 
 ## Run it
 
 ```bash
 npm install
 npm run dev:app      # the desktop app, with hot reload
-npm run dev          # the browser demo at http://localhost:5173, with a scripted agent; /m for the unfinished phone screens
+npm run dev          # the browser demo at http://localhost:5173, with a scripted AI
 npm run typecheck && npm run lint && npm test
 npm run dist:mac     # Mac .dmg files in release/  (dist:win for the Windows installer)
 ```
 
-`CDE_AGENT=mock npm run dev:app` runs the desktop app with the scripted agent, so it costs nothing and works offline. In the browser demo, `?reset=1` on any address restores the demo data, and "today" is always Saturday 12 December 2026.
+`CDE_AGENT=mock npm run dev:app` runs the desktop app with the scripted AI, so it costs nothing and works offline. The studio you see in the demo is made-up data, and there "today" is always Saturday 12 December 2026.
 
-## Release
+## Where things are
 
-Push a `v*` tag. GitHub Actions runs the checks, builds the Mac and Windows installers, and makes a **draft** release for you to publish. Signing switches on by itself when the certificate secrets exist.
-
-## Docs
-
-| File | What it covers |
+| Folder | What's in it |
 |---|---|
-| `CLAUDE.md` | The rules for working in this repo, including the 14 product rules |
-| `docs/UNDER-THE-HOOD.md` | How the app works and why it was built this way |
-| `docs/thely-ai-handbook.html` | Interactive guide to the AI side. Open it in a browser |
-| `docs/PRODUCT.md` | Every screen, and how to know it's right |
-| `docs/DOMAIN.md` | Data model, rules, the API and the agent's tools |
-| `docs/DESIGN.md` | Tokens, type, components, copy |
-| `docs/ROADMAP.md` | What's done, what's next |
-| `docs/SOCIAL-CONNECTOR-CAPABILITIES.md` | What TikTok and Instagram links can and can't give us |
-| `docs/FUTURE-VISUAL-SIGNATURE.md` | A deferred idea |
-| `docs/superpowers/specs/` | Approved designs, with the reasons behind them |
+| `src/domain` | Types and rules. No React, no database |
+| `src/api` | The one interface the screens use, and the backend behind it |
+| `src/screens`, `src/ui`, `src/shell` | The screens, the component kit and the app frame |
+| `electron/main` | Windows, SQLite, the AI providers, research and media |
+| `electron/mcp` | The MCP server that gives the AI its tools |
+
+## Status
+
+v1.0.3, December 2026. The Mac app is tested. The Windows installer is built but hasn't been tested yet. Using TheLy from a phone is unfinished (`src/mobile`, `ios/CDE`).
+
+The code still uses the project's first name, CDE (Content Development Environment), in places such as `CdeApi` and `cde-mcp`.
 
 ## Stack
 
-Electron, React 19, TypeScript (strict), Vite, Tailwind CSS 4, TanStack Query, SQLite (better-sqlite3 + Drizzle), the Claude Agent SDK, and MCP. The unfinished iPhone app uses SwiftUI.
+Electron, React, TypeScript (strict), Vite, Tailwind CSS, TanStack Query, SQLite (better-sqlite3 and Drizzle), the Claude Agent SDK and MCP. The unfinished iPhone app uses SwiftUI. Built with Claude Code.

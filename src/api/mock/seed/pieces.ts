@@ -1,6 +1,6 @@
 import type { FootageFile, Output, Piece, Task, WorkBlock } from '../../../domain/types';
 
-// The 11 pieces on the board (docs/DOMAIN.md, seed data).
+// The 11 pieces on the board.
 
 /** What's in each footage folder (simulated in phase 1). Linked takes match these names. */
 const clips = (prefix: string, shot: number, n: number, day: string): FootageFile[] =>

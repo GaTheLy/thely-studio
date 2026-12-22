@@ -341,7 +341,13 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     setPhoneCompanion(next: typeof phoneCompanion) {
       phoneCompanion = next;
     },
-    stopAllTurns: () => registry?.stopAll(),
+    /** For quitting: stops running turns and waits (2 s at most) until their replies are saved. */
+    async stopAllTurns(): Promise<void> {
+      const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+      await Promise.race([registry?.stopAll(), pause(2_000)]);
+      await pause(0); // the reply is saved just after its turn ends
+    },
+    turnsRunning: () => (registry?.running() ?? 0) > 0,
     close: () => store.close(),
   };
 }

@@ -75,11 +75,18 @@ export function canMoveStage(piece: Piece, to: Stage): boolean {
 }
 
 export const tabOpen = (piece: Piece, tab: PieceTab) => rank(TAB_OPENS[tab]) <= rank(piece.stage);
-/** Why the agent can't write to this tab yet, in words it can pass on. Undefined when the tab is open. */
-export const tabLocked = (piece: Piece, tab: PieceTab): string | undefined =>
-  tabOpen(piece, tab)
-    ? undefined
-    : `The ${TAB_NAMES[tab]} tab opens at ${STAGE_NAMES[TAB_OPENS[tab]]}, and "${piece.title}" is in ${STAGE_NAMES[piece.stage]}. Nothing was saved. Tell the creator; they can move the piece forward.`;
+/**
+ * Why the agent can't write to this tab, in words it can pass on. Undefined when it can. `script` also means an
+ * article's draft. A shot list is optional: while it's off, asking for one turns it on, from Writing onwards.
+ */
+export function tabLocked(piece: Piece, tab: PieceTab): string | undefined {
+  const real = tab === 'script' && piece.format === 'article' ? 'draft' : tab;
+  const addsShotList = real === 'shots' && !piece.hasShotList && piece.format !== 'article' && piece.format !== 'photo';
+  if (!addsShotList && !pieceTabs(piece).includes(real)) return `"${piece.title}" has no ${TAB_NAMES[real]} tab. Nothing was saved.`;
+  const opens = addsShotList ? 'writing' : TAB_OPENS[real];
+  if (rank(opens) <= rank(piece.stage)) return undefined;
+  return `The ${TAB_NAMES[real]} tab opens at ${STAGE_NAMES[opens]}, and "${piece.title}" is in ${STAGE_NAMES[piece.stage]}. Nothing was saved. Tell the creator; they can move the piece forward.`;
+}
 export const openTabs = (piece: Piece) => pieceTabs(piece).filter((t) => tabOpen(piece, t));
 
 /** The tab a board card opens on: the newest one its stage opened. */

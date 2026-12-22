@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { tabLocked } from '../../domain/board';
 import { isBoardThread, isIdeasThread } from '../../domain/chatSessions';
 import { fmtDay, timePart } from '../../domain/dates';
 import { useAgentActivity, useAgentState, useDb, useSendMessage, useSocialKeyStatus, useStopAgent, useThread, useToday, useUndoChange } from '../../hooks/useDb';
@@ -51,6 +52,7 @@ const QUICK_PROMPTS: Record<string, string[]> = {
   idea: ['Build a research brief & reading list', 'Give me 3 sharp angles for this idea'],
   photo: ['Draft a caption for this post', 'Give me 3 hook captions'],
   piece: ['Write a first draft of the script.', 'Give me 3 hook options', 'Tighten pacing without losing my voice', 'Draft captions for all posts'],
+  queued: ['Help me sharpen the angle', 'Build a research brief & reading list'],
   board: ['Check my weekly load', 'What is at risk this week?'],
 };
 
@@ -204,14 +206,18 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
     .reverse()
     .find((m) => m.hookPicker && m.hookPicker.options.length > 0 && !m.hookPicker.resolved && m.id !== dismissedPickerId);
   const ideasScope = isIdeasThread(thread);
-  const promptKey = db.data?.pieces[thread.slice(6)]?.format === 'photo'
+  const piece = db.data?.pieces[thread.slice('piece:'.length)];
+  const promptKey = piece?.format === 'photo'
     ? 'photo'
     : ideasScope
       ? 'ideas'
       : isBoardThread(thread)
         ? 'board'
         : (thread.split(':')[0] ?? 'board');
-  const starters = QUICK_PROMPTS[promptKey] ?? QUICK_PROMPTS.board ?? [];
+  // Nothing is offered that the piece's stage would refuse.
+  const starters = (QUICK_PROMPTS[promptKey === 'piece' && piece?.stage === 'queued' ? 'queued' : promptKey] ?? QUICK_PROMPTS.board ?? []).filter(
+    (p) => !piece || !p.startsWith('Draft') || !tabLocked(piece, 'publish'),
+  );
   const emptySubtitle = EMPTY_SUBTITLE[promptKey] ?? EMPTY_SUBTITLE.board;
 
   return (

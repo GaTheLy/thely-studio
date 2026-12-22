@@ -210,7 +210,8 @@ export async function listLiveProviderModels(
     } else if (provider === 'antigravity') {
       const agy = findAgyExecutable();
       if (agy) {
-        const { output: stdout } = await runCli(agy, ['models'], { env: buildAgyEnv(), timeoutMs: FETCH_TIMEOUT_MS });
+        const { code, stdout } = await runCli(agy, ['models'], { env: buildAgyEnv(), timeoutMs: FETCH_TIMEOUT_MS });
+        if (code !== 0) throw new Error('agy models failed.'); // an error message is not a list of models
         const parsed = parseAgyModelsOutput(stdout);
         if (parsed.length > 0) models = parsed;
       }

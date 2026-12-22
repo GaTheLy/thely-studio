@@ -66,6 +66,12 @@ describe('Starting a CLI', () => {
     expect((await runCli(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { timeoutMs: 100 })).code).not.toBe(0);
   });
 
+  it.skipIf(process.platform === 'win32')('stops waiting even when something it started keeps running', async () => {
+    const start = Date.now();
+    await runCli('/bin/sh', ['-c', 'sleep 5 & sleep 5'], { timeoutMs: 100 });
+    expect(Date.now() - start).toBeLessThan(2_000);
+  });
+
   // Run this file on a Windows computer to check the real thing.
   it.runIf(process.platform === 'win32')('Windows: an argument to a .cmd file is never run as a command', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'the ly-'));

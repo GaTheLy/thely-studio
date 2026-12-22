@@ -138,4 +138,21 @@ describe('Locked tabs', () => {
     at(s, opened);
     expect(runNamedTool(s, tool, args(s, p)).change).toBeDefined();
   });
+
+  it('makes a shot list from Writing when the piece has none, as the Script tab offers', () => {
+    const s = sqlite();
+    const p = at(s, 'writing');
+    s.write((tx) => tx.update('pieces', p.id, { hasShotList: false }));
+    expect(runNamedTool(s, 'set_shot_list', { pieceId: p.id, shots: [{ description: 'Hands' }] }).change).toBeDefined();
+  });
+
+  it('never saves into a tab the format does not have', () => {
+    const s = sqlite();
+    const p = at(s, 'published');
+    s.write((tx) => tx.update('pieces', p.id, { format: 'photo' }));
+    expect(() => runNamedTool(s, 'create_content', { pieceId: p.id, blocks: [{ audio: 'Hi' }] })).toThrow('has no Script tab');
+    s.write((tx) => tx.update('pieces', p.id, { format: 'article', hasShotList: false }));
+    expect(() => runNamedTool(s, 'set_shot_list', { pieceId: p.id, shots: [{ description: 'x' }] })).toThrow('has no Shot list tab');
+    expect(runNamedTool(s, 'create_content', { pieceId: p.id, blocks: [{ audio: 'Hi' }] }).change).toBeDefined();
+  });
 });

@@ -209,9 +209,16 @@ void app.whenReady().then(async () => {
     );
   }
 
+  // A running turn would outlive the app, so quitting waits a moment for it to stop and save its reply.
+  let stopping = false;
+  app.on('before-quit', (e) => {
+    if (stopping || !service.turnsRunning()) return;
+    stopping = true;
+    e.preventDefault();
+    void service.stopAllTurns().finally(() => app.quit());
+  });
+
   app.on('will-quit', () => {
-    // First, while the store is still open: a turn left running would outlive the app.
-    service.stopAllTurns();
     cancelAllCliLogins();
     disposeIpc();
     researchScheduler.close();

@@ -35,6 +35,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The one part that behaves differently here: starting the AI command-line tools.
+      - run: npx vitest run electron/main/platform.test.ts
       - name: Build Windows NSIS installer
         shell: bash
         run: |

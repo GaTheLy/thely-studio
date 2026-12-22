@@ -115,16 +115,23 @@ export function stopCli(child: ChildProcess, platform: NodeJS.Platform = process
   else child.kill('SIGTERM');
 }
 
-/** Runs a short CLI command to the end. `code` is null when it was stopped for taking too long. */
-export function runCli(bin: string, args: string[], opts: { env?: NodeJS.ProcessEnv; timeoutMs: number }): Promise<{ code: number | null; output: string }> {
+/** Runs a short CLI command to the end. `code` is null when it was stopped for taking too long. `output` is both streams together. */
+export function runCli(bin: string, args: string[], opts: { env?: NodeJS.ProcessEnv; timeoutMs: number }): Promise<{ code: number | null; stdout: string; output: string }> {
   return new Promise((resolve, reject) => {
     const child = startCli(bin, args, { env: opts.env });
-    const timer = setTimeout(() => stopCli(child), opts.timeoutMs);
+    const timer = setTimeout(() => {
+      stopCli(child);
+      // A program it started can keep these open, and then `close` would never come.
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+    }, opts.timeoutMs);
+    let stdout = '';
     let output = '';
     for (const stream of [child.stdout, child.stderr]) {
       stream?.setEncoding('utf8');
       stream?.on('data', (chunk: string) => {
         output += chunk;
+        if (stream === child.stdout) stdout += chunk;
       });
     }
     child.once('error', (err) => {
@@ -133,7 +140,7 @@ export function runCli(bin: string, args: string[], opts: { env?: NodeJS.Process
     });
     child.once('close', (code) => {
       clearTimeout(timer);
-      resolve({ code, output });
+      resolve({ code, stdout, output });
     });
   });
 }

@@ -16,7 +16,7 @@ const local = (ms: number) => {
 
 export async function chooseFolder(kind: 'video' | 'photo'): Promise<{ name: string; files: FootageFile[] } | null> {
   const picker = (globalThis as unknown as { showDirectoryPicker?: Picker }).showDirectoryPicker;
-  if (!picker) throw new Error("This browser can't open folders. Use Chrome or Edge for the demo. On your Mac, CDE uses the normal folder picker.");
+  if (!picker) throw new Error("This browser can't open folders. Use Chrome or Edge for the demo. On your Mac, TheLy uses the normal folder picker.");
   let dir: DirHandle;
   try {
     dir = await picker({ id: `cde-${kind}`, mode: 'read', startIn: kind === 'photo' ? 'pictures' : 'videos' });

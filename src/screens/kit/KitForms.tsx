@@ -28,7 +28,7 @@ export function KitForms() {
         <div className="grid max-w-ideas grid-cols-2 gap-4">
           <Field label="Studio name"><Input placeholder="Mira's studio" /></Field>
           <Field label="Weekly hours" hint="Starting guess, adjusts after your first 3 pieces"><Input defaultValue="17" inputMode="numeric" /></Field>
-          <Field label="Footage folder"><Input disabled value="~/Movies/CDE" readOnly /></Field>
+          <Field label="Footage folder"><Input disabled value="~/Movies/TheLy" readOnly /></Field>
           <Field label="Format">
             <Select defaultValue="short">
               <option value="long-video">Long video</option>

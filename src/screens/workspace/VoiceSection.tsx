@@ -149,7 +149,7 @@ export function VoiceSection({ settings }: { settings: Settings }) {
 
       <Section title={`Voice references (${refs.length}/${MAX_REFERENCES})`}>
         <Text variant="caption" tone="muted">
-          Attach 1–3 past scripts, captions, or YouTube/CapCut subtitle files (.txt, .md, .srt, .vtt, .docx, .rtf). CDE extracts your spoken words so the agent matches your real cadence.
+          Attach 1–3 past scripts, captions, or YouTube/CapCut subtitle files (.txt, .md, .srt, .vtt, .docx, .rtf). TheLy extracts your spoken words so the agent matches your real cadence.
         </Text>
         {refs.length > 0 && (
           <ListGroup>

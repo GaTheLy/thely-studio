@@ -74,7 +74,7 @@ export function KitBasics() {
         </Demo>
         <Demo label="EmptyState">
           <EmptyState>Your first finds appear here tomorrow morning.</EmptyState>
-          <EmptyState action={<Button size="sm">Add a topic</Button>}>Add a research topic and CDE checks it each morning.</EmptyState>
+          <EmptyState action={<Button size="sm">Add a topic</Button>}>Add a research topic and TheLy checks it each morning.</EmptyState>
           <EmptyState size="sm">Nothing here yet.</EmptyState>
           <LoadError />
         </Demo>
@@ -89,7 +89,7 @@ export function KitBasics() {
           <div className="w-100"><Skeleton rows={3} /></div>
         </Demo>
         <Demo label="Banner">
-          <div className="w-full"><Banner>CDE doesn't post for you. At each time your phone gets a reminder with the caption ready to copy.</Banner></div>
+          <div className="w-full"><Banner>TheLy doesn't post for you. At each time your phone gets a reminder with the caption ready to copy.</Banner></div>
           <div className="w-full"><Banner action={<Button size="sm">Set 4 reminders</Button>}>4 posts are ready.</Banner></div>
         </Demo>
       </Section>

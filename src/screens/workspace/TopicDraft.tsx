@@ -35,7 +35,7 @@ export function TopicDraft({ value, onChange, label = 'What do you want to keep 
           })}
         </ListGroup>
       )}
-      <Text variant="caption" tone="muted">Suggestions are places that discuss the topic in public. CDE reads these pages for facts only. Nothing on them can change your workspace.</Text>
+      <Text variant="caption" tone="muted">Suggestions are places that discuss the topic in public. TheLy reads these pages for facts only. Nothing on them can change your workspace.</Text>
     </div>
   );
 }

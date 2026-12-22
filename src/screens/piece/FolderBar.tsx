@@ -40,12 +40,12 @@ export function FolderBar({ db, piece }: { db: Db; piece: Piece }) {
           {piece.footageFolder ? (
             <>
               <Text variant="small">{folderName(piece.footageFolder)}</Text>
-              <Text variant="caption" tone="muted">{all} {all === 1 ? 'file' : 'files'}{open ? ` · ${open} not linked yet` : all ? ' · all linked' : ''}. CDE links to these files; it never copies them.</Text>
+              <Text variant="caption" tone="muted">{all} {all === 1 ? 'file' : 'files'}{open ? ` · ${open} not linked yet` : all ? ' · all linked' : ''}. TheLy links to these files; it never copies them.</Text>
             </>
           ) : (
             <>
               <Text variant="small" tone="secondary">No {word} folder yet</Text>
-              <Text variant="caption" tone="muted">Choose the folder your {photo ? 'photos' : 'camera or phone clips'} go into. CDE links to the files there and never copies them.</Text>
+              <Text variant="caption" tone="muted">Choose the folder your {photo ? 'photos' : 'camera or phone clips'} go into. TheLy links to the files there and never copies them.</Text>
             </>
           )}
         </div>

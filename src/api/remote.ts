@@ -81,7 +81,7 @@ export function createRemoteApi(baseUrl = ''): CdeApi {
       body: JSON.stringify({ method, args }),
     });
     if (res.status === 401) {
-      throw new Error('This phone is no longer paired. Scan a fresh QR code in CDE on your Mac.');
+      throw new Error('This phone is no longer paired. Scan a fresh QR code in TheLy on your Mac.');
     }
     let json: { ok?: boolean; value?: unknown; error?: string } | null = null;
     try {

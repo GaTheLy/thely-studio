@@ -37,7 +37,7 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
       properties: {
         title: { type: 'string' },
         source: { type: 'string' },
-        why: { type: 'string', description: 'Why this fits the creator (grounded in data CDE has).' },
+        why: { type: 'string', description: 'Why this fits the creator (grounded in data TheLy has).' },
         url: { type: 'string' },
         topicId: { type: 'string' },
       },
@@ -292,7 +292,7 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   get_analytics: {
-    description: 'Read computed insights and recorded post results from CDE (read-only; only real data CDE has).',
+    description: 'Read computed insights and recorded post results from TheLy (read-only; only real data TheLy has).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -316,7 +316,7 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   update_strategy: {
-    description: 'Add content pillars, update guardrails, or refine the creator’s brand voice in Workspace > Content.',
+    description: 'Add content pillars, update guardrails, or refine the creator’s brand voice in Settings > Content.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -141,7 +141,7 @@ export function translateClaudeError(err: unknown, mode: AgentMode): string {
   if (/429|rate limit|overloaded/i.test(raw)) {
     return 'Claude is temporarily busy or rate-limited. Wait a moment and try again.';
   }
-  return raw || "Couldn't reach Claude Code. Check Workspace > Setup.";
+  return raw || "Couldn't reach Claude Code. Check Settings > Setup.";
 }
 
 /** Claude Code can't open files here (its Read tool is off), so a picture travels inside the message. */
@@ -197,7 +197,7 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
         mode,
         executablePath: claudePath,
         detail: hasKey
-          ? 'Using ANTHROPIC_API_KEY from your environment. CDE never stores your key.'
+          ? 'Using ANTHROPIC_API_KEY from your environment. TheLy never stores your key.'
           : 'No ANTHROPIC_API_KEY found in your environment. Set it in your shell or switch to your Claude plan.',
       };
     }

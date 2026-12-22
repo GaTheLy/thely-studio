@@ -257,7 +257,7 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
   function serveRendererFile(reqPath: string, res: ServerResponse) {
     if (!opts.rendererDir || !existsSync(opts.rendererDir)) {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end('CDE phone UI is not built yet. Run npm run build:app.');
+      res.end('TheLy phone UI is not built yet. Run npm run build:app.');
       return;
     }
     if (reqPath.includes('\0')) {
@@ -328,12 +328,12 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
 
     // PWA manifest
     if (req.method === 'GET' && url.pathname === '/manifest.webmanifest') {
-      const studio = service.store.read().settings.studioName || 'CDE';
+      const studio = service.store.read().settings.studioName || 'TheLy';
       res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8' });
       res.end(
         JSON.stringify({
-          name: `${studio} — CDE`,
-          short_name: 'CDE',
+          name: `${studio} — TheLy`,
+          short_name: 'TheLy',
           start_url: '/#/m',
           display: 'standalone',
           background_color: '#fafaf9',
@@ -348,7 +348,7 @@ export function createPhoneCompanion(service: CdeService, opts: PhoneCompanionOp
       const code = url.searchParams.get('code') ?? '';
       if (!pendingCode || Date.now() > pendingCode.expiresAt || !code || !constantTimeEqual(code, pendingCode.code)) {
         res.writeHead(401, { 'content-type': 'text/html; charset=utf-8' });
-        res.end('<!doctype html><html><body style="font-family:-apple-system,sans-serif;padding:24px"><h2>Pairing code expired</h2><p>Press Pair phone in CDE on your Mac to get a fresh QR code.</p></body></html>');
+        res.end('<!doctype html><html><body style="font-family:-apple-system,sans-serif;padding:24px"><h2>Pairing code expired</h2><p>Press Pair phone in TheLy on your Mac to get a fresh QR code.</p></body></html>');
         return;
       }
 

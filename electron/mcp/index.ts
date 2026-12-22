@@ -16,11 +16,11 @@ export function loadApiConnection(apiInfoPath?: string): ApiConnection {
   const path =
     apiInfoPath ??
     process.env['CDE_API_INFO'] ??
-    join(homedir(), 'Library', 'Application Support', 'CDE', 'api.json');
+    join(homedir(), 'Library', 'Application Support', 'TheLy', 'api.json');
   const raw = readFileSync(path, 'utf8');
   const parsed = JSON.parse(raw) as Partial<ApiConnection>;
   if (typeof parsed.port !== 'number' || typeof parsed.token !== 'string') {
-    throw new Error(`Invalid CDE API info file at ${path}`);
+    throw new Error(`Invalid TheLy API info file at ${path}`);
   }
   return { port: parsed.port, token: parsed.token };
 }

@@ -333,7 +333,7 @@ export function translateAgyError(err: unknown): string {
   if (/429|rate limit|quota/i.test(raw)) {
     return 'Antigravity is temporarily rate-limited. Wait a moment and try again.';
   }
-  return raw || "Couldn't reach Antigravity. Check Workspace > Setup.";
+  return raw || "Couldn't reach Antigravity. Check Settings > Setup.";
 }
 
 export interface AntigravityProviderOptions {

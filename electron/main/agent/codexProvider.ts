@@ -152,7 +152,7 @@ export function translateCodexError(err: unknown): string {
   if (/429|rate limit|quota/i.test(raw)) {
     return 'Codex is temporarily rate-limited. Wait a moment and try again.';
   }
-  return raw || "Couldn't reach Codex. Check Workspace > Setup.";
+  return raw || "Couldn't reach Codex. Check Settings > Setup.";
 }
 
 export interface CodexProviderOptions {

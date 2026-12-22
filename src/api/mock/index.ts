@@ -412,8 +412,8 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
         signedIn: s.signedIn,
         mode: s.mode,
         detail: s.signedIn
-          ? 'You signed in through Claude Code itself. CDE never sees your login.'
-          : 'Signed out. Open Claude Code and sign in there; CDE picks it up.',
+          ? 'You signed in through Claude Code itself. TheLy never sees your login.'
+          : 'Signed out. Open Claude Code and sign in there; TheLy picks it up.',
       };
     }),
     getAllProviderStatuses: delayed(async (): Promise<Record<AgentProviderId, ProviderFullStatus>> => {

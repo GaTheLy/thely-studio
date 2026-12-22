@@ -47,9 +47,9 @@ export function draftCaptions(store: Store, pieceId: ID): { change?: AgentChange
 
 /**
  * propose_variations: thumbnail concepts on the YouTube post, each with its reason. They join the ones already
- * there, which the user may have written. Without `concepts` it uses general templates, for the demo's scripted agent.
+ * there, which the user may have written. Undefined when they are all there already. Without `concepts` it uses general templates, for the demo's scripted agent.
  */
-export function proposeThumbnails(store: Store, pieceId: ID, concepts?: { text: string; why: string }[]): AgentChange {
+export function proposeThumbnails(store: Store, pieceId: ID, concepts?: { text: string; why: string }[]): AgentChange | undefined {
   const db = store.read();
   const piece = db.pieces[pieceId];
   const yt = Object.values(db.outputs).find((o) => o.pieceId === pieceId && o.platform === 'youtube');
@@ -57,7 +57,7 @@ export function proposeThumbnails(store: Store, pieceId: ID, concepts?: { text: 
   const kept = yt.thumbnails ?? [];
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const fresh = (concepts ?? thumbnailIdeas(piece)).filter((c) => !kept.some((k) => same(k.text, c.text)));
-  if (!fresh.length) throw new Error('Those thumbnail concepts are already there.');
+  if (!fresh.length) return undefined;
   return must(
     store.write((tx) => tx.update('outputs', yt.id, { thumbnails: [...kept, ...fresh.map((t) => ({ id: newId('th'), ...t }))] }), {
       tool: 'propose_variations',
@@ -68,18 +68,20 @@ export function proposeThumbnails(store: Store, pieceId: ID, concepts?: { text: 
   );
 }
 
-/** propose_variations: title options to pick from. The current title stays, as the first option. */
+/** propose_variations: title options to pick from, added to the ones there. The current title stays too. */
 export function proposeTitles(store: Store, pieceId: ID, titles: string[]): AgentChange {
   const db = store.read();
   const posts = Object.values(db.outputs).filter((o) => o.pieceId === pieceId);
   const post = posts.find((o) => o.platform === 'youtube') ?? posts.find((o) => o.platform === 'linkedin');
   if (!post) throw new Error('Only YouTube and LinkedIn posts have title options. Use save_draft to write a title on another post.');
-  const options = [...new Set([post.title, ...titles].filter((t): t is string => !!t?.trim()))];
+  const kept = [...new Set([post.title, ...(post.titleOptions ?? [])].filter((t): t is string => !!t?.trim()))];
+  const fresh = [...new Set(titles)].filter((t) => !kept.includes(t));
+  if (!fresh.length) throw new Error('Those title options are already there.');
   return must(
-    store.write((tx) => tx.update('outputs', post.id, { titleOptions: options }), {
+    store.write((tx) => tx.update('outputs', post.id, { titleOptions: [...kept, ...fresh] }), {
       tool: 'propose_variations',
       summary: db.pieces[pieceId]?.title ?? post.label,
-      detail: `${titles.length} title ${titles.length === 1 ? 'option' : 'options'}`,
+      detail: `${fresh.length} title ${fresh.length === 1 ? 'option' : 'options'}`,
       target: { kind: 'output', id: post.id },
     }).change,
   );

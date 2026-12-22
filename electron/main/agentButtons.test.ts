@@ -61,6 +61,15 @@ describe('propose_variations', () => {
     expect(s.read().outputs[o.id]).toMatchObject({ title: 'Now', titleOptions: ['Now', 'A', 'B'] });
   });
 
+  it('adds to title options already there', () => {
+    const s = seeded();
+    const o = youtube(s);
+    s.write((tx) => tx.update('outputs', o.id, { title: 'Now', titleOptions: ['Now', 'Mine'] }));
+    const { change } = runNamedTool(s, 'propose_variations', { pieceId: o.pieceId, kind: 'titles', options: ['Mine', 'New'] });
+    expect(s.read().outputs[o.id]?.titleOptions).toEqual(['Now', 'Mine', 'New']);
+    expect(change?.detail).toBe('1 title option');
+  });
+
   it('asks which kind, instead of guessing hooks', () => {
     const s = seeded();
     const { pieceId } = youtube(s);
@@ -90,6 +99,31 @@ describe('Messages that start from a button', () => {
     expect(seen[0]?.prompt).toContain('sb-nt-04');
     expect(seen[0]?.prompt).toContain('suggest_edit');
     expect(texts().join()).not.toContain('in the demo');
+    service.close();
+  });
+
+  it('two comments sent quickly are answered one after the other', async () => {
+    const seen: string[] = [];
+    let running = 0;
+    const service = withAgent(async (req) => {
+      expect(++running).toBe(1);
+      await new Promise((r) => setTimeout(r, 20));
+      running--;
+      seen.push(req.prompt);
+      return { text: `Answer ${seen.length}`, changeIds: [] };
+    });
+    const block = service.store.read().scripts['piece-ai-tutors']?.blocks.find((b) => b.id === 'sb-nt-04');
+    await service.api.addComment('piece-ai-tutors', 'sb-nt-04', 'Second note');
+    const second = service.store.read().scripts['piece-ai-tutors']?.blocks.find((b) => b.id === 'sb-nt-04')?.comments?.at(-1);
+    await service.api.sendMessage('piece:piece-ai-tutors', 'Hello');
+    await service.api.sendComment('piece-ai-tutors', 'sb-nt-04', block?.comments?.[0]?.id ?? '');
+    await service.api.sendComment('piece-ai-tutors', 'sb-nt-04', second?.id ?? '');
+    await vi.waitFor(() => expect(seen).toHaveLength(3));
+    await vi.waitFor(() => {
+      const replies = Object.values(service.store.read().messages).filter((m) => m.text.startsWith('Answer'));
+      expect(replies).toHaveLength(3);
+    });
+    expect(seen[2]).toContain('Second note');
     service.close();
   });
 

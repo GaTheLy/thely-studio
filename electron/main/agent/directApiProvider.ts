@@ -28,8 +28,9 @@ function buildSessionTurns(
   currentPrompt: string,
 ): SessionTurn[] {
   const all = Object.values(store.read().messages)
-    .filter((m) => m.thread === thread && !m.failedPrompt && m.text.trim().length > 0)
-    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+    .filter((m) => m.thread === thread && !m.failedPrompt && !m.waiting && m.text.trim().length > 0)
+    // Times are to the minute. Messages in the same minute keep the order they were saved in.
+    .sort((a, b) => a.at.localeCompare(b.at));
 
   // `sendMessage` persists the current user prompt before calling runTurn; drop that trailing copy so we don't duplicate it.
   const trimmedPrompt = currentPrompt.trim();
@@ -178,6 +179,8 @@ async function runToolLoop(opts: {
   let cached = 0;
   let text = '';
   let ranTool = false;
+  const agentMessages = () => Object.values(store.read().messages).filter((m) => m.thread === req.thread && m.role === 'agent').length;
+  const messagesBefore = agentMessages();
   const end = (note?: string): AgentTurnResult => ({
     text: [text, note].filter(Boolean).join('\n\n') || (ranTool ? 'Done.' : 'No reply received.'),
     changeIds,
@@ -212,8 +215,8 @@ async function runToolLoop(opts: {
     }
     return end();
   } catch (err) {
-    // A failed turn offers Retry, which would save everything a second time. Keep what's done and say why it stopped.
-    if (changeIds.length === 0) throw err;
+    // A failed turn offers Retry, which would save everything (or post a card) a second time. Keep what's done and say why it stopped.
+    if (changeIds.length === 0 && agentMessages() === messagesBefore) throw err;
     return end(signal.aborted ? 'Stopped.' : `I stopped partway: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
@@ -344,7 +347,9 @@ export function createDirectApiProvider(opts: {
     };
 
     try {
-      const model = req.model && req.model !== 'default' ? req.model : DIRECT_API_MODELS[opts.provider];
+      // Gemini 2.x is retired, but someone may have picked it before.
+      const picked = req.model && req.model !== 'default' && !/^gemini-2\./i.test(req.model) ? req.model : undefined;
+      const model = picked ?? DIRECT_API_MODELS[opts.provider];
       const adapter = ADAPTERS[opts.provider]({
         apiKey,
         model,

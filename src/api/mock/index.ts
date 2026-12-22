@@ -98,8 +98,9 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
   };
 
   type RealRunner = NonNullable<ReturnType<NonNullable<MockOptions['getRealAgentRunner']>>>;
-  /** Runs one turn of the real AI and saves its reply. Every button and message that reaches the AI goes through here. */
-  const runRealTurn = async (runner: RealRunner, thread: string, prompt: string, turn: { image?: string; label?: string } = {}) => {
+  /** The turn running now in each thread. */
+  const runningTurn = new Map<string, Promise<void>>();
+  const doRealTurn = async (runner: RealRunner, thread: string, prompt: string, turn: { image?: string; label?: string } = {}) => {
     const { image, label = 'Thinking…' } = turn;
     const turnId = (activeTurn.get(thread) ?? 0) + 1;
     activeTurn.set(thread, turnId);
@@ -155,6 +156,19 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
     }
   };
 
+  /**
+   * Runs one turn of the real AI and saves its reply. Every button and message that reaches the AI goes through
+   * here. It replaces a turn already running in that thread.
+   */
+  const runRealTurn = (...args: Parameters<typeof doRealTurn>): Promise<void> => {
+    const thread = args[1];
+    const turn = doRealTurn(...args).finally(() => {
+      if (runningTurn.get(thread) === turn) runningTurn.delete(thread);
+    });
+    runningTurn.set(thread, turn);
+    return turn;
+  };
+
   /** Answers messages sent while the Mac slept, oldest first. */
   const answerWaiting = async () => {
     const waiting = Object.values(store.read().messages).filter((m) => m.waiting).sort((a, b) => a.at.localeCompare(b.at));
@@ -203,23 +217,35 @@ export function createMockApi(opts: MockOptions = {}): CdeApi {
       const block = store.read().scripts[pieceId]?.blocks.find((b) => b.id === blockId);
       const comment = block?.comments?.find((c) => c.id === commentId);
       if (!block || !comment) throw new Error('That comment is gone.');
+      const thread = `piece:${pieceId}`;
+      const post = () =>
+        store.write((tx) => {
+          const id = newId('msg');
+          tx.put('messages', id, { id, thread, role: 'user', text: `On "${block.audio}": ${comment.text}`, changeIds: [], at: getNow() });
+        });
       store.write((tx) => {
-        tx.put('scripts', pieceId, { ...(tx.must('scripts', pieceId)), blocks: tx.must('scripts', pieceId).blocks.map((b) => (b.id === blockId ? { ...b, comments: b.comments?.map((c) => (c.id === commentId ? { ...c, sentToAgent: true } : c)) } : b)) });
-        const id = newId('msg');
-        tx.put('messages', id, { id, thread: `piece:${pieceId}`, role: 'user', text: `On "${block.audio}": ${comment.text}`, changeIds: [], at: getNow() });
+        const script = tx.must('scripts', pieceId);
+        tx.put('scripts', pieceId, { ...script, blocks: script.blocks.map((b) => (b.id === blockId ? { ...b, comments: b.comments?.map((c) => (c.id === commentId ? { ...c, sentToAgent: true } : c)) } : b)) });
       });
       const runner = opts.getRealAgentRunner?.();
       if (!runner) {
+        post();
         void agent.comment(pieceId, blockId, commentId);
         return;
       }
-      const about = comment.lines?.length ? comment.lines : [blockId];
-      const lines = (store.read().scripts[pieceId]?.blocks ?? []).filter((b) => about.includes(b.id)).map((b) => `- [${b.id}] ${b.audio}`);
-      void runRealTurn(
-        runner,
-        `piece:${pieceId}`,
-        `I left a note on my script (pieceId ${pieceId}).\nThe note: "${comment.text}"\nIt is about:\n${lines.join('\n')}\n\nIf it asks for a change, use suggest_edit on those lines only. If it asks a question, answer it. If you can't tell what I want, change nothing and ask.`,
-      );
+      void (async () => {
+        // Several comments can be sent while the AI works. Each gets its turn, so none cuts another off.
+        // The wait stays in this function: a helper would resolve a tick later, and two comments could start at once.
+        for (let turn = runningTurn.get(thread); turn; turn = runningTurn.get(thread)) await turn;
+        const about = comment.lines?.length ? comment.lines : [blockId];
+        const lines = (store.read().scripts[pieceId]?.blocks ?? []).filter((b) => about.includes(b.id)).map((b) => `- [${b.id}] ${b.audio}`);
+        post();
+        await runRealTurn(
+          runner,
+          thread,
+          `I left a note on my script (pieceId ${pieceId}).\nThe note: "${comment.text}"\nIt is about:\n${lines.join('\n')}\n\nIf it asks for a change, use suggest_edit on those lines only. If it asks a question, answer it. If you can't tell what I want, change nothing and ask.`,
+        );
+      })();
     }),
     makeShotList: delayed((pieceId: string) => {
       const { change } = setShotList(store, pieceId);

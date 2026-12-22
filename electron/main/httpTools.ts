@@ -608,6 +608,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       if (variations.length === 0) throw new Error('propose_variations needs options: [{ text }].');
       if (body.kind === 'thumbnails') {
         const change = proposeThumbnails(store, pieceId, variations);
+        if (!change) throw new Error('Those thumbnail concepts are already there.');
         announce(`piece:${pieceId}`, 'Added thumbnail concepts on the YouTube post.', change);
         return { change };
       }

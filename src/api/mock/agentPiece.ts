@@ -46,7 +46,8 @@ export async function replyPiece(ctx: IdeasCtx, thread: string, text: string) {
   }
   if (/thumbnail/i.test(text)) {
     const change = proposeThumbnails(ctx.store, pieceId);
-    return ctx.say(thread, "Three thumbnail concepts are in the Publish kit, with why each might work. That's general advice; I have no numbers on your thumbnails.", [change.id]);
+    if (!change) return ctx.say(thread, 'My thumbnail concepts are already in the Publish kit. You can edit them there, or add your own.');
+    return ctx.say(thread, "Thumbnail concepts are in the Publish kit, with why each might work. That's general advice; I have no numbers on your thumbnails.", [change.id]);
   }
   if (/caption/i.test(text)) {
     const r = draftCaptions(ctx.store, pieceId);

@@ -223,13 +223,7 @@ export function geminiAdapter({ apiKey, model, system, turns, tools, effort, ima
   }));
   if (image) contents.at(-1)?.parts.unshift({ inlineData: { mimeType: image.mediaType, data: image.base64 } });
 
-  const thinkingConfig = !effort
-    ? undefined
-    : /gemini-2\.5/i.test(model)
-      ? { thinkingBudget: effort === 'low' ? 0 : effort === 'high' ? 8192 : 2048 }
-      : /gemini-[3-9]/i.test(model)
-        ? { thinkingLevel: effort }
-        : undefined;
+  const thinkingConfig = effort && /gemini-[3-9]/i.test(model) ? { thinkingLevel: effort } : undefined;
 
   return {
     async step(wrapUp) {

@@ -131,4 +131,27 @@ describe('API key mode: what we send, and how a turn ends', () => {
     expect(ok(result).changeIds).toHaveLength(1);
     expect(ok(result).text).toContain(words);
   });
+
+  it('does not offer to run a turn again after it posted a card', async () => {
+    const pitch = { content: [{ type: 'tool_use', id: 't', name: 'suggest_ideas', input: { pitches: [{ title: 'A', angle: 'b' }] } }], stop_reason: 'tool_use' };
+    const { result } = await turn('claude', [pitch, async () => json({ error: { message: 'Overloaded' } }, 529)]);
+    expect(ok(result).text).toContain('Overloaded');
+  });
+
+  it('sends the chat in the order it happened, without messages still waiting', async () => {
+    const at = '2026-12-12T10:00';
+    store.write((tx) => {
+      tx.put('messages', 'z', { id: 'z', thread: 'ideas', role: 'user', text: 'Question', changeIds: [], at });
+      tx.put('messages', 'a', { id: 'a', thread: 'ideas', role: 'agent', text: 'Answer', changeIds: [], at });
+      tx.put('messages', 'w', { id: 'w', thread: 'ideas', role: 'user', text: 'Later', changeIds: [], at, waiting: true });
+    });
+    const { sent } = await turn('claude', [claudeText]);
+    const texts = (sent[0]?.body.messages as { content: string | { text: string }[] }[]).map((m) => (typeof m.content === 'string' ? m.content : m.content[0]?.text));
+    expect(texts.slice(-3)).toEqual(['Question', 'Answer', 'Hi']);
+  });
+
+  it('Gemini: a saved choice of a retired model uses the default instead', async () => {
+    const { sent } = await turn('antigravity', [{ candidates: [] }], { model: 'gemini-2.0-flash' });
+    expect(sent[0]?.url).toContain('gemini-3.8-flash');
+  });
 });

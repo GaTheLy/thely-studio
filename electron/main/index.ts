@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
 import { createAntigravityProvider } from './agent/antigravityProvider';
+import { cancelAllCliLogins } from './agent/cliAuth';
 import { createClaudeProvider } from './agent/claudeProvider';
 import { createCodexProvider } from './agent/codexProvider';
 import { createDirectApiProvider } from './agent/directApiProvider';
@@ -209,6 +210,9 @@ void app.whenReady().then(async () => {
   }
 
   app.on('will-quit', () => {
+    // First, while the store is still open: a turn left running would outlive the app.
+    service.stopAllTurns();
+    cancelAllCliLogins();
     disposeIpc();
     researchScheduler.close();
     void phoneCompanion.close();

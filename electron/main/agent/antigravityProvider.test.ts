@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildAgyArgs, parseAgyEventLine, translateAgyError, writeAgyMcpPlugin } from './antigravityProvider';
+import { buildAgyArgs, buildAgyEnv, parseAgyEventLine, translateAgyError, writeAgyMcpPlugin } from './antigravityProvider';
 
 describe('P3b.3 Google AntigravityProvider', () => {
   it('builds sandboxed agy args and writes a workspace-scoped cde-mcp plugin', () => {
@@ -27,7 +27,6 @@ describe('P3b.3 Google AntigravityProvider', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cde-agy-test-'));
     try {
       writeAgyMcpPlugin(dir, {
-        thread: 'ideas',
         apiInfoPath: '/tmp/api.json',
         mcpScriptPath: '/app/out/main/mcp.mjs',
       });
@@ -39,7 +38,9 @@ describe('P3b.3 Google AntigravityProvider', () => {
       expect(mcp.mcpServers.cde.command).toBe(process.execPath);
       expect(mcp.mcpServers.cde.args).toEqual(['/app/out/main/mcp.mjs']);
       expect(mcp.mcpServers.cde.env['ELECTRON_RUN_AS_NODE']).toBe('1');
-      expect(mcp.mcpServers.cde.env['CDE_THREAD']).toBe('ideas');
+      // Every thread shares this file, so the thread comes from the environment instead.
+      expect(mcp.mcpServers.cde.env).not.toHaveProperty('CDE_THREAD');
+      expect(buildAgyEnv({}, 'ideas')['CDE_THREAD']).toBe('ideas');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

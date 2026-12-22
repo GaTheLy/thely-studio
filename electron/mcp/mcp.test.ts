@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe('P3.2 cde-mcp stdio MCP server', () => {
-  it('lists all 17 CDE tools, executes reschedule via api.json, and records a receipt with Undo', async () => {
+  it('lists every tool but make_pieces, executes reschedule via api.json, and records a receipt with Undo', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cde-mcp-'));
     tempDirs.push(dir);
     const apiInfoPath = join(dir, 'api.json');
@@ -39,7 +39,7 @@ describe('P3.2 cde-mcp stdio MCP server', () => {
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
     const listed = await client.listTools();
-    expect(listed.tools.map((t) => t.name)).toEqual([...AGENT_TOOLS]);
+    expect(listed.tools.map((t) => t.name)).toEqual(AGENT_TOOLS.filter((t) => t !== 'make_pieces'));
 
     const target = Object.values(store.read().outputs).find((o) => o.scheduledAt && o.status !== 'posted');
     expect(target).toBeDefined();

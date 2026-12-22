@@ -75,6 +75,11 @@ export function canMoveStage(piece: Piece, to: Stage): boolean {
 }
 
 export const tabOpen = (piece: Piece, tab: PieceTab) => rank(TAB_OPENS[tab]) <= rank(piece.stage);
+/** Why the agent can't write to this tab yet, in words it can pass on. Undefined when the tab is open. */
+export const tabLocked = (piece: Piece, tab: PieceTab): string | undefined =>
+  tabOpen(piece, tab)
+    ? undefined
+    : `The ${TAB_NAMES[tab]} tab opens at ${STAGE_NAMES[TAB_OPENS[tab]]}, and "${piece.title}" is in ${STAGE_NAMES[piece.stage]}. Nothing was saved. Tell the creator; they can move the piece forward.`;
 export const openTabs = (piece: Piece) => pieceTabs(piece).filter((t) => tabOpen(piece, t));
 
 /** The tab a board card opens on: the newest one its stage opened. */

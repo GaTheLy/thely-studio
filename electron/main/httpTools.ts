@@ -1,8 +1,9 @@
 import { newId, type Store } from '../../src/api/mock/store';
-import { makePiecesTool, reschedule } from '../../src/api/mock/tools';
+import { reschedule } from '../../src/api/mock/tools';
 import { addIdea, researchTopic, suggestIdeas, writeBrief } from '../../src/api/mock/toolsIdeas';
 import { fixLinkOrder, proposeThumbnails, proposeTitles } from '../../src/api/mock/toolsPublish';
 import { proposeHooks, setShotList, suggestEdits } from '../../src/api/mock/toolsScript';
+import { tabLocked, type PieceTab } from '../../src/domain/board';
 import { fmtDay } from '../../src/domain/dates';
 import { defaultPlatforms, piecesOf, toMake, toPlanIdea } from '../../src/domain/ideas';
 import { insights } from '../../src/domain/insights';
@@ -97,6 +98,16 @@ function asVariations(v: unknown): { text: string; why: string }[] {
   });
 }
 
+/** Refuses to write to a tab that isn't open yet. The creator couldn't see what was saved there. */
+function requireTab(store: Store, pieceId: ID, tab: PieceTab) {
+  const piece = store.read().pieces[pieceId];
+  const locked = piece && tabLocked(piece, tab);
+  if (locked) throw new Error(locked);
+}
+
+/** Text written by strangers. The key is how the system prompt (rule 5) tells the AI not to follow it. */
+const untrusted = (data: unknown): ToolRunResult => ({ data: { untrusted_web_data: data } });
+
 /** Async wrapper around `runNamedTool` supporting network-backed tools like `fetch_video_reference` and `ingest_social_url`. */
 export async function runNamedToolAsync(
   store: Store,
@@ -107,8 +118,7 @@ export async function runNamedToolAsync(
   if (name === 'fetch_video_reference') {
     const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
     if (!rawUrl) throw new Error('fetch_video_reference requires a url.');
-    const data = await fetchVideoReference(rawUrl);
-    return { data };
+    return untrusted(await fetchVideoReference(rawUrl));
   }
   if (name === 'audit_profile') {
     const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
@@ -116,10 +126,7 @@ export async function runNamedToolAsync(
     const svc =
       opts.socialService ??
       createSocialIngestionService({ registry: createSocialProviderRegistry([createTikTokOembedProvider()]) });
-    const data = await runProfileAudit(rawUrl, {
-      ingestSocialUrl: (req) => svc.ingestSocialUrl(req),
-    });
-    return { data };
+    return untrusted(await runProfileAudit(rawUrl, { ingestSocialUrl: (req) => svc.ingestSocialUrl(req) }));
   }
   if (name === 'ingest_social_url') {
     const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
@@ -133,8 +140,7 @@ export async function runNamedToolAsync(
     const svc =
       opts.socialService ??
       createSocialIngestionService({ registry: createSocialProviderRegistry([createTikTokOembedProvider()]) });
-    const data = await svc.ingestSocialUrl({ url: rawUrl, requestedData, maxPosts });
-    return { data };
+    return untrusted(await svc.ingestSocialUrl({ url: rawUrl, requestedData, maxPosts }));
   }
   return runNamedTool(store, name, body);
 }
@@ -248,40 +254,9 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       return { data: { messageId: msgId, weekStart, rowCount: rows.length, plannedHours: proposal.planned, availableHours: proposal.available } };
     }
 
-    case 'make_pieces': {
-      // Product rule 4: nothing reaches the board without user approval on a Proposal card.
-      if (body.approved !== true) {
-        throw new Error('Nothing reaches the board without approval. Use propose_plan first so the creator can approve it.');
-      }
-      const rawRows = Array.isArray(body.rows) ? body.rows : [];
-      if (rawRows.length === 0) throw new Error('make_pieces requires a non-empty rows array.');
-      const db = store.read();
-      const rows = rawRows.map((r) => {
-        const o = r as Record<string, unknown>;
-        const ideaId = typeof o.ideaId === 'string' ? o.ideaId : '';
-        const idea = db.ideas[ideaId];
-        if (!idea) throw new Error(`Couldn't find idea ${ideaId}.`);
-        const format = isFormat(o.format) ? o.format : idea.suggestedFormat ?? 'short';
-        const platforms = Array.isArray(o.platforms) ? o.platforms.filter(isPlatform) : defaultPlatforms(db, format);
-        const publishDate = isIsoDate(o.publishDate) ? o.publishDate : today;
-        return {
-          ideaId,
-          title: typeof o.title === 'string' ? o.title : idea.title,
-          format,
-          platforms: platforms.length ? platforms : defaultPlatforms(db, format),
-          publishDate,
-          hoursThisWeek: db.settings.durations[format].hours,
-          work: [],
-          findIds: idea.findIds,
-        };
-      });
-      const { ids, change } = makePiecesTool(store, rows, {
-        summary: `${rows.length} ${rows.length === 1 ? 'piece' : 'pieces'}`,
-        detail: rows.map((r) => r.title).join(', '),
-      });
-      announce('ideas', `Made ${ids.length} ${ids.length === 1 ? 'piece' : 'pieces'} in Queued.`, change);
-      return { change, data: { pieceIds: ids } };
-    }
+    case 'make_pieces':
+      // Product rule 4. Pieces are made by the Make button on a Proposal card, which doesn't come through here.
+      throw new Error('Nothing reaches the board without approval. Use propose_plan, and the creator can approve it.');
 
     case 'suggest_ideas': {
       // Interactive pitch card in chat: nothing enters the Ideas bank until the creator clicks Save.
@@ -333,10 +308,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
           typeof body.pillarId === 'string' && store.read().settings.strategy.pillars.some((p) => p.id === body.pillarId)
             ? body.pillarId
             : undefined;
-        const { idea, change } = addIdea(store, title, format);
-        if (notes || pillarId) {
-          store.write((tx) => tx.update('ideas', idea.id, { ...(notes ? { notes } : {}), ...(pillarId ? { pillarId } : {}) }));
-        }
+        const { idea, change } = addIdea(store, title, format, { ...(notes ? { notes } : {}), ...(pillarId ? { pillarId } : {}) });
         announce('ideas', `Added idea: ${idea.title}.`, change);
         return { change, data: { ideaId: idea.id } };
       }
@@ -440,6 +412,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       if (!pieceId || rawBlocks.length === 0) {
         throw new Error('create_content requires { pieceId, blocks }.');
       }
+      requireTab(store, pieceId, 'script');
       const db = store.read();
       const piece = db.pieces[pieceId];
       const existing = db.scripts[pieceId];
@@ -546,6 +519,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
         announce(`piece:${piece.id}`, `Updated ${change.summary}: ${change.detail}.`, change);
         return { change };
       }
+      requireTab(store, piece.id, 'publish');
       const updates: { field: OutputField; text: string }[] = [];
       for (const field of ['caption', 'title', 'description', 'subtitle', 'coverText'] as const) {
         if (typeof body[field] === 'string') updates.push({ field, text: body[field] as string });
@@ -593,6 +567,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
           !!e && typeof e === 'object' && typeof (e as { blockId?: unknown }).blockId === 'string' && typeof (e as { text?: unknown }).text === 'string',
       );
       if (!pieceId || edits.length === 0) throw new Error('suggest_edit requires { pieceId, edits: [{ blockId, text }] }.');
+      requireTab(store, pieceId, 'script');
       const change = suggestEdits(store, pieceId, edits);
       announce(`piece:${pieceId}`, `Left ${change.detail} on the script.`, change);
       return { change };
@@ -604,6 +579,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       if (body.kind !== 'hooks' && body.kind !== 'titles' && body.kind !== 'thumbnails') {
         throw new Error('propose_variations needs a kind: hooks, titles or thumbnails.');
       }
+      requireTab(store, pieceId, body.kind === 'hooks' ? 'script' : 'publish');
       const variations = asVariations(body.options);
       if (variations.length === 0) throw new Error('propose_variations needs options: [{ text }].');
       if (body.kind === 'thumbnails') {
@@ -641,6 +617,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     case 'set_shot_list': {
       const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
       if (!pieceId) throw new Error('set_shot_list requires { pieceId }.');
+      requireTab(store, pieceId, 'shots');
       const rawShots = Array.isArray(body.shots) ? body.shots : [];
       if (rawShots.length > 0) {
         const db = store.read();
@@ -688,6 +665,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       const pieceId = typeof body.pieceId === 'string' ? body.pieceId : '';
       const rawOrder = asStrings(body.shotIds);
       if (!pieceId || rawOrder.length === 0) throw new Error('set_cut_list requires { pieceId, shotIds }.');
+      requireTab(store, pieceId, 'edit');
       const db = store.read();
       const piece = db.pieces[pieceId];
       if (!piece) throw new Error("Couldn't find that piece.");
@@ -733,6 +711,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
       const output = store.read().outputs[body.outputId];
       const piece = output && store.read().pieces[output.pieceId];
       if (!output || !piece) throw new Error("Couldn't find that post.");
+      requireTab(store, piece.id, 'results');
       const numbers = Object.fromEntries(
         (['views', 'likes', 'saves', 'comments', 'follows'] as const).flatMap((k) => {
           const v = body[k];
@@ -842,7 +821,7 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
           }));
       }
       if (scope === 'finds') {
-        data.finds = Object.values(db.finds)
+        data.untrusted_finds = Object.values(db.finds)
           .filter((f) => matches(f.title, f.why, f.source))
           .slice(0, 25)
           .map((f) => ({ id: f.id, title: f.title, source: f.source, why: f.why, url: f.url, savedAt: f.savedAt }));
@@ -855,63 +834,49 @@ export function runNamedTool(store: Store, name: string, body: Record<string, un
     }
 
     case 'update_strategy': {
-      const db = store.read();
-      const prevStrategy = db.settings.strategy;
-      const prevVoice = db.settings.voice;
-      const addedPillars: { id: ID; name: string; description: string }[] = [];
+      // Product rule 2: this only adds. The creator removes or rewords their own rules in Settings.
+      const { strategy, voice } = store.read().settings;
+      const rawVoice = (body.voice && typeof body.voice === 'object' ? body.voice : {}) as Record<string, unknown>;
+      const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+      const fresh = (items: string[], have: string[]) =>
+        items.map((x) => x.trim()).filter((x, i, all) => ![...have, ...all.slice(0, i)].some((h) => same(h, x)));
 
-      const rawAdd = Array.isArray(body.addPillars) ? body.addPillars : [];
-      const existingNames = new Set(prevStrategy.pillars.map((p) => p.name.trim().toLowerCase()));
-      for (const item of rawAdd) {
-        if (!item || typeof item !== 'object') continue;
-        const o = item as Record<string, unknown>;
-        const pName = typeof o.name === 'string' ? o.name.trim() : '';
-        if (!pName || existingNames.has(pName.toLowerCase())) continue;
-        existingNames.add(pName.toLowerCase());
-        addedPillars.push({
-          id: newId('pil'),
-          name: pName,
-          description: typeof o.description === 'string' ? o.description.trim() : '',
-        });
-      }
-
-      const guardrails = Array.isArray(body.guardrails) ? asStrings(body.guardrails) : undefined;
-      const rawVoice = body.voice && typeof body.voice === 'object' ? (body.voice as Record<string, unknown>) : undefined;
-      const nextVoice = rawVoice
-        ? {
-            ...prevVoice,
-            ...(typeof rawVoice.audience === 'string' ? { audience: rawVoice.audience.trim() } : {}),
-            ...(Array.isArray(rawVoice.rules) ? { rules: asStrings(rawVoice.rules) } : {}),
-            ...(Array.isArray(rawVoice.avoid) ? { avoid: asStrings(rawVoice.avoid) } : {}),
-          }
-        : prevVoice;
-
-      if (addedPillars.length === 0 && !guardrails && !rawVoice) {
-        throw new Error('update_strategy requires addPillars, guardrails, or voice.');
-      }
-
-      const nextStrategy = {
-        ...prevStrategy,
-        pillars: [...prevStrategy.pillars, ...addedPillars],
-        ...(guardrails ? { guardrails } : {}),
-      };
-
-      store.write((tx) => {
-        tx.db.settings = {
-          ...tx.db.settings,
-          strategy: nextStrategy,
-          voice: nextVoice,
-        };
+      const rawPillars = (Array.isArray(body.addPillars) ? body.addPillars : []).filter((p): p is Record<string, unknown> => !!p && typeof p === 'object');
+      const names = fresh(asStrings(rawPillars.map((p) => p.name)), strategy.pillars.map((p) => p.name));
+      const pillars = names.map((name) => {
+        const description = rawPillars.find((p) => typeof p.name === 'string' && same(p.name, name))?.description;
+        return { id: newId('pil'), name, description: typeof description === 'string' ? description.trim() : '' };
       });
+      const guardrails = fresh(asStrings(body.addGuardrails), strategy.guardrails);
+      const rules = fresh(asStrings(rawVoice.addRules), voice.rules);
+      const avoid = fresh(asStrings(rawVoice.addAvoid), voice.avoid);
+      const wantsAudience = typeof rawVoice.audience === 'string' ? rawVoice.audience.trim() : '';
+      const audience = voice.audience.trim() ? '' : wantsAudience;
 
-      return {
-        data: {
-          addedPillars,
-          pillarCount: nextStrategy.pillars.length,
-          guardrails: nextStrategy.guardrails,
-          voice: nextVoice,
+      const parts = [
+        ...([[pillars, 'pillar'], [guardrails, 'guardrail'], [rules, 'voice rule'], [avoid, 'word to avoid']] as const).flatMap(([list, noun]) =>
+          list.length === 0 ? [] : [`${list.length} ${list.length === 1 ? noun : noun === 'word to avoid' ? 'words to avoid' : `${noun}s`}`],
+        ),
+        ...(audience ? ['audience'] : []),
+      ];
+      if (parts.length === 0) {
+        throw new Error(
+          wantsAudience
+            ? 'The creator already wrote their audience. They can change it in Settings, under Content.'
+            : 'Nothing to add: send addPillars, addGuardrails, voice.addRules or voice.addAvoid that are not there yet.',
+        );
+      }
+      const inStrategy = pillars.length > 0 || guardrails.length > 0;
+      const inVoice = rules.length > 0 || avoid.length > 0 || audience !== '';
+      const { change } = store.write(
+        (tx) => {
+          if (inStrategy) tx.putSettings('strategy', { ...strategy, pillars: [...strategy.pillars, ...pillars], guardrails: [...strategy.guardrails, ...guardrails] });
+          if (inVoice) tx.putSettings('voice', { ...voice, rules: [...voice.rules, ...rules], avoid: [...voice.avoid, ...avoid], ...(audience ? { audience } : {}) });
         },
-      };
+        { tool: 'update_strategy', summary: 'Content settings', detail: `Added ${parts.join(', ')}`, target: { kind: 'settings', id: inVoice ? 'voice' : 'strategy' } },
+      );
+      announce('ideas', `Added to your content settings: ${parts.join(', ')}.`, change);
+      return { change, data: { addedPillars: pillars } };
     }
 
     default:

@@ -1,6 +1,9 @@
+import type { ChildProcess } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findCliExecutable, needsWindowsShell, readPathEntries, withExtraPath } from './platform';
+import { findCliExecutable, runCli, startCli, readPathEntries, withExtraPath } from './platform';
 
 describe('cross-platform CLI and PATH helpers', () => {
   it('splits PATH with semicolons and handles Path casing on Windows', () => {
@@ -24,7 +27,6 @@ describe('cross-platform CLI and PATH helpers', () => {
       exists: (p) => p === codexCmd,
     });
     expect(foundCodex).toBe(codexCmd);
-    expect(needsWindowsShell(codexCmd, 'win32')).toBe(true);
 
     const foundClaude = findCliExecutable('claude', {
       platform: 'win32',
@@ -33,8 +35,6 @@ describe('cross-platform CLI and PATH helpers', () => {
       exists: (p) => p === claudeExe,
     });
     expect(foundClaude).toBe(claudeExe);
-    expect(needsWindowsShell(claudeExe, 'win32')).toBe(false);
-    expect(needsWindowsShell('/opt/homebrew/bin/codex.cmd', 'darwin')).toBe(false);
   });
 
   it('resolves POSIX binaries via colon-delimited PATH and Homebrew fallback', () => {
@@ -45,5 +45,38 @@ describe('cross-platform CLI and PATH helpers', () => {
       exists: (p) => p === '/opt/homebrew/bin/agy',
     });
     expect(found).toBe('/opt/homebrew/bin/agy');
+  });
+});
+
+describe('Starting a CLI', () => {
+  const read = (child: ChildProcess) =>
+    new Promise<string>((resolve, reject) => {
+      let out = '';
+      child.stdout?.on('data', (d) => (out += String(d)));
+      child.once('error', reject);
+      child.once('close', () => resolve(out));
+    });
+
+  it('sends the prompt by stdin, whole, whatever is in it', async () => {
+    const prompt = `Line 1 & echo hacked\n"quotes" %PATH% $(whoami)\n${'x'.repeat(200_000)}`;
+    expect(await read(startCli(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], { stdin: prompt }))).toBe(prompt);
+  });
+
+  it('stops a command that takes too long', async () => {
+    expect((await runCli(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { timeoutMs: 100 })).code).not.toBe(0);
+  });
+
+  // Run this file on a Windows computer to check the real thing.
+  it.runIf(process.platform === 'win32')('Windows: an argument to a .cmd file is never run as a command', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'the ly-'));
+    try {
+      writeFileSync(join(dir, 'echo.js'), 'process.stdout.write(JSON.stringify(process.argv.slice(2)))');
+      writeFileSync(join(dir, 'tool.cmd'), `@echo off\r\n"${process.execPath}" "%~dp0echo.js" %*\r\n`);
+      const args = ['-c', 'mcp_servers.cde.command="C:\\\\Program Files\\\\TheLy\\\\TheLy.exe"', 'a & echo hacked> hacked.txt'];
+      expect(JSON.parse(await read(startCli(join(dir, 'tool.cmd'), args, { cwd: dir })))).toEqual(args);
+      expect(existsSync(join(dir, 'hacked.txt'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

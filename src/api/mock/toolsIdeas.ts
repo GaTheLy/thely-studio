@@ -63,9 +63,9 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
 }
 
 /** suggest_ideas for one idea the user asked for ("Add a desk tour video"). It lands in Ideas; nothing is made yet. */
-export function addIdea(store: Store, title: string, suggestedFormat: Format) {
+export function addIdea(store: Store, title: string, suggestedFormat: Format, extra: { notes?: string; pillarId?: ID } = {}) {
   const id = newId('idea');
-  const idea: Idea = { id, title, notes: '', suggestedFormat, listIds: [], findIds: [], brief: emptyBrief(), createdBy: 'agent', createdAt: store.now() };
+  const idea: Idea = { id, title, notes: '', suggestedFormat, listIds: [], findIds: [], brief: emptyBrief(), createdBy: 'agent', createdAt: store.now(), ...extra };
   const { change } = store.write((tx) => tx.put('ideas', id, idea), { tool: 'suggest_ideas', summary: '1 idea', detail: title, target: { kind: 'idea', id } });
   return { idea, change: must(change) };
 }

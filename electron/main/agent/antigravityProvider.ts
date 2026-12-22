@@ -1,13 +1,12 @@
-import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import type { AgentActivity, AgentStatus } from '../../../src/api/types';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
-import { findCliExecutable, needsWindowsShell, withExtraPath } from '../platform';
+import { findCliExecutable, runCli, startCli, stopCli, withExtraPath } from '../platform';
 import { activityForTool } from './activity';
+import { runCliTurn, type CliRun, type CliRunContext } from './cliTurn';
 import { buildSystemPrompt } from './context';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
@@ -15,8 +14,6 @@ import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from
 export function findAgyExecutable(env: NodeJS.ProcessEnv = process.env): string | undefined {
   return findCliExecutable('agy', { env });
 }
-
-const execFileAsync = promisify(execFile);
 
 export function hasAgyCredentials(home: string = homedir()): boolean {
   return (
@@ -29,12 +26,7 @@ export function hasAgyCredentials(home: string = homedir()): boolean {
 /** Runs official `agy login --status` (exits 0 when signed in, 1 otherwise). */
 async function checkAgyCliLoggedIn(agyPath: string): Promise<boolean> {
   try {
-    await execFileAsync(agyPath, ['login', '--status'], {
-      env: buildAgyEnv(),
-      timeout: 4_000,
-      shell: needsWindowsShell(agyPath),
-    });
-    return true;
+    return (await runCli(agyPath, ['login', '--status'], { env: buildAgyEnv(), timeoutMs: 4_000 })).code === 0;
   } catch {
     return false;
   }
@@ -51,10 +43,13 @@ export interface BuildAgyArgsParams {
  * Writes a workspace-scoped Antigravity plugin inside CDE's isolated agent-workspace
  * (`.agents/plugins/cde/`) so `agy` discovers the `cde` MCP server without modifying
  * the user's global `~/.gemini/config/mcp_config.json`.
+ *
+ * Every thread shares this file, so it can't say which thread a turn is for. `buildAgyEnv` does: agy passes its
+ * environment on to the tool server.
  */
 export function writeAgyMcpPlugin(
   workspaceDir: string,
-  params: { thread: string; apiInfoPath: string; mcpScriptPath: string },
+  params: { apiInfoPath: string; mcpScriptPath: string },
 ): void {
   const pluginDir = join(workspaceDir, '.agents', 'plugins', 'cde');
   mkdirSync(pluginDir, { recursive: true });
@@ -70,7 +65,6 @@ export function writeAgyMcpPlugin(
             env: {
               ELECTRON_RUN_AS_NODE: '1',
               CDE_API_INFO: params.apiInfoPath,
-              CDE_THREAD: params.thread,
               CDE_SILENT_RECEIPTS: '1',
             },
           },
@@ -107,8 +101,8 @@ export function buildAgyArgs(params: BuildAgyArgsParams): string[] {
   return args;
 }
 
-export function buildAgyEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return withExtraPath(baseEnv);
+export function buildAgyEnv(baseEnv: NodeJS.ProcessEnv = process.env, thread?: string): NodeJS.ProcessEnv {
+  return { ...withExtraPath(baseEnv), ...(thread ? { CDE_THREAD: thread } : {}) };
 }
 
 export interface ParsedAgyEvent {
@@ -380,25 +374,16 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
       throw new Error(translateAgyError(new Error('ENOENT')));
     }
 
-    const prev = running.get(req.thread);
-    if (prev) prev.abort();
-
-    const abortController = new AbortController();
-    running.set(req.thread, abortController);
     mkdirSync(opts.workspaceDir, { recursive: true });
-    req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
-
-    const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
-    const beforeMessageIds = new Set(Object.keys(opts.store.read().messages));
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
     const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
 
     const execute = (
       resumeSessionId: string | undefined,
-    ): Promise<{ text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number }> =>
+      { signal, saved }: CliRunContext,
+    ): Promise<CliRun> =>
       new Promise((resolve, reject) => {
         writeAgyMcpPlugin(opts.workspaceDir, {
-          thread: req.thread,
           apiInfoPath: opts.apiInfoPath,
           mcpScriptPath: opts.mcpScriptPath,
         });
@@ -409,15 +394,9 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
           effort: req.effort,
         });
 
-        const child = spawn(agyPath, args, {
-          cwd: opts.workspaceDir,
-          stdio: ['ignore', 'pipe', 'pipe'],
-          env: buildAgyEnv(),
-          shell: needsWindowsShell(agyPath),
-        });
-
-        const onAbort = () => child.kill('SIGTERM');
-        abortController.signal.addEventListener('abort', onAbort, { once: true });
+        const child = startCli(agyPath, args, { cwd: opts.workspaceDir, env: buildAgyEnv(process.env, req.thread) });
+        const onAbort = () => stopCli(child);
+        signal.addEventListener('abort', onAbort, { once: true });
 
         let buf = '';
         let stderr = '';
@@ -450,8 +429,8 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             ? { inputTokens: stepIn, outputTokens: stepOut, cachedInputTokens: stepCached }
             : { inputTokens: resultIn, outputTokens: resultOut, cachedInputTokens: resultCached };
 
-        child.stdout.setEncoding('utf8');
-        child.stdout.on('data', (chunk: string) => {
+        child.stdout?.setEncoding('utf8');
+        child.stdout?.on('data', (chunk: string) => {
           buf += chunk;
           const lines = buf.split('\n');
           buf = lines.pop() ?? '';
@@ -466,18 +445,18 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
           }
         });
 
-        child.stderr.setEncoding('utf8');
-        child.stderr.on('data', (chunk: string) => {
+        child.stderr?.setEncoding('utf8');
+        child.stderr?.on('data', (chunk: string) => {
           stderr += chunk;
         });
 
         child.once('error', (err) => {
-          abortController.signal.removeEventListener('abort', onAbort);
+          signal.removeEventListener('abort', onAbort);
           reject(err);
         });
 
         child.once('close', (code) => {
-          abortController.signal.removeEventListener('abort', onAbort);
+          signal.removeEventListener('abort', onAbort);
           if (buf.trim()) {
             const ev = parseAgyEventLine(buf);
             if (ev?.sessionId) opts.store.setAgentSession(req.thread, 'antigravity', ev.sessionId);
@@ -486,7 +465,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             if (ev?.error) streamError = ev.error;
           }
           const usage = resolveUsage();
-          if (abortController.signal.aborted) {
+          if (signal.aborted) {
             resolve({ text: '', ...usage });
             return;
           }
@@ -498,10 +477,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
             reject(new Error(stderr.trim() || `Antigravity exited with code ${code ?? 'unknown'}.`));
             return;
           }
-          const createdNow =
-            Object.keys(opts.store.read().changes).some((id) => !beforeChangeIds.has(id)) ||
-            Object.keys(opts.store.read().messages).some((id) => !beforeMessageIds.has(id));
-          if (!finalText.trim() && !createdNow) {
+          if (!finalText.trim() && !saved()) {
             reject(new Error(stderr.trim() || "Antigravity didn't return a reply. Press Retry to try again."));
             return;
           }
@@ -509,47 +485,7 @@ export function createAntigravityProvider(opts: AntigravityProviderOptions): Age
         });
       });
 
-    const resumeSessionId = opts.store.getAgentSession(req.thread, 'antigravity');
-    let runResult: { text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number };
-    try {
-      try {
-        runResult = await execute(resumeSessionId);
-      } catch (err) {
-        if (resumeSessionId && !abortController.signal.aborted) {
-          opts.store.clearAgentSession(req.thread);
-          runResult = await execute(undefined);
-        } else {
-          throw err;
-        }
-      }
-    } catch (err) {
-      if (abortController.signal.aborted) {
-        const createdBeforeAbort = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
-        return { text: createdBeforeAbort.length ? 'Stopped.' : '', changeIds: createdBeforeAbort };
-      }
-      throw new Error(translateAgyError(err), { cause: err });
-    } finally {
-      if (running.get(req.thread) === abortController) {
-        running.delete(req.thread);
-      }
-    }
-
-    const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
-    const postedCard = Object.keys(opts.store.read().messages).some((id) => !beforeMessageIds.has(id));
-    if (abortController.signal.aborted) {
-      return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
-    }
-    return {
-      text: runResult.text.trim() || (afterChangeIds.length ? 'Done.' : postedCard ? '' : 'No reply received.'),
-      changeIds: afterChangeIds,
-      usage: {
-        inputTokens: runResult.inputTokens,
-        outputTokens: runResult.outputTokens,
-        ...(runResult.cachedInputTokens > 0 ? { cachedInputTokens: runResult.cachedInputTokens } : {}),
-        provider: 'antigravity',
-        mode: req.mode,
-      },
-    };
+    return runCliTurn({ store: opts.store, provider: 'antigravity', running, req, translate: translateAgyError, execute });
   }
 
   function stop(thread: string) {

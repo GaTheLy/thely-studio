@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DbEvent } from '../../src/api/types';
 import { AGENT_TOOLS } from '../../src/domain/workspace';
+import { makePiecesTool } from '../../src/api/mock/tools';
 import { localIsoDate, serviceToday } from './clock';
 import { createSqliteStore, type SqliteStore } from './db/sqliteStore';
 import { startLocalHttpApi, type LocalApiInfo, type LocalHttpApi } from './httpApi';
@@ -147,6 +148,7 @@ describe('P2.4 Local HTTP API', () => {
     const out = Object.values(store.read().outputs)[0];
     expect(out).toBeDefined();
     if (!out) return;
+    store.write((tx) => tx.update('pieces', out.pieceId, { stage: 'scheduled' }));
 
     store.write((tx) => tx.update('outputs', out.id, { caption: 'My own caption', userEdited: ['caption'] }));
 
@@ -237,14 +239,17 @@ describe('P2.4 Local HTTP API', () => {
     const propMsg = store.read().messages[rPropose.json.data?.messageId as string];
     expect(propMsg?.choice?.kind).toBe('proposal');
 
-    // 6. make_pieces (Rule 4: unapproved call is rejected; approved call succeeds)
-    const rMakeUnapproved = await callTool('make_pieces', { rows: [{ ideaId, format: 'short', platforms: ['shorts'], publishDate: '2026-12-22' }] });
-    expect(rMakeUnapproved.status).toBe(400);
-    const rMake = await callTool('make_pieces', { approved: true, rows: [{ ideaId, format: 'short', platforms: ['shorts'], publishDate: '2026-12-22' }] });
-    expect(rMake.status).toBe(200);
-    const pieceId = (rMake.json.data?.pieceIds as string[])[0];
+    // 6. make_pieces is only ever the creator's button (Rule 4); a published piece has every tab open
+    expect((await callTool('make_pieces', { approved: true, rows: [{ ideaId, publishDate: '2026-12-22' }] })).status).toBe(400);
+    const { ids } = makePiecesTool(
+      store,
+      [{ ideaId, title: 'Desk cable management', format: 'short', platforms: ['shorts'], publishDate: '2026-12-22', hoursThisWeek: 1, work: [], findIds: [] }],
+      { summary: '1 piece', detail: 'Desk cable management' },
+    );
+    const pieceId = ids[0];
     expect(pieceId).toBeDefined();
     if (!pieceId) return;
+    store.write((tx) => tx.update('pieces', pieceId, { stage: 'published' }));
 
     // 7a. suggest_edit rejects an empty script instead of emitting a bogus receipt
     const rBadSuggest = await callTool('suggest_edit', { pieceId, edits: [{ blockId: 'missing', text: 'Nope' }] });
@@ -316,13 +321,13 @@ describe('P2.4 Local HTTP API', () => {
     // 18. update_strategy (pillars + voice)
     const rStrat = await callTool('update_strategy', {
       addPillars: [{ name: 'ML Theory', description: 'Deep dives on math and generalization' }],
-      guardrails: ['No clickbait'],
-      voice: { audience: 'ML engineers and grad students' },
+      addGuardrails: ['No clickbait'],
+      voice: { addRules: ['Define every symbol.'] },
     });
     expect(rStrat.status).toBe(200);
     const mlPillar = store.read().settings.strategy.pillars.find((p) => p.name === 'ML Theory');
     expect(mlPillar).toBeDefined();
-    expect(store.read().settings.voice.audience).toBe('ML engineers and grad students');
+    expect(store.read().settings.voice.rules).toContain('Define every symbol.');
 
     // 19. update_idea + write_brief with notes
     const rUpdIdea = await callTool('update_idea', {

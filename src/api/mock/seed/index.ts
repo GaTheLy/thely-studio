@@ -19,7 +19,7 @@ function withAfter(db: Db): Db {
     undo: c.undo.map((p) => {
       const key = `${p.table}:${p.id}`;
       // A later change to the same row started from what this one left; otherwise it's the row as it is now.
-      const after = next.has(key) ? next.get(key) : ((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+      const after = next.has(key) ? next.get(key) : ((db[p.table] as unknown as Record<ID, unknown>)[p.id] ?? null);
       next.set(key, p.before);
       return { ...p, after };
     }),

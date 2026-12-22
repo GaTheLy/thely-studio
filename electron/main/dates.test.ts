@@ -26,6 +26,7 @@ it("saves the creator's work with the real date and time", async () => {
   if (!output) throw new Error('Make it made no post');
 
   const line = 'I burned eleven loaves before this one finally worked for me.';
+  await api.moveStage(pieceId, 'writing');
   runNamedTool(store, 'create_content', { pieceId, blocks: [{ audio: 'Here are some tips for baking better bread at home.' }] });
   const block = store.read().scripts[pieceId]?.blocks.find((b) => b.audio);
   await api.updateScriptBlock(pieceId, block?.id ?? '', { audio: line });

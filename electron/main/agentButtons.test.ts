@@ -19,13 +19,15 @@ describe('What a tool sends back to the AI', () => {
     const s = seeded();
     api = await startLocalHttpApi(s);
     const piece = Object.values(s.read().pieces).find((p) => !s.read().scripts[p.id]?.blocks.some((b) => b.userEdited));
+    if (!piece) throw new Error('seed has no script without edits');
+    s.write((tx) => tx.update('pieces', piece.id, { stage: 'writing' }));
     const blocks = Array.from({ length: 25 }, (_, i) => ({ audio: `Line ${i}, about as long as a normal spoken sentence.` }));
     let body = '';
     for (let i = 0; i < 5; i++) {
       const res = await fetch(`http://127.0.0.1:${api.port}/tools/create_content`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${api.token}` },
-        body: JSON.stringify({ pieceId: piece?.id, blocks, silent: true }),
+        body: JSON.stringify({ pieceId: piece.id, blocks, silent: true }),
       });
       body = await res.text();
     }
@@ -40,6 +42,7 @@ describe('propose_variations', () => {
   const youtube = (s: SqliteStore) => {
     const o = Object.values(s.read().outputs).find((x) => x.platform === 'youtube' && x.status !== 'posted');
     if (!o) throw new Error('seed has no YouTube post');
+    s.write((tx) => tx.update('pieces', o.pieceId, { stage: 'scheduled' }));
     return o;
   };
 

@@ -5,7 +5,6 @@ describe('P3b.2 OpenAI CodexProvider', () => {
   it('builds isolated read-only exec args with inline cde-mcp config', () => {
     const fresh = buildCodexArgs({
       thread: 'board',
-      prompt: 'Move Tuesday post',
       apiInfoPath: '/tmp/api.json',
       mcpScriptPath: '/app/out/main/mcp.mjs',
     });
@@ -17,17 +16,16 @@ describe('P3b.2 OpenAI CodexProvider', () => {
     expect(fresh).toContain('--ignore-rules');
     expect(fresh).toContain('sandbox_mode="read-only"');
     expect(fresh).toContain('mcp_servers.cde.env.ELECTRON_RUN_AS_NODE="1"');
-    expect(fresh.at(-1)).toBe('Move Tuesday post');
+    expect(fresh.at(-1)).toBe('-'); // the prompt comes from stdin
 
     const resumed = buildCodexArgs({
       thread: 'board',
-      prompt: 'Thanks',
       apiInfoPath: '/tmp/api.json',
       mcpScriptPath: '/app/out/main/mcp.mjs',
       resumeSessionId: 'thread-abc',
     });
     expect(resumed.slice(0, 2)).toEqual(['exec', 'resume']);
-    expect(resumed.slice(-2)).toEqual(['thread-abc', 'Thanks']);
+    expect(resumed.slice(-2)).toEqual(['thread-abc', '-']);
   });
 
   it('parses Codex JSONL stream events into session IDs, live activities, and replies', () => {

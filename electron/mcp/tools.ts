@@ -13,7 +13,8 @@ export interface McpToolDef {
   };
 }
 
-const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
+/** make_pieces isn't here: only the creator makes pieces, with the Make button (product rule 4). */
+const TOOL_SPECS: Record<Exclude<AgentToolName, 'make_pieces'>, Omit<McpToolDef, 'name'>> = {
   research_topic: {
     description: 'Save a research brief (findings and sources) to Finds.',
     inputSchema: {
@@ -52,29 +53,6 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
         ideaIds: { type: 'array', items: { type: 'string' }, description: 'Optional idea IDs to include; omit to use unmade ideas in the bank.' },
         weekStart: { type: 'string', description: 'Optional Monday ISO date (YYYY-MM-DD).' },
       },
-    },
-  },
-  make_pieces: {
-    description: 'Create pieces in Queued only after the creator has explicitly approved a proposal.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        rows: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              ideaId: { type: 'string' },
-              title: { type: 'string' },
-              format: { type: 'string', enum: ['long-video', 'short', 'article', 'carousel', 'photo'] },
-              platforms: { type: 'array', items: { type: 'string' } },
-              publishDate: { type: 'string', description: 'ISO date YYYY-MM-DD.' },
-            },
-            required: ['ideaId', 'publishDate'],
-          },
-        },
-      },
-      required: ['rows'],
     },
   },
   suggest_ideas: {
@@ -327,7 +305,7 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   update_strategy: {
-    description: 'Add content pillars, update guardrails, or refine the creator’s brand voice in Settings > Content.',
+    description: 'Add pillars, guardrails, voice rules or words to avoid to Settings > Content. Only when the creator asks for it. It never removes or rewords what is there; the creator does that by hand.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -342,13 +320,13 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
             required: ['name'],
           },
         },
-        guardrails: { type: 'array', items: { type: 'string' }, description: 'Topics or angles to avoid.' },
+        addGuardrails: { type: 'array', items: { type: 'string' }, description: 'New rules to check every script and caption against.' },
         voice: {
           type: 'object',
           properties: {
-            audience: { type: 'string' },
-            rules: { type: 'array', items: { type: 'string' } },
-            avoid: { type: 'array', items: { type: 'string' } },
+            audience: { type: 'string', description: 'Only used when no audience is set yet.' },
+            addRules: { type: 'array', items: { type: 'string' } },
+            addAvoid: { type: 'array', items: { type: 'string' }, description: 'New words or phrases never to use.' },
           },
         },
       },
@@ -398,10 +376,7 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
   },
 };
 
-export const MCP_TOOLS: McpToolDef[] = AGENT_TOOLS.map((name) => ({
-  name,
-  ...TOOL_SPECS[name],
-}));
+export const MCP_TOOLS: McpToolDef[] = AGENT_TOOLS.flatMap((name) => (name === 'make_pieces' ? [] : [{ name, ...TOOL_SPECS[name] }]));
 
 const IDEAS_THREAD_TOOLS = new Set<AgentToolName>([
   'research_topic',
@@ -410,7 +385,6 @@ const IDEAS_THREAD_TOOLS = new Set<AgentToolName>([
   'write_brief',
   'update_idea',
   'propose_plan',
-  'make_pieces',
   'get_analytics',
   'search_workspace',
   'update_strategy',
@@ -421,7 +395,6 @@ const IDEAS_THREAD_TOOLS = new Set<AgentToolName>([
 
 const BOARD_THREAD_TOOLS = new Set<AgentToolName>([
   'propose_plan',
-  'make_pieces',
   'suggest_ideas',
   'create_content',
   'add_output',

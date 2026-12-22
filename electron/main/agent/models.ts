@@ -1,14 +1,12 @@
 import { query, type ModelInfo } from '@anthropic-ai/claude-agent-sdk';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import type { AgentProviderId } from '../../../src/domain/types';
 import { modelsForProvider, type ModelOption } from '../../../src/domain/workspace';
+import { runCli } from '../platform';
 import { buildAgyEnv, findAgyExecutable } from './antigravityProvider';
 import { buildClaudeEnv, findClaudeExecutable } from './claudeProvider';
 import type { ApiKeyStore } from './keyStore';
 import type { AgentMode } from './provider';
 
-const execFileAsync = promisify(execFile);
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8_000;
 
@@ -212,11 +210,7 @@ export async function listLiveProviderModels(
     } else if (provider === 'antigravity') {
       const agy = findAgyExecutable();
       if (agy) {
-        const { stdout } = await execFileAsync(agy, ['models'], {
-          env: buildAgyEnv(),
-          timeout: FETCH_TIMEOUT_MS,
-          maxBuffer: 512 * 1024,
-        });
+        const { output: stdout } = await runCli(agy, ['models'], { env: buildAgyEnv(), timeoutMs: FETCH_TIMEOUT_MS });
         const parsed = parseAgyModelsOutput(stdout);
         if (parsed.length > 0) models = parsed;
       }

@@ -1,4 +1,4 @@
-import type { AgentChange, Db, ID, Patch, TableName, Tables } from '../../domain/types';
+import type { AgentChange, Db, ID, Patch, Settings, TableName, Tables } from '../../domain/types';
 import type { DbEvent } from '../types';
 import { mockNow } from './clock';
 import { emptyDb, seedDb } from './seed';
@@ -32,17 +32,22 @@ export class Tx {
     this.track(table, id);
     Reflect.deleteProperty(this.db[table], id);
   }
-  private track(table: TableName, id: ID) {
+  /** For the agent: a settings change with an undo patch, like any row. The user's own edits set `db.settings` directly. */
+  putSettings<K extends 'strategy' | 'voice'>(key: K, value: Settings[K]) {
+    this.track('settings', key);
+    this.db.settings = { ...this.db.settings, [key]: value };
+  }
+  private track(table: Patch['table'], id: ID) {
     const key = `${table}:${id}`;
     if (this.seen.has(key)) return;
     this.seen.add(key);
-    this.patches.push({ table, id, before: structuredClone(this.db[table][id] ?? null) });
+    this.patches.push({ table, id, before: structuredClone((this.db[table] as unknown as Record<ID, unknown>)[id] ?? null) });
   }
 }
 
 function applyPatches(db: Db, patches: Patch[]) {
   for (const p of [...patches].reverse()) {
-    const table = db[p.table] as Record<ID, unknown>;
+    const table = db[p.table] as unknown as Record<ID, unknown>;
     if (p.before === null) Reflect.deleteProperty(table, p.id);
     else table[p.id] = p.before;
   }
@@ -117,7 +122,7 @@ export function createStore(storage?: Storage, initial: 'seed' | 'empty' = 'seed
     }
     let record: AgentChange | undefined;
     if (change) {
-      const after = (p: Patch) => structuredClone((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+      const after = (p: Patch) => structuredClone((db[p.table] as unknown as Record<ID, unknown>)[p.id] ?? null);
       record = { ...change, id: newId('ch'), at: now(), undo: tx.patches.map((p) => ({ ...p, after: after(p) })), undone: false };
       db.changes[record.id] = record;
     }
@@ -147,7 +152,7 @@ export function createStore(storage?: Storage, initial: 'seed' | 'empty' = 'seed
     const madeIdeas = new Set(change.undo.filter((p) => p.table === 'ideas' && p.before === null).map((p) => p.id));
     if (Object.values(db.pieces).some((p) => madeIdeas.has(p.ideaId))) throw new Error("Something was made from this idea since, so it can't be undone.");
     // The user's own edits since win: Undo never quietly throws them away. (Older receipts have no `after`.)
-    const current = (p: Patch) => JSON.stringify((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+    const current = (p: Patch) => JSON.stringify((db[p.table] as unknown as Record<ID, unknown>)[p.id] ?? null);
     if (change.undo.some((p) => p.after !== undefined && current(p) !== JSON.stringify(p.after))) {
       throw new Error("You've changed this since, so Undo would lose your edits. Change or remove it by hand instead.");
     }

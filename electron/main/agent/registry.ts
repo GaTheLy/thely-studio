@@ -7,6 +7,8 @@ export interface ProviderRegistry {
   checkStatus(id: AgentProviderId | undefined, mode: AgentMode): Promise<AgentStatus>;
   runTurn(id: AgentProviderId | undefined, req: AgentTurnRequest): Promise<AgentTurnResult>;
   stop(thread: string): void;
+  /** Stops every running turn. For quitting the app. */
+  stopAll(): void;
   listIds(): AgentProviderId[];
 }
 
@@ -30,21 +32,22 @@ export function createProviderRegistry(
     return p;
   }
 
+  const threads = new Set<string>();
+  function stop(thread: string) {
+    for (const p of [...Object.values(providers), ...Object.values(directProviders)]) p?.stop(thread);
+  }
+
   return {
     get,
     checkStatus: (id, mode) => get(id, mode).checkStatus(mode),
     runTurn(id, req) {
       // Stop any in-flight turn across all providers on this thread so two providers never race.
-      for (const p of [...Object.values(providers), ...Object.values(directProviders)]) {
-        p?.stop(req.thread);
-      }
+      stop(req.thread);
+      threads.add(req.thread);
       return get(id, req.mode).runTurn(req);
     },
-    stop(thread: string) {
-      for (const p of [...Object.values(providers), ...Object.values(directProviders)]) {
-        p?.stop(thread);
-      }
-    },
+    stop,
+    stopAll: () => threads.forEach(stop),
     listIds: () => Object.keys(providers) as AgentProviderId[],
   };
 }

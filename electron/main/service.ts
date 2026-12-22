@@ -341,6 +341,7 @@ export function createCdeService(opts: CdeServiceOptions = {}) {
     setPhoneCompanion(next: typeof phoneCompanion) {
       phoneCompanion = next;
     },
+    stopAllTurns: () => registry?.stopAll(),
     close: () => store.close(),
   };
 }

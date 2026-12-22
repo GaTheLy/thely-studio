@@ -103,11 +103,6 @@ export async function startLocalHttpApi(
           return;
         }
 
-        if (req.method === 'GET' && url.pathname === '/snapshot') {
-          sendJson(res, 200, { ok: true, snapshot: store.snapshot() });
-          return;
-        }
-
         if (req.method === 'POST' && url.pathname.startsWith('/tools/')) {
           let toolName: string;
           try {

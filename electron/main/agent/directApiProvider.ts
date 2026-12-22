@@ -1,7 +1,7 @@
 import type { AgentStatus } from '../../../src/api/types';
 import type { Store } from '../../../src/api/mock/store';
 import type { AgentProviderId } from '../../../src/domain/types';
-import { mcpToolsForThread, type McpToolDef } from '../../mcp/tools';
+import { mcpToolsForThread } from '../../mcp/tools';
 import { serviceToday } from '../clock';
 import { runNamedToolAsync } from '../httpTools';
 import type { SocialIngestionService } from '../research/services/socialIngestionService';
@@ -71,10 +71,6 @@ export const DIRECT_API_MODELS: Record<AgentProviderId, string> = {
   antigravity: process.env.CDE_GEMINI_MODEL || 'gemini-3.8-flash',
 };
 
-function directToolsForThread(thread: string): McpToolDef[] {
-  return mcpToolsForThread(thread).filter((t) => t.name !== 'make_pieces');
-}
-
 const TOOL_LABELS: Record<string, string> = {
   research_topic: 'Saving research brief…',
   save_find: 'Saving find…',
@@ -117,9 +113,6 @@ async function executeTool(
   onActivity?: AgentTurnRequest['onActivity'],
   socialService?: SocialIngestionService,
 ): Promise<{ ok: boolean; result: unknown }> {
-  if (name === 'make_pieces') {
-    return { ok: false, result: 'make_pieces requires creator approval via propose_plan.' };
-  }
   onActivity?.({ phase: 'tool', label: TOOL_LABELS[name] ?? `Running ${name}…` });
   try {
     const res = await runNamedToolAsync(store, name, { ...args, thread, silent: true }, { socialService });
@@ -355,7 +348,7 @@ export function createDirectApiProvider(opts: {
         model,
         system: buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread),
         turns: buildSessionTurns(opts.store, req.thread, req.prompt),
-        tools: directToolsForThread(req.thread),
+        tools: mcpToolsForThread(req.thread),
         effort: req.effort,
         image,
         post,

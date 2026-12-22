@@ -1,22 +1,21 @@
 import { query, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import type { AgentStatus } from '../../../src/api/types';
 import { AGENT_TOOLS } from '../../../src/domain/workspace';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
-import { findCliExecutable, needsWindowsShell, withExtraPath } from '../platform';
+import { findCliExecutable, runCli, withExtraPath } from '../platform';
 import { activityForTool } from './activity';
+import { runCliTurn, type CliRun } from './cliTurn';
 import { buildSystemPrompt } from './context';
 import { loadTurnImage, type TurnImage } from './image';
 import { cacheClaudeCliModels } from './models';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
 export const CLAUDE_ALLOWED_TOOLS: string[] = [
-  // Product rule 4: make_pieces is NEVER auto-approved for autonomous calls; users approve via Proposal card.
+  // Product rule 4: pieces are only made with the creator's Make button, so there is no such tool.
   ...AGENT_TOOLS.filter((t) => t !== 'make_pieces').map((t) => `mcp__cde__${t}`),
   'WebSearch',
   'WebFetch',
@@ -44,8 +43,6 @@ export function findClaudeExecutable(env: NodeJS.ProcessEnv = process.env): stri
   });
 }
 
-const execFileAsync = promisify(execFile);
-
 export function hasClaudePlanCredentials(home: string = homedir()): boolean {
   return (
     existsSync(join(home, '.claude', '.credentials.json')) ||
@@ -56,20 +53,9 @@ export function hasClaudePlanCredentials(home: string = homedir()): boolean {
 /** Runs official `claude auth status` to verify live CLI login state (avoids stale ~/.claude.json false positives). */
 async function checkClaudeCliLoggedIn(claudePath: string): Promise<boolean> {
   try {
-    const { stdout } = await execFileAsync(claudePath, ['auth', 'status'], {
-      env: buildClaudeEnv('plan') as NodeJS.ProcessEnv,
-      timeout: 4_000,
-      shell: needsWindowsShell(claudePath),
-    });
-    const match = /"loggedIn"\s*:\s*(true|false)/i.exec(stdout);
-    if (match?.[1]) return match[1].toLowerCase() === 'true';
-    return false;
-  } catch (err) {
-    const stdout = (err as { stdout?: unknown })?.stdout;
-    if (typeof stdout === 'string') {
-      const match = /"loggedIn"\s*:\s*(true|false)/i.exec(stdout);
-      if (match?.[1]) return match[1].toLowerCase() === 'true';
-    }
+    const { output } = await runCli(claudePath, ['auth', 'status'], { env: buildClaudeEnv('plan') as NodeJS.ProcessEnv, timeoutMs: 4_000 });
+    return /"loggedIn"\s*:\s*true/i.test(output);
+  } catch {
     return false;
   }
 }
@@ -225,20 +211,10 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
 
     const image = req.image ? loadTurnImage(opts.workspaceDir, req.image) : undefined;
 
-    // Abort any earlier in-flight turn in the same thread so turns never race.
-    const prev = running.get(req.thread);
-    if (prev) prev.abort();
-
-    const abortController = new AbortController();
-    running.set(req.thread, abortController);
-
     mkdirSync(opts.workspaceDir, { recursive: true });
-    req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
-
-    const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
 
-    const execute = async (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number }> => {
+    const execute = async (resumeSessionId: string | undefined, abortController: AbortController): Promise<CliRun> => {
       const options = buildClaudeQueryOptions({
         thread: req.thread,
         mode: req.mode,
@@ -322,44 +298,14 @@ export function createClaudeProvider(opts: ClaudeProviderOptions): AgentProvider
       return { text, inputTokens, outputTokens, cachedInputTokens };
     };
 
-    const resumeSessionId = opts.store.getAgentSession(req.thread, 'claude');
-    let runResult: { text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number };
-    try {
-      try {
-        runResult = await execute(resumeSessionId);
-      } catch (err) {
-        // If resuming a stale/invalid session failed, clear it and retry once fresh.
-        if (resumeSessionId && !abortController.signal.aborted) {
-          opts.store.clearAgentSession(req.thread);
-          runResult = await execute(undefined);
-        } else {
-          throw err;
-        }
-      }
-    } catch (err) {
-      if (abortController.signal.aborted) {
-        const createdBeforeAbort = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
-        return { text: createdBeforeAbort.length ? 'Stopped.' : '', changeIds: createdBeforeAbort };
-      }
-      throw new Error(translateClaudeError(err, req.mode), { cause: err });
-    } finally {
-      if (running.get(req.thread) === abortController) {
-        running.delete(req.thread);
-      }
-    }
-
-    const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
-    return {
-      text: runResult.text || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
-      changeIds: afterChangeIds,
-      usage: {
-        inputTokens: runResult.inputTokens,
-        outputTokens: runResult.outputTokens,
-        ...(runResult.cachedInputTokens > 0 ? { cachedInputTokens: runResult.cachedInputTokens } : {}),
-        provider: 'claude',
-        mode: req.mode,
-      },
-    };
+    return runCliTurn({
+      store: opts.store,
+      provider: 'claude',
+      running,
+      req,
+      translate: (err) => translateClaudeError(err, req.mode),
+      execute: (resume, ctx) => execute(resume, ctx.abort),
+    });
   }
 
   function stop(thread: string) {

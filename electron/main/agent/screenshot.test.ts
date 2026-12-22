@@ -72,7 +72,7 @@ describe('Reading a 48-hour screenshot', () => {
   });
 
   it('lets Codex use our own tools without an approval nobody can give', () => {
-    const args = buildCodexArgs({ thread: 'board', prompt: 'x', apiInfoPath: '/a', mcpScriptPath: '/m' });
+    const args = buildCodexArgs({ thread: 'board', apiInfoPath: '/a', mcpScriptPath: '/m' });
     expect(args).toContain('mcp_servers.cde.default_tools_approval_mode="approve"');
   });
 

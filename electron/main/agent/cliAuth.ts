@@ -1,6 +1,6 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import type { AgentProviderId } from '../../../src/domain/types';
-import { needsWindowsShell, withExtraPath } from '../platform';
+import { startCli, stopCli, withExtraPath } from '../platform';
 import { buildAgyEnv, findAgyExecutable } from './antigravityProvider';
 import { buildClaudeEnv, findClaudeExecutable } from './claudeProvider';
 import { buildCodexEnv, findCodexExecutable } from './codexProvider';
@@ -20,6 +20,11 @@ export function cancelCliBrowserLogin(provider: AgentProviderId): { ok: boolean 
     activeLogins.delete(provider);
   }
   return { ok: true };
+}
+
+/** On quit: no sign-in is left waiting for a browser. */
+export function cancelAllCliLogins(): void {
+  for (const { cancel } of [...activeLogins.values()]) cancel();
 }
 
 /**
@@ -75,21 +80,17 @@ export function startCliBrowserLogin(provider: AgentProviderId): Promise<{ ok: b
       resolve(result);
     };
 
-    const child = spawn(exe, args, {
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: needsWindowsShell(exe),
-    });
+    const child = startCli(exe, args, { env });
 
     const timer = setTimeout(() => {
-      child.kill('SIGTERM');
+      stopCli(child);
       finish({ ok: false, detail: 'Sign-in timed out. Try clicking Sign in again.' });
     }, LOGIN_TIMEOUT_MS);
 
     activeLogins.set(provider, {
       child,
       cancel: () => {
-        if (!child.killed) child.kill('SIGTERM');
+        stopCli(child);
         finish({ ok: false, detail: `${label} sign-in cancelled.` });
       },
     });

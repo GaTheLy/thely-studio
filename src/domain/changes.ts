@@ -2,14 +2,14 @@ import { defaultTab, openTabs, type PieceTab } from './board';
 import type { AgentChange, Db, ID, ISODate } from './types';
 
 /**
- * Pieces and outputs the agent changed today (and hasn't been undone), mapped to the
+ * Pieces, outputs and settings (`strategy`, `voice`) the agent changed today (and hasn't been undone), mapped to the
  * newest change. These get the accent caret; the caret links to that receipt.
  */
 export function changedToday(db: Db, today: ISODate): Map<ID, ID> {
   const marks = new Map<ID, ID>();
   for (const c of Object.values(db.changes)) {
     if (c.undone || !c.at.startsWith(today)) continue;
-    const ids = [c.target?.id, ...c.undo.filter((p) => p.table === 'pieces' || p.table === 'outputs').map((p) => p.id)];
+    const ids = [c.target?.id, ...c.undo.filter((p) => p.table === 'pieces' || p.table === 'outputs' || p.table === 'settings').map((p) => p.id)];
     for (const id of ids) {
       if (!id) continue;
       marks.set(id, c.id);
@@ -33,6 +33,7 @@ export function changePath(change: AgentChange, db: Db, phone = false): string |
   const piece = (id: ID, tab: PieceTab) => (phone ? `/m/pieces/${id}?tab=${tab}` : `/pieces/${id}/${tab}`);
   if (t?.kind === 'idea') return db.ideas[t.id] ? `${m}/ideas/${t.id}` : `${m}/ideas`;
   if (t?.kind === 'find') return `${m}/ideas/finds`;
+  if (t?.kind === 'settings') return phone ? undefined : '/workspace/content';
   const writing = (id: ID): PieceTab => (db.pieces[id]?.format === 'article' ? 'draft' : 'script');
   if (t?.kind === 'script' && db.pieces[t.id]) return piece(t.id, writing(t.id));
   if (change.tool === 'set_shot_list' && t && db.pieces[t.id]?.hasShotList) return piece(t.id, 'shots');

@@ -338,7 +338,7 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
 
     let record: AgentChange | undefined;
     if (change) {
-      const after = (p: Patch) => structuredClone((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+      const after = (p: Patch) => structuredClone((db[p.table] as unknown as Record<ID, unknown>)[p.id] ?? null);
       record = {
         ...change,
         id: newId('ch'),
@@ -355,6 +355,7 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
     try {
       sqlite.transaction(() => {
         for (const p of tx.patches) {
+          if (p.table === 'settings') continue; // saved whole, just below
           const row = (db[p.table] as Record<ID, Tables[typeof p.table]>)[p.id];
           if (row === undefined) deleteRow(orm, p.table, p.id);
           else upsertRow(orm, p.table, p.id, row);
@@ -392,7 +393,7 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
     if (Object.values(db.pieces).some((p) => madeIdeas.has(p.ideaId))) {
       throw new Error("Something was made from this idea since, so it can't be undone.");
     }
-    const current = (p: Patch) => JSON.stringify((db[p.table] as Record<ID, unknown>)[p.id] ?? null);
+    const current = (p: Patch) => JSON.stringify((db[p.table] as unknown as Record<ID, unknown>)[p.id] ?? null);
     if (change.undo.some((p) => p.after !== undefined && current(p) !== JSON.stringify(p.after))) {
       throw new Error("You've changed this since, so Undo would lose your edits. Change or remove it by hand instead.");
     }
@@ -401,7 +402,7 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
     const beforeRollback = change.undo.map((p) => ({
       table: p.table,
       id: p.id,
-      current: structuredClone((db[p.table] as Record<ID, unknown>)[p.id] ?? null),
+      current: structuredClone((db[p.table] as unknown as Record<ID, unknown>)[p.id] ?? null),
     }));
 
     applyPatches(db, change.undo);
@@ -409,8 +410,10 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
 
     try {
       sqlite.transaction(() => {
+        if (change.undo.some((p) => p.table === 'settings')) upsertState(orm, 'settings', db.settings);
         for (const p of [...change.undo].reverse()) {
-          const row = (db[p.table] as Record<ID, unknown>)[p.id];
+          if (p.table === 'settings') continue;
+          const row = (db[p.table] as unknown as Record<ID, unknown>)[p.id];
           if (row === undefined) deleteRow(orm, p.table, p.id);
           else upsertRow(orm, p.table, p.id, row);
         }
@@ -418,7 +421,7 @@ export function createSqliteStore(dbPath: string, initial: 'seed' | 'empty' = 'e
       })();
     } catch (err) {
       for (const b of beforeRollback) {
-        const tbl = db[b.table] as Record<ID, unknown>;
+        const tbl = db[b.table] as unknown as Record<ID, unknown>;
         if (b.current === null) Reflect.deleteProperty(tbl, b.id);
         else tbl[b.id] = b.current;
       }

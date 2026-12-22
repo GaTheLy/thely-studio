@@ -1,13 +1,12 @@
-import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import type { AgentActivity, AgentStatus } from '../../../src/api/types';
 import { serviceToday } from '../clock';
 import type { SqliteStore } from '../db/sqliteStore';
-import { findCliExecutable, needsWindowsShell, withExtraPath } from '../platform';
+import { findCliExecutable, runCli, startCli, stopCli, withExtraPath } from '../platform';
 import { activityForTool } from './activity';
+import { runCliTurn, type CliRun } from './cliTurn';
 import { buildSystemPrompt } from './context';
 import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from './provider';
 
@@ -15,8 +14,6 @@ import type { AgentMode, AgentProvider, AgentTurnRequest, AgentTurnResult } from
 export function findCodexExecutable(env: NodeJS.ProcessEnv = process.env): string | undefined {
   return findCliExecutable('codex', { env });
 }
-
-const execFileAsync = promisify(execFile);
 
 export function hasCodexCredentials(home: string = homedir(), env: NodeJS.ProcessEnv = process.env): boolean {
   return (
@@ -28,12 +25,7 @@ export function hasCodexCredentials(home: string = homedir(), env: NodeJS.Proces
 /** Runs official `codex login status` to verify live CLI login state. */
 async function checkCodexCliLoggedIn(codexPath: string): Promise<boolean> {
   try {
-    const { stdout, stderr } = await execFileAsync(codexPath, ['login', 'status'], {
-      env: buildCodexEnv(),
-      timeout: 4_000,
-      shell: needsWindowsShell(codexPath),
-    });
-    const combined = `${stdout}\n${stderr}`;
+    const { output: combined } = await runCli(codexPath, ['login', 'status'], { env: buildCodexEnv(), timeoutMs: 4_000 });
     if (/not logged in|logged out/i.test(combined)) return false;
     return /logged in/i.test(combined);
   } catch {
@@ -43,7 +35,6 @@ async function checkCodexCliLoggedIn(codexPath: string): Promise<boolean> {
 
 export interface BuildCodexArgsParams {
   thread: string;
-  prompt: string;
   apiInfoPath: string;
   mcpScriptPath: string;
   resumeSessionId?: string;
@@ -55,7 +46,10 @@ export function buildCodexEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.
   return withExtraPath(baseEnv);
 }
 
-/** Pure CLI argument builder for `codex exec --json` (unit-tested for isolation and MCP wiring). */
+/**
+ * Pure CLI argument builder for `codex exec --json` (unit-tested for isolation and MCP wiring).
+ * `-` means the prompt comes from stdin: it holds text from the web, and Windows cuts long arguments off.
+ */
 export function buildCodexArgs(params: BuildCodexArgsParams): string[] {
   const mcpConfig = [
     '-c', 'sandbox_mode="read-only"',
@@ -76,9 +70,9 @@ export function buildCodexArgs(params: BuildCodexArgsParams): string[] {
   const baseFlags = ['--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', ...modelFlags, ...mcpConfig];
 
   if (params.resumeSessionId) {
-    return ['exec', 'resume', ...baseFlags, params.resumeSessionId, params.prompt];
+    return ['exec', 'resume', ...baseFlags, params.resumeSessionId, '-'];
   }
-  return ['exec', ...baseFlags, params.prompt];
+  return ['exec', ...baseFlags, '-'];
 }
 
 export interface ParsedCodexEvent {
@@ -199,23 +193,14 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
       throw new Error(translateCodexError(new Error('ENOENT')));
     }
 
-    const prev = running.get(req.thread);
-    if (prev) prev.abort();
-
-    const abortController = new AbortController();
-    running.set(req.thread, abortController);
     mkdirSync(opts.workspaceDir, { recursive: true });
-    req.onActivity?.({ phase: 'thinking', label: 'Thinking…' });
-
-    const beforeChangeIds = new Set(Object.keys(opts.store.read().changes));
     const systemPrompt = buildSystemPrompt(opts.store.read(), serviceToday(opts.store), req.thread);
     const fullPrompt = `${systemPrompt}\n\nCreator message:\n${req.prompt}`;
 
-    const execute = (resumeSessionId: string | undefined): Promise<{ text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number }> =>
+    const execute = (resumeSessionId: string | undefined, signal: AbortSignal): Promise<CliRun> =>
       new Promise((resolve, reject) => {
         const args = buildCodexArgs({
           thread: req.thread,
-          prompt: fullPrompt,
           apiInfoPath: opts.apiInfoPath,
           mcpScriptPath: opts.mcpScriptPath,
           resumeSessionId,
@@ -223,15 +208,9 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
           effort: req.effort,
         });
 
-        const child = spawn(codexPath, args, {
-          cwd: opts.workspaceDir,
-          stdio: ['ignore', 'pipe', 'pipe'],
-          env: buildCodexEnv(),
-          shell: needsWindowsShell(codexPath),
-        });
-
-        const onAbort = () => child.kill('SIGTERM');
-        abortController.signal.addEventListener('abort', onAbort, { once: true });
+        const child = startCli(codexPath, args, { cwd: opts.workspaceDir, env: buildCodexEnv(), stdin: fullPrompt });
+        const onAbort = () => stopCli(child);
+        signal.addEventListener('abort', onAbort, { once: true });
 
         let buf = '';
         let stderr = '';
@@ -241,8 +220,8 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
         let cachedInputTokens = 0;
         let streamError: string | undefined;
 
-        child.stdout.setEncoding('utf8');
-        child.stdout.on('data', (chunk: string) => {
+        child.stdout?.setEncoding('utf8');
+        child.stdout?.on('data', (chunk: string) => {
           buf += chunk;
           const lines = buf.split('\n');
           buf = lines.pop() ?? '';
@@ -261,18 +240,18 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
           }
         });
 
-        child.stderr.setEncoding('utf8');
-        child.stderr.on('data', (chunk: string) => {
+        child.stderr?.setEncoding('utf8');
+        child.stderr?.on('data', (chunk: string) => {
           stderr += chunk;
         });
 
         child.once('error', (err) => {
-          abortController.signal.removeEventListener('abort', onAbort);
+          signal.removeEventListener('abort', onAbort);
           reject(err);
         });
 
         child.once('close', (code) => {
-          abortController.signal.removeEventListener('abort', onAbort);
+          signal.removeEventListener('abort', onAbort);
           if (buf.trim()) {
             const ev = parseCodexEventLine(buf);
             if (ev?.sessionId) opts.store.setAgentSession(req.thread, 'codex', ev.sessionId);
@@ -284,7 +263,7 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
             }
             if (ev?.error) streamError = ev.error;
           }
-          if (abortController.signal.aborted) {
+          if (signal.aborted) {
             resolve({ text: '', inputTokens, outputTokens, cachedInputTokens });
             return;
           }
@@ -300,46 +279,14 @@ export function createCodexProvider(opts: CodexProviderOptions): AgentProvider {
         });
       });
 
-    const resumeSessionId = opts.store.getAgentSession(req.thread, 'codex');
-    let runResult: { text: string; inputTokens: number; outputTokens: number; cachedInputTokens: number };
-    try {
-      try {
-        runResult = await execute(resumeSessionId);
-      } catch (err) {
-        if (resumeSessionId && !abortController.signal.aborted) {
-          opts.store.clearAgentSession(req.thread);
-          runResult = await execute(undefined);
-        } else {
-          throw err;
-        }
-      }
-    } catch (err) {
-      if (abortController.signal.aborted) {
-        const createdBeforeAbort = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
-        return { text: createdBeforeAbort.length ? 'Stopped.' : '', changeIds: createdBeforeAbort };
-      }
-      throw new Error(translateCodexError(err), { cause: err });
-    } finally {
-      if (running.get(req.thread) === abortController) {
-        running.delete(req.thread);
-      }
-    }
-
-    const afterChangeIds = Object.keys(opts.store.read().changes).filter((id) => !beforeChangeIds.has(id));
-    if (abortController.signal.aborted) {
-      return { text: afterChangeIds.length ? 'Stopped.' : '', changeIds: afterChangeIds };
-    }
-    return {
-      text: runResult.text || (afterChangeIds.length ? 'Done.' : 'No reply received.'),
-      changeIds: afterChangeIds,
-      usage: {
-        inputTokens: runResult.inputTokens,
-        outputTokens: runResult.outputTokens,
-        ...(runResult.cachedInputTokens > 0 ? { cachedInputTokens: runResult.cachedInputTokens } : {}),
-        provider: 'codex',
-        mode: req.mode,
-      },
-    };
+    return runCliTurn({
+      store: opts.store,
+      provider: 'codex',
+      running,
+      req,
+      translate: translateCodexError,
+      execute: (resume, ctx) => execute(resume, ctx.signal),
+    });
   }
 
   function stop(thread: string) {

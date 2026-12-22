@@ -417,7 +417,8 @@ export type TableName = keyof Tables;
 
 // before: null = didn't exist, undo deletes it. after: the row as the agent left it (null = removed);
 // if it's different now, the user changed it since and Undo would lose their edit.
-export interface Patch { table: TableName; id: ID; before: unknown | null; after?: unknown | null }
+// In `settings`, the id is the part that changed: strategy or voice.
+export interface Patch { table: TableName | 'settings'; id: ID; before: unknown | null; after?: unknown | null }
 
 export interface AgentChange {
   id: ID;
@@ -425,7 +426,7 @@ export interface AgentChange {
   tool: string;
   summary: string;
   detail: string;
-  target?: { kind: 'piece' | 'output' | 'script' | 'shot' | 'task' | 'find' | 'idea'; id: ID };
+  target?: { kind: 'piece' | 'output' | 'script' | 'shot' | 'task' | 'find' | 'idea' | 'settings'; id: ID };
   undo: Patch[];
   undone: boolean;
 }

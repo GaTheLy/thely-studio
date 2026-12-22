@@ -1,3 +1,5 @@
+import crossSpawn from 'cross-spawn';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -89,9 +91,49 @@ export function findCliExecutable(name: string, opts: FindCliOptions = {}): stri
 }
 
 /**
- * Node 20+ rejects spawning `.cmd`/`.bat` shims on Windows without `shell: true` (CVE-2024-27980).
- * Only enable `shell` for Windows batch shims; keep `false` everywhere else.
+ * Starts a CLI. On Windows, npm installs them as `.cmd` files, which only run through cmd.exe. cross-spawn escapes
+ * the arguments for it; Node's own `shell: true` doesn't, so text in an argument could run as a command.
+ * Long or untrusted text (the prompt) still belongs in stdin.
  */
-export function needsWindowsShell(binPath: string, platform: NodeJS.Platform = process.platform): boolean {
-  return platform === 'win32' && /\.(cmd|bat)$/i.test(binPath);
+export function startCli(bin: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; stdin?: string } = {}): ChildProcess {
+  const child = crossSpawn(bin, args, {
+    cwd: opts.cwd,
+    env: opts.env,
+    stdio: [opts.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+  });
+  if (opts.stdin !== undefined && child.stdin) {
+    // The CLI may exit before reading it all; `close` and `error` on the child report that.
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(opts.stdin);
+  }
+  return child;
+}
+
+/** Stops a CLI. On Windows, ending the `.cmd` alone would leave the program it started running. */
+export function stopCli(child: ChildProcess, platform: NodeJS.Platform = process.platform): void {
+  if (platform === 'win32' && child.pid) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else child.kill('SIGTERM');
+}
+
+/** Runs a short CLI command to the end. `code` is null when it was stopped for taking too long. */
+export function runCli(bin: string, args: string[], opts: { env?: NodeJS.ProcessEnv; timeoutMs: number }): Promise<{ code: number | null; output: string }> {
+  return new Promise((resolve, reject) => {
+    const child = startCli(bin, args, { env: opts.env });
+    const timer = setTimeout(() => stopCli(child), opts.timeoutMs);
+    let output = '';
+    for (const stream of [child.stdout, child.stderr]) {
+      stream?.setEncoding('utf8');
+      stream?.on('data', (chunk: string) => {
+        output += chunk;
+      });
+    }
+    child.once('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.once('close', (code) => {
+      clearTimeout(timer);
+      resolve({ code, output });
+    });
+  });
 }

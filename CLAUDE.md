@@ -8,7 +8,7 @@ It is niche-agnostic. A baker, a fitness coach and a tech reviewer should all fe
 
 ## Status (22 Dec 2026)
 
-v1.0.1. Phases 1 to 4d are done and on `main`: desktop app, SQLite, three AI providers (each by CLI plan or API key), real research, media hand-off, phone companion and iPhone app. After those came zero-terminal onboarding, the UI rebuild with a dark theme, video remix, voice memory, social connectors, Audit Profile and multiple chats. What's next is in `docs/ROADMAP.md`. Known problems are in `docs/HANDOVER.md`.
+v1.0.1. The desktop app is done and on `main`: SQLite, three AI providers (each by CLI plan or API key), real research and media hand-off. After those came zero-terminal onboarding, the UI rebuild with a dark theme, video remix, voice memory, social connectors, Audit Profile and multiple chats. **The phone is in progress, not a finished feature:** the phone screens (`src/mobile`), the companion server and the iPhone app are merged but incomplete. Don't describe them as shipped. What's missing is in `docs/ROADMAP.md`, along with what's next. Known problems are in `docs/HANDOVER.md`.
 
 Work one milestone at a time.
 
@@ -66,8 +66,8 @@ src/
   ui/          the component kit. Every screen is built from these.
   shell/       app frame: sidebar, status bar, agent panel, ⌘K search, splash
   screens/     one folder per screen
-  mobile/      phone screens, served at /m/*
-ios/CDE/       native iPhone app. Frozen: keep it building, don't add features
+  mobile/      phone screens, served at /m/* (in progress)
+ios/CDE/       native iPhone app (in progress, on hold): keep it building, don't add features unless asked
 ```
 
 Rules:

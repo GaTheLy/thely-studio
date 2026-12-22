@@ -2,7 +2,9 @@
 
 A desktop studio for content creators, with an AI agent working inside it. Ideas and research, a board, a calendar, scripts, shot lists, editing hand-off, publishing kits and results live in one app on your own computer. Creators bring their own AI (Claude, OpenAI or Gemini). Every change the agent makes shows a receipt and can be undone, and everything it makes can also be changed by hand.
 
-**Status:** v1.0.1 (22 December 2026). Mac (Apple silicon and Intel) and Windows installers, a phone companion over Wi-Fi, and a native iPhone app you build yourself in Xcode.
+**Status:** v1.0.1 (22 December 2026). Mac (Apple silicon and Intel) and Windows installers.
+
+**In progress:** using TheLy from a phone. The code is in the repo (`src/mobile`, `electron/main/phoneServer.ts`, `ios/CDE`), but it isn't finished, so don't count on it or advertise it yet.
 
 **About the name:** the product is TheLy. It started as CDE (Content Development Environment), and the code still says so: `CdeApi`, `cde-mcp`, `cde.sqlite`, `ios/CDE`. They mean the same thing.
 
@@ -11,7 +13,7 @@ A desktop studio for content creators, with an AI agent working inside it. Ideas
 ```bash
 npm install
 npm run dev:app      # the desktop app, with hot reload
-npm run dev          # the browser demo at http://localhost:5173, with a scripted agent; /m for the phone screens
+npm run dev          # the browser demo at http://localhost:5173, with a scripted agent; /m for the unfinished phone screens
 npm run typecheck && npm run lint && npm test
 npm run dist:mac     # Mac .dmg files in release/  (dist:win for the Windows installer)
 ```
@@ -41,4 +43,4 @@ Push a `v*` tag. GitHub Actions runs the checks, builds the Mac and Windows inst
 
 ## Stack
 
-Electron, React 19, TypeScript (strict), Vite, Tailwind CSS 4, TanStack Query, SQLite (better-sqlite3 + Drizzle), the Claude Agent SDK, MCP, and SwiftUI for the iPhone app.
+Electron, React 19, TypeScript (strict), Vite, Tailwind CSS 4, TanStack Query, SQLite (better-sqlite3 + Drizzle), the Claude Agent SDK, and MCP. The unfinished iPhone app uses SwiftUI.

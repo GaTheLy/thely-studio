@@ -37,7 +37,8 @@ describe('cross-platform CLI and PATH helpers', () => {
     expect(foundClaude).toBe(claudeExe);
   });
 
-  it('resolves POSIX binaries via colon-delimited PATH and Homebrew fallback', () => {
+  // Paths are joined the way the computer running this does it, so Mac paths can only be checked on Mac or Linux.
+  it.skipIf(process.platform === 'win32')('resolves POSIX binaries via colon-delimited PATH and Homebrew fallback', () => {
     const found = findCliExecutable('agy', {
       platform: 'darwin',
       home: '/Users/dev',

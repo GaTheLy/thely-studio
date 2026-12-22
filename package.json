@@ -3,7 +3,7 @@
   "description": "TheLy — agentic local-first desktop workspace for content creators",
   "author": "TheLy",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {

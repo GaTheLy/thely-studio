@@ -2,7 +2,7 @@
 
 A desktop studio for content creators, with an AI agent working inside it. Ideas and research, a board, a calendar, scripts, shot lists, editing hand-off, publishing kits and results live in one app on your own computer. Creators bring their own AI (Claude, OpenAI or Gemini). Every change the agent makes shows a receipt and can be undone, and everything it makes can also be changed by hand.
 
-**Status:** v1.0.2 (22 December 2026). Mac (Apple silicon and Intel) and Windows installers.
+**Status:** v1.0.3 (22 December 2026). Mac (Apple silicon and Intel) and Windows installers.
 
 **In progress:** using TheLy from a phone. The code is in the repo (`src/mobile`, `electron/main/phoneServer.ts`, `ios/CDE`), but it isn't finished, so don't count on it or advertise it yet.
 

@@ -8,7 +8,7 @@ It is niche-agnostic. A baker, a fitness coach and a tech reviewer should all fe
 
 ## Status (22 Dec 2026)
 
-v1.0.2. The desktop app is done and on `main`: SQLite, three AI providers (each by CLI plan or API key), real research and media hand-off. After those came zero-terminal onboarding, the UI rebuild with a dark theme, video remix, voice memory, social connectors, Audit Profile and multiple chats. **The phone is in progress, not a finished feature:** the phone screens (`src/mobile`), the companion server and the iPhone app are merged but incomplete. Don't describe them as shipped. What's missing is in `docs/ROADMAP.md`, along with what's next. Known problems are in `docs/HANDOVER.md`.
+v1.0.3. The desktop app is done and on `main`: SQLite, three AI providers (each by CLI plan or API key), real research and media hand-off. After those came zero-terminal onboarding, the UI rebuild with a dark theme, video remix, voice memory, social connectors, Audit Profile and multiple chats. **The phone is in progress, not a finished feature:** the phone screens (`src/mobile`), the companion server and the iPhone app are merged but incomplete. Don't describe them as shipped. What's missing is in `docs/ROADMAP.md`, along with what's next. Known problems are in `docs/HANDOVER.md`.
 
 Work one milestone at a time.
 

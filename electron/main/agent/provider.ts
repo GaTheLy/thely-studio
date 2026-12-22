@@ -29,8 +29,8 @@ export interface AgentTurnResult {
 
 /**
  * Multi-provider agent interface (T3 Code pattern).
- * Phase 3 ships ClaudeProvider; Phase 3b adds CodexProvider and GeminiProvider
- * behind this exact same contract, sharing cde-mcp and all 17 CDE tools.
+ * Implemented by the Claude, Codex and Antigravity CLI providers and by DirectApiProvider (API keys).
+ * All of them run the same named CDE tools.
  */
 export interface AgentProvider {
   readonly id: string;

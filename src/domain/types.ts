@@ -205,7 +205,7 @@ export interface IdeaBrief {
 export interface Idea {
   id: ID;
   title: string;
-  /** The creator's own notes. The agent never writes here. */
+  /** The creator's notes. The agent may add to them (write_brief), with a receipt and Undo. */
   notes: string;
   /** From the agent, pre-ticked at Make it. */
   suggestedFormat?: Format;

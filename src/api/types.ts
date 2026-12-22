@@ -104,8 +104,8 @@ export interface PhonePairingInfo {
 }
 
 /**
- * The only way the UI reads or changes data. Phase 1 is the in-memory mock;
- * the real backend implements the same interface later.
+ * The only way the UI reads or changes data. The desktop app (IPC), a paired phone (HTTP)
+ * and the in-browser demo all implement it.
  * User writes create no receipts. Agent writes return or post an AgentChange.
  */
 export interface CdeApi {

@@ -1,5 +1,5 @@
 // Agent tools. Each mutates the db through the store with change metadata, so it
-// records an AgentChange with undo patches. Names match docs/DOMAIN.md and the future cde-mcp.
+// records an AgentChange with undo patches. Names match docs/DOMAIN.md and cde-mcp.
 import { addDays, count, datePart, fmtDay, timePart } from '../../domain/dates';
 import { makePieces } from './handoff';
 import { outputMoveEffects } from '../../domain/moves';

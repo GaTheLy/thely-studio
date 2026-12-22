@@ -33,7 +33,7 @@ export interface CreateCdeMcpOptions {
 }
 
 /**
- * Creates the stdio MCP server exposing CDE's 17 named tools.
+ * Creates the stdio MCP server exposing CDE's named tools (AGENT_TOOLS), scoped to the thread.
  * Every tool call is forwarded over 127.0.0.1 with Bearer auth to CDE's Local HTTP API,
  * so every write runs inside SQLite with receipts and safe Undo.
  */

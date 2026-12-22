@@ -34,7 +34,7 @@ export function KitSchedule() {
         <Demo label="FormatMarker, FormatLegend, TrayChip">
           <FormatMarker family="video" /> <FormatMarker family="article" hollow /> <FormatMarker family="neutral" hollow />
           <FormatLegend note="Filled: a post, one per platform. Outline: shoot, edit or target" />
-          <TrayChip family="article" draggable onDragStart={() => undefined}>Notion vs Obsidian</TrayChip>
+          <TrayChip family="article" draggable onDragStart={() => undefined}>PyTorch vs MLX</TrayChip>
         </Demo>
         <Demo label="DayNumber, Popover">
           <DayNumber>7</DayNumber><DayNumber today>12</DayNumber><DayNumber muted>30</DayNumber><DayNumber>1 Dec</DayNumber>
@@ -52,9 +52,9 @@ export function KitSchedule() {
       <Section title="Chat">
         <div className="flex w-agent flex-col gap-4">
           <MessageTime>Today, 16:42</MessageTime>
-          <Message role="user">Move the morning routine to Saturday</Message>
-          <Message role="agent" after={<ReceiptList><Receipt title="The morning routine that finally stuck" tool="reschedule" detail="Fri 18 → Sat 19 Dec, 19:00" onOpen={() => undefined} onUndo={() => undefined} /></ReceiptList>}>
-            Moved "The morning routine that finally stuck" to Sat 19 Dec at 19:00.
+          <Message role="user">Move the backprop explanation to Saturday</Message>
+          <Message role="agent" after={<ReceiptList><Receipt title="The backprop explanation that finally stuck" tool="reschedule" detail="Fri 18 → Sat 19 Dec, 19:00" onOpen={() => undefined} onUndo={() => undefined} /></ReceiptList>}>
+            Moved "The backprop explanation that finally stuck" to Sat 19 Dec at 19:00.
           </Message>
           {sent.map((t, i) => <Message key={i} role="user">{t}</Message>)}
           <Composer context="Context: board" onSend={(t) => setSent((s) => [...s, t])} />
@@ -65,7 +65,7 @@ export function KitSchedule() {
         <Demo label="after a user move">
           {toast ? (
             <Toast onClose={() => setToast(false)} action={<Button size="sm" onClick={() => setToast(false)}>Undo</Button>}>
-              YouTube post for "The morning routine that finally stuck" now Sat 19 at 19:00.
+              YouTube post for "The backprop explanation that finally stuck" now Sat 19 at 19:00.
             </Toast>
           ) : (
             <Button size="sm" variant="ghost" onClick={() => setToast(true)}>Show again</Button>

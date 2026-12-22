@@ -169,7 +169,7 @@ export async function add(ctx: IdeasCtx, thread: string, text: string) {
   return true;
 }
 
-/** 'Make "A desk under $300" a short for Thursday': a one-row proposal for an idea already in the bank. */
+/** 'Make "Eigenvectors, explained" a short for Thursday': a one-row proposal for an idea already in the bank. */
 export async function makeOne(ctx: IdeasCtx, thread: string, text: string) {
   const parsed = parseMake(text, ctx.today);
   if (!parsed) return false;

@@ -59,16 +59,16 @@ export function KitBasics() {
 
       <Section title="Surfaces">
         <Demo label="Card">
-          <Card><Text variant="card">The morning routine that finally stuck</Text><Text variant="caption" tone="muted" mono>Editing · Fri 18</Text></Card>
+          <Card><Text variant="card">The backprop explanation that finally stuck</Text><Text variant="caption" tone="muted" mono>Editing · Fri 18</Text></Card>
           <Card selected><Text variant="card">Selected card</Text><Text variant="caption" tone="muted">1.5 px ink ring</Text></Card>
         </Demo>
         <Demo label="Panel"><Panel><Text>Trays and grouped tools.</Text></Panel></Demo>
         <Demo label="ListGroup">
           <div className="w-100">
             <ListGroup>
-              <Text>Remote work habits</Text>
-              <Text>Desks on a budget</Text>
-              <Text>Focus and attention</Text>
+              <Text>Life as an AI engineer</Text>
+              <Text>Math for machine learning</Text>
+              <Text>Apple Developer Academy</Text>
             </ListGroup>
           </div>
         </Demo>
@@ -81,7 +81,7 @@ export function KitBasics() {
         <Demo label="TextLink, BackLink, Disclosure">
           <div className="flex flex-col gap-3">
             <BackLink to="/board">Board</BackLink>
-            <Text variant="small">From the idea <TextLink to="/ideas">What changed when people tried a four-day week</TextLink>.</Text>
+            <Text variant="small">From the idea <TextLink to="/ideas">What AI engineers actually spend their week on</TextLink>.</Text>
             <KitDisclosure />
           </div>
         </Demo>

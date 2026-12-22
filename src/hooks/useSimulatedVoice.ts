@@ -3,8 +3,8 @@ import type { Voice } from '../ui';
 
 // What the simulated voice note "hears", in turn. The real app transcribes on the phone.
 const IDEAS = [
-  "A desk lamp that doesn't glare on camera",
-  'What I stopped buying for my desk this year',
+  "Why softmax has an exponent in it",
+  "What I stopped doing when a model won't converge",
   'Three things I do before every shoot',
 ];
 // In a chat it hears things you'd say to the agent, not idea titles.

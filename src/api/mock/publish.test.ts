@@ -10,11 +10,11 @@ const memory = () => {
 };
 const fast = () => createMockApi({ storage: memory(), latency: [0, 0], agentDelay: [0, 0] });
 const settle = () => new Promise((r) => setTimeout(r, 20));
-const MR = 'piece-morning-routine';
+const MR = 'piece-backprop';
 
 test('YouTube chapters come from the script headings and their times', () => {
   const db = seedDb();
-  expect(chapters(db.scripts[MR]?.blocks ?? [], 2.6)).toBe('00:00 Hook\n00:30 The routine\n03:02 Why it stuck');
+  expect(chapters(db.scripts[MR]?.blocks ?? [], 2.6)).toBe('00:00 Hook\n00:30 The explanation\n03:02 Why it stuck');
 });
 
 test('the LinkedIn preview cuts at about 210 characters, on a word', () => {
@@ -33,11 +33,11 @@ test('the B-roll list is the B-roll shots, where they go, and what is not shot y
   const piece = db.pieces[MR];
   if (!piece) throw new Error('missing piece');
   const csv = brollCsv(piece, rows);
-  expect(csv.filename).toBe('the-morning-routine-that-finally-stuck-broll.csv');
+  expect(csv.filename).toBe('the-backprop-explanation-that-finally-stuck-broll.csv');
   expect(csv.content.split('\n')[0]).toBe('#,Shot,Where it goes,Clip,Take');
 });
 
-test('the morning routine goes from Editing to Published through the UI\'s writes, posts from reminder-set to posted', async () => {
+test('the backprop explanation goes from Editing to Published through the UI\'s writes, posts from reminder-set to posted', async () => {
   const api = fast();
   await api.resolveSlip('task-mr-broll', 'stock');
   await api.setReminders(MR);
@@ -62,12 +62,12 @@ test('the morning routine goes from Editing to Published through the UI\'s write
 test('captions differ by platform, and a caption the user typed only gets a suggestion', async () => {
   const api = fast();
   await api.updateOutput('out-tt-reels', { caption: 'My own Reels caption.' });
-  await api.sendMessage('piece:piece-three-tab', 'Draft the captions');
+  await api.sendMessage('piece:piece-three-questions', 'Draft the captions');
   await settle();
   const db = await api.getSnapshot();
   const [tt, reels, shorts] = ['out-tt-tiktok', 'out-tt-reels', 'out-tt-shorts'].map((id) => db.outputs[id]);
   expect(tt?.caption).toContain('Would you try it?');
-  expect(shorts?.title).toBe('My three-tab browser rule');
+  expect(shorts?.title).toBe('My three-question rule for AI papers');
   expect(reels?.caption).toBe('My own Reels caption.');
   expect(reels?.suggestion?.field).toBe('caption');
   expect(reels?.suggestion?.text).toContain('Save this');
@@ -78,7 +78,7 @@ test('the teaser fix rewords "out Friday" to the new day and adds the link task;
   await api.moveOutput('out-mr-youtube', '2026-12-19T19:00');
   const change = await api.fixLinkOrder('out-mr-teaser');
   let db = await api.getSnapshot();
-  expect(db.outputs['out-mr-teaser']?.caption).toBe('I tried every morning routine on the internet for a year. One stuck. The full video is out Saturday at 19:00.');
+  expect(db.outputs['out-mr-teaser']?.caption).toBe('I tried every backprop explanation on the internet. One stuck. The full video is out Saturday at 19:00.');
   expect(Object.values(db.tasks).some((t) => t.outputId === 'out-mr-teaser' && t.due === '2026-12-19T19:00')).toBe(true);
   await api.undoChange(change.id);
   db = await api.getSnapshot();
@@ -87,8 +87,8 @@ test('the teaser fix rewords "out Friday" to the new day and adds the link task;
 
 test('posts can be added and removed: a vertical cut the day after, a teaser the day before, linked to the main post', async () => {
   const api = fast();
-  const cut = await api.addOutput('piece-note-takers', { kind: 'vertical-cut', platform: 'reels' });
-  const teaser = await api.addOutput('piece-note-takers', { kind: 'teaser', platform: 'linkedin' });
+  const cut = await api.addOutput('piece-ai-tutors', { kind: 'vertical-cut', platform: 'reels' });
+  const teaser = await api.addOutput('piece-ai-tutors', { kind: 'teaser', platform: 'linkedin' });
   let db = await api.getSnapshot();
   expect([db.outputs[cut]?.label, db.outputs[cut]?.scheduledAt]).toEqual(['Vertical cut', '2026-12-23T12:00']);
   expect([db.outputs[teaser]?.label, db.outputs[teaser]?.scheduledAt, db.outputs[teaser]?.linksTo]).toEqual(['LinkedIn teaser', '2026-12-21T08:30', 'out-nt-youtube']);

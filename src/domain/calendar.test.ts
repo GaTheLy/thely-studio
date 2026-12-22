@@ -15,7 +15,7 @@ test('agenda days: every day in order, empty ones too, days off marked, items on
   const db = seedDb();
   const week = agendaDays(agendaRange('week', '2026-12-14'), db);
   expect(week.map((d) => d.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
-  expect(week[0]?.items.some((i) => i.kind === 'work' && i.work === 'shoot' && i.pieceId === 'piece-shortcut')).toBe(true);
+  expect(week[0]?.items.some((i) => i.kind === 'work' && i.work === 'shoot' && i.pieceId === 'piece-dot-product')).toBe(true);
   expect(week.every((d) => d.items.every((i) => i.date === d.date))).toBe(true);
   const xmas = agendaDays({ from: '2026-12-24', to: '2026-12-26' }, db);
   expect(xmas.map((d) => d.off)).toEqual([false, true, false]);

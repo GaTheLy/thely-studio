@@ -13,9 +13,9 @@ const PROPOSAL: Extract<ChatChoice, { kind: 'proposal' }> = {
   weekStart: '2026-12-21',
   notes: ["Fri 25 kept free, it's a day off."],
   rows: [
-    row({ id: 'a', title: 'What changed when people tried a four-day week', format: 'short', platforms: ['tiktok', 'reels', 'shorts'], publishDate: '2026-12-26', hoursThisWeek: 3 }),
-    row({ id: 'b', title: 'Calendar apps now plan your day', format: 'article', platforms: ['linkedin'], publishDate: '2026-12-23', hoursThisWeek: 2 }),
-    row({ id: 'c', title: "A desk under $300 that doesn't look cheap", format: 'carousel', platforms: ['instagram', 'linkedin'], publishDate: '2026-12-25', hoursThisWeek: 2, dayOff: true }),
+    row({ id: 'a', title: 'What AI engineers actually spend their week on', format: 'short', platforms: ['tiktok', 'reels', 'shorts'], publishDate: '2026-12-26', hoursThisWeek: 3 }),
+    row({ id: 'b', title: 'Small models now run on your laptop', format: 'article', platforms: ['linkedin'], publishDate: '2026-12-23', hoursThisWeek: 2 }),
+    row({ id: 'c', title: "Eigenvectors, explained in six drawings", format: 'carousel', platforms: ['instagram', 'linkedin'], publishDate: '2026-12-25', hoursThisWeek: 2, dayOff: true }),
   ],
 };
 

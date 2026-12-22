@@ -25,7 +25,7 @@ test('parseAdd needs a format, so a reply like "Add it anyway" is not a new idea
 });
 
 test('parseMake reads which idea, as what, and when', () => {
-  expect(parseMake('Make "A desk under $300" a short for Thursday', MOCK_TODAY)).toEqual({ title: 'A desk under $300', format: 'short', day: '2026-12-17' });
+  expect(parseMake('Make "Eigenvectors, explained" a short for Thursday', MOCK_TODAY)).toEqual({ title: 'Eigenvectors, explained', format: 'short', day: '2026-12-17' });
   expect(parseMake('make "Calendar apps" as an article', MOCK_TODAY)).toEqual({ title: 'Calendar apps', format: 'article' });
   expect(parseMake('Make "Calendar apps" better', MOCK_TODAY)).toBeNull();
 });
@@ -35,7 +35,7 @@ describe('research', () => {
     const api = fast();
     const events: DbEvent[] = [];
     api.subscribe((e) => events.push(e));
-    await api.sendMessage('ideas', 'Research: what happens after a four-day week?');
+    await api.sendMessage('ideas', 'Research: what does an AI engineer do all week?');
     await settle();
     const progress = events.flatMap((e) => (e.type === 'progress' ? [e.progress] : []));
     expect(progress[0]?.sources.every((s) => !s.done)).toBe(true);
@@ -53,7 +53,7 @@ describe('research', () => {
   test('Stop saves nothing', async () => {
     const store = createStore();
     const agent = createAgent(store, { think: async () => undefined, chunk: async () => undefined, step: async () => void (await settle(5)), today: MOCK_TODAY });
-    const run = agent.reply('ideas', 'Research: desks under $300');
+    const run = agent.reply('ideas', 'Research: eigenvectors');
     await settle(8);
     agent.stop('ideas');
     await run;
@@ -65,10 +65,10 @@ describe('research', () => {
 describe('talking', () => {
   test('Talk about this only says what CDE has', async () => {
     const api = fast();
-    await api.sendMessage('ideas', 'Tell me about "People who tried a four-day week, and what changed"');
+    await api.sendMessage('ideas', 'Tell me about "What does your week as an AI engineer really look like?"');
     await settle();
     const text = (await lastMsg(api))?.text ?? '';
-    expect(text).toContain('It came from r/WorkFromHome.');
+    expect(text).toContain('It came from r/cscareerquestions.');
     expect(text).toContain('400 upvotes in a day');
     expect(text).toContain("I only have the headline and that");
   });

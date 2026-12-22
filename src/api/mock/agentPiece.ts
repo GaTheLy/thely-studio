@@ -10,15 +10,15 @@ export const PIECE_HELP = 'In the demo I can write a first draft, tighten the sc
 
 /** Scripted hook options for the seed pieces; anything else gets two plain variations of its title. */
 const HOOKS: Record<string, string[]> = {
-  'piece-note-takers': ['Only one of the four AI note-takers I paid for is still on my laptop.', '62 meetings, 4 AI note-takers, 1 worth paying for.'],
-  'piece-shortcut': ['I got an hour a week back by pressing one key.', 'Six apps, one key, every morning.'],
-  'piece-three-tab': ['If you have more than three tabs open, this is for you.', "Three tabs. That's my whole system."],
-  'piece-morning-routine': ['A year of morning routines, and only one survived.', 'Twelve minutes every morning, even on bad days.'],
+  'piece-ai-tutors': ['Only one of the four AI tutors I paid for is still on my laptop.', '62 problems, 4 AI tutors, 1 worth paying for.'],
+  'piece-dot-product': ["You already understand the dot product. You just haven't seen it.", 'Two arrows, one shadow, and the formula makes sense.'],
+  'piece-three-questions': ['If your folder of unread papers keeps growing, this is for you.', "Three questions. That's my whole system."],
+  'piece-backprop': ['Dozens of backprop explanations, and only one survived.', 'Twelve minutes, one neuron, and backprop finally makes sense.'],
 };
 
 /** Replies the agent gives to a comment sent from the script, by comment. Numbers come from the script itself. */
 const COMMENT_EDITS: Record<string, string> = {
-  'cm-nt-1': 'Same meetings, same laptop, same mic, for 30 days: 62 meetings in all.',
+  'cm-nt-1': 'Same problems, same notebook, same hour, for 30 days: 62 problems in all.',
 };
 
 const list = (n: number[]) => (n.length < 2 ? `${n[0] ?? ''}` : `${n.slice(0, -1).join(', ')} and ${n.at(-1) ?? ''}`);

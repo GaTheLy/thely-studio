@@ -5,7 +5,7 @@ import { useChooseFolder, useMatchFiles, useUpdatePiece } from '../../hooks/useD
 import { useToast } from '../../shell/Toasts';
 import { Button, ListGroup, Text } from '../../ui';
 
-/** "~/Movies/CDE/Morning routine" → "Morning routine": the folder's own name, which is what people recognise. */
+/** "~/Movies/CDE/Backprop" → "Backprop": the folder's own name, which is what people recognise. */
 const folderName = (path: string) => path.split('/').filter(Boolean).pop() ?? path;
 
 /**

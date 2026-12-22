@@ -2,14 +2,14 @@ import type { PlanIdea } from '../../domain/planner';
 
 /** What the scripted agent proposes from this morning's top finds (M4 uses this for "Plan next week"). */
 export const WEEK_IDEAS: PlanIdea[] = [
-  { title: 'What changed when people tried a four-day week', format: 'short', platforms: ['tiktok', 'reels', 'shorts'], findIds: ['find-four-day'] },
-  { title: "Calendar apps now plan your day. Here's what I'd keep", format: 'article', platforms: ['linkedin'], findIds: ['find-calendar-auto'] },
+  { title: 'What AI engineers actually spend their week on', format: 'short', platforms: ['tiktok', 'reels', 'shorts'], findIds: ['find-engineer-week'] },
+  { title: "Small models now run on your laptop. Here's what I'd use them for", format: 'article', platforms: ['linkedin'], findIds: ['find-small-models'] },
   {
-    title: "A desk under $300 that doesn't look cheap",
+    title: "Eigenvectors, explained in six drawings",
     format: 'carousel',
     platforms: ['instagram'],
-    findIds: ['find-desk-300'],
+    findIds: ['find-eigenvectors'],
     extraOutputs: [{ platform: 'linkedin', kind: 'text-post', label: 'LinkedIn text post' }],
   },
-  { title: 'I let my calendar plan itself for a month', format: 'long-video', platforms: ['youtube'], findIds: ['find-calendar-auto'] },
+  { title: 'I let an AI agent run my study plan for a month', format: 'long-video', platforms: ['youtube'], findIds: ['find-small-models'] },
 ];

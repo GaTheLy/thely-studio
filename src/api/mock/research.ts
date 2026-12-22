@@ -5,37 +5,37 @@ interface Scripted { sources: { name: string; pages: number }[]; findings: { tex
 
 const BRIEFS: { match: RegExp; brief: Scripted }[] = [
   {
-    match: /four-day|4-day|four day/i,
+    match: /ai engineer|engineers? (really |actually )?(do|spend)/i,
     brief: {
       sources: [
-        { name: 'r/WorkFromHome thread', pages: 3 },
-        { name: 'Remote Weekly newsletter', pages: 2 },
-        { name: 'UK four-day week pilot summary', pages: 4 },
-        { name: 'r/digitalnomad thread', pages: 2 },
+        { name: 'r/cscareerquestions thread', pages: 3 },
+        { name: 'An engineering newsletter', pages: 2 },
+        { name: 'A public survey of ML engineers', pages: 4 },
+        { name: 'r/MachineLearning thread', pages: 2 },
         { name: 'Two personal blogs', pages: 2 },
         { name: 'A podcast episode page', pages: 1 },
       ],
       findings: [
-        { text: 'Most people who tried it kept the same output, with Fridays off rather than shorter days.', sourceCount: 4 },
-        { text: 'The usual reason people went back was meetings spilling into the fifth day.', sourceCount: 3 },
-        { text: 'A few creators batch their content on the first day to protect the long weekend.', sourceCount: 2 },
+        { text: 'Most people say cleaning and checking data takes more of the week than training.', sourceCount: 4 },
+        { text: 'Talking to the people who will use the model comes up as the part nobody warned them about.', sourceCount: 3 },
+        { text: 'A few keep one day free of new experiments, to write down what they learned.', sourceCount: 2 },
       ],
     },
   },
   {
-    match: /desk|chair|monitor|lamp/i,
+    match: /eigen|matri|vector|algebra|math/i,
     brief: {
       sources: [
-        { name: 'r/battlestations threads', pages: 4 },
-        { name: 'Wirecutter guide', pages: 2 },
-        { name: 'r/malelivingspace thread', pages: 2 },
-        { name: 'Three product pages', pages: 3 },
-        { name: 'A budget setup video description', pages: 1 },
+        { name: 'r/learnmath threads', pages: 4 },
+        { name: 'An open textbook chapter', pages: 2 },
+        { name: 'r/math thread', pages: 2 },
+        { name: 'Three lecture notes', pages: 3 },
+        { name: 'A video description', pages: 1 },
       ],
       findings: [
-        { text: 'The setups people praise spend most on the chair and the least on the desk itself.', sourceCount: 3 },
-        { text: 'Cable management and one lamp change how a cheap desk looks more than anything else.', sourceCount: 4 },
-        { text: 'Secondhand office furniture comes up as the best value in most threads.', sourceCount: 2 },
+        { text: 'The explanations people praise start with a picture, not with the characteristic equation.', sourceCount: 3 },
+        { text: "Showing the arrows that don't turn helps more people than any formula.", sourceCount: 4 },
+        { text: 'Most threads suggest working one 2 by 2 example by hand first.', sourceCount: 2 },
       ],
     },
   },

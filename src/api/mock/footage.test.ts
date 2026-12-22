@@ -18,13 +18,13 @@ test('a clip name points to its shot; stray clips point nowhere', () => {
 
 test('the folder shows what is not linked yet, and Match by name links clips to their shots', async () => {
   const db = seedDb();
-  const piece = db.pieces['piece-shortcut'];
+  const piece = db.pieces['piece-dot-product'];
   if (!piece) throw new Error('missing piece');
   expect(unlinkedFiles(db, piece).map((f) => f.name)).toEqual(['SC03_T1.mov', 'SC03_T2.mov', 'SC04_T1.mov', 'IMG_4021.mov']);
   expect(matchFiles(db, piece).map((m) => [m.shotId, m.file.name])).toEqual([['shot-sc-03', 'SC03_T1.mov'], ['shot-sc-03', 'SC03_T2.mov'], ['shot-sc-04', 'SC04_T1.mov']]);
 
   const api = fast();
-  expect(await api.matchFiles('piece-shortcut')).toBe(3);
+  expect(await api.matchFiles('piece-dot-product')).toBe(3);
   const shots = (await api.getSnapshot()).shots;
   expect(shots['shot-sc-03']?.takes.map((t) => [t.clip, t.kept])).toEqual([['SC03_T1.mov', true], ['SC03_T2.mov', false]]);
   expect(shots['shot-sc-03']?.done).toBe(true);
@@ -39,7 +39,7 @@ test('linking by hand adds a take; unlinking keeps the file in the folder', asyn
   await api.unlinkTake('shot-sc-05', take?.id ?? '');
   db = await api.getSnapshot();
   expect(db.shots['shot-sc-05']?.takes).toEqual([]);
-  expect(db.pieces['piece-shortcut']?.footage?.some((f) => f.name === 'IMG_4021.mov')).toBe(true);
+  expect(db.pieces['piece-dot-product']?.footage?.some((f) => f.name === 'IMG_4021.mov')).toBe(true);
 });
 
 test('a photo piece is photos and a caption: Photos tab, no script, photos fill frames in order', async () => {

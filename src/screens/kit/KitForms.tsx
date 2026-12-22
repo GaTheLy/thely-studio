@@ -7,7 +7,7 @@ import { Demo } from './Demo';
 interface Row { id: string; time: string; pinned: boolean; audio: string; visual: string }
 
 const ROWS: Row[] = [
-  { id: 'r1', time: '00:00', pinned: true, audio: 'I tried every morning routine on the internet.', visual: 'Close-up, alarm going off' },
+  { id: 'r1', time: '00:00', pinned: true, audio: 'I tried every backprop explanation on the internet.', visual: 'Close-up, a page full of symbols' },
   { id: 'r2', time: '00:06', pinned: false, audio: 'This is the one that stuck, and why.', visual: '' },
   { id: 'r3', time: '00:11', pinned: false, audio: '', visual: '' },
 ];
@@ -26,7 +26,7 @@ export function KitForms() {
     <>
       <Section title="Fields">
         <div className="grid max-w-ideas grid-cols-2 gap-4">
-          <Field label="Studio name"><Input placeholder="Mira's studio" /></Field>
+          <Field label="Studio name"><Input placeholder="Abelito's studio" /></Field>
           <Field label="Weekly hours" hint="Starting guess, adjusts after your first 3 pieces"><Input defaultValue="17" inputMode="numeric" /></Field>
           <Field label="Footage folder"><Input disabled value="~/Movies/TheLy" readOnly /></Field>
           <Field label="Format">

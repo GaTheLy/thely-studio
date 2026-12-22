@@ -11,7 +11,7 @@ import { shots } from './shots';
 const byId = <T extends { id: ID }>(rows: T[]): Record<ID, T> => Object.fromEntries(rows.map((r) => [r.id, r]));
 const by = <T,>(rows: T[], key: (r: T) => ID): Record<ID, T> => Object.fromEntries(rows.map((r) => [key(r), r]));
 
-/** "Mira's studio" on Sat 12 Dec 2026. A fresh copy every call. */
+/** "Abelito's studio" on Sat 12 Dec 2026. A fresh copy every call. */
 export function seedDb(): Db {
   const allPieces = [...pieces, ...historyPieces];
   return structuredClone({

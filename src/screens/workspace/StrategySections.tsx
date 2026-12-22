@@ -49,7 +49,7 @@ export function PillarsSection({ strategy: s, save }: { strategy: Strategy; save
 export function GuardrailsSection({ strategy: s, save }: { strategy: Strategy; save: (patch: Partial<Strategy>) => void }) {
   return (
     <Section title="Guardrails">
-      <Text variant="small" tone="muted">Rules the agent checks every script and caption against, like "Say when a product was sent for free".</Text>
+      <Text variant="small" tone="muted">Rules the agent checks every script and caption against, like "Say when a tool was given to me for free".</Text>
       <SentenceList label="Guardrail" items={s.guardrails} onChange={(guardrails) => save({ guardrails })} addLabel="Add a guardrail" />
     </Section>
   );

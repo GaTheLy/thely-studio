@@ -9,20 +9,20 @@ export const YEAR_DAILY: [string, string[]][] = [
     'Nine out of ten posts did about the same. The tenth did ten times better, and I could never tell in advance which one it would be.',
     'For the first few months I treated every post like an exam. I rewrote captions four times, changed the first line at midnight, and checked the numbers every hour the next day. When a post did badly I took it personally. When one did well I tried to copy it exactly, and the copy always did worse.',
     'Around day ninety I stopped grading single posts. I started looking at them in batches of ten instead. A batch told me something a single post never could: which topics people saved, which ones they skipped, and which ones only I cared about. Once I saw posts as practice, the bad ones stopped hurting. They were reps.',
-    'The odd thing is that my best posts were rarely the ones I worked hardest on. They were the ones where I had something specific to say and said it plainly. A desk under three hundred dollars, with the price of every item. A browser rule I actually follow. Specific beats clever, almost every time.',
+    'The odd thing is that my best posts were rarely the ones I worked hardest on. They were the ones where I had something specific to say and said it plainly. An eigenvector in six drawings, with a label on every arrow. A paper-reading rule I actually follow. Specific beats clever, almost every time.',
   ]],
   ['A system beats motivation', [
     'I stopped waiting for ideas. I kept a list, and every Sunday I picked seven.',
     'Motivation got me through January. It did not get me through a Tuesday in April when I had a cold and nothing to say. What got me through that day was a list of forty half-ideas and a rule that I only had to pick one and make it small.',
     "The list worked because it was cheap to add to. Anything that made me think \"huh\" went on it: a question from a friend, a setting I changed, a comment under someone else's post. Most items never became posts. The ones that did were usually the ones I had added twice, weeks apart, without noticing.",
     'Sunday became planning day. I spent about forty minutes picking seven ideas, matching them to the days I knew would be busy, and writing the first line of each. The first line is the hard part. With it written, the rest of the post could be done in twenty minutes on a weekday morning.',
-    'I also gave myself permission to post something small. A photo of my desk with one sentence counted. A short clip of a shortcut counted. The rule was "every day", not "something great every day". That one change is the reason I missed four days and not forty.',
+    'I also gave myself permission to post something small. A photo of my notebook with one sentence counted. A short clip of a plot counted too. The rule was "every day", not "something great every day". That one change is the reason I missed four days and not forty.',
   ]],
   ['The numbers I watched, and the ones I stopped watching', [
     'At the start I watched views. Views felt like the score. But views mostly told me how a platform felt about a post that day, and I had no control over that.',
     'Saves and comments were different. A save meant someone wanted to come back to it. A comment meant they had something to say. When I started counting those instead, my choices changed. I made fewer posts designed to be seen and more posts designed to be used.',
     'I typed my numbers into a sheet forty-eight hours after each post. Not every hour, not every day. Forty-eight hours was long enough for the numbers to settle and short enough that I still remembered why I made the post. Once a month I looked at the whole sheet and wrote down one thing I would do differently. Some months that one thing was "nothing, keep going".',
-    'The pattern that held all year was simple: my desk posts got saved far more than anything else, and my posts before nine in the morning got more comments on LinkedIn. Neither was a secret. I only saw them because I wrote the numbers down.',
+    'The pattern that held all year was simple: my math posts got saved far more than anything else, and my posts before nine in the morning got more comments on LinkedIn. Neither was a secret. I only saw them because I wrote the numbers down.',
   ]],
   ['What daily did to my writing', [
     'Writing every day made me faster, but the bigger change was that it made me shorter. When you have to finish something by lunch, you stop writing the sentence that warms up to the point. You start with the point.',

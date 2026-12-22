@@ -27,7 +27,7 @@ export function researchTopic(store: Store, question: string, findings: { text: 
 // ---- Ideas (M4b) ----
 
 /** Which pillar a research topic feeds: the mock's stand-in for the agent's judgement. */
-const PILLAR_FOR_TOPIC: Record<string, string> = { 'topic-remote': 'pillar-habits', 'topic-focus': 'pillar-habits', 'topic-desk': 'pillar-desk', 'topic-tools': 'pillar-tools' };
+const PILLAR_FOR_TOPIC: Record<string, string> = { 'topic-engineer': 'pillar-engineer', 'topic-academy': 'pillar-academy', 'topic-math': 'pillar-math', 'topic-ai': 'pillar-ai' };
 
 /** suggest_ideas: turns this morning's finds that aren't ideas yet into a new list. */
 export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5) {
@@ -44,7 +44,7 @@ export function suggestIdeas(store: Store, today: ISODate = MOCK_TODAY, max = 5)
         const id = newId('idea');
         const format = formats[i % formats.length] ?? 'short';
         const counted = /upvotes|comments/.test(f.why);
-        const news = /verge|wirecutter|weekly/i.test(f.source);
+        const news = /hacker news|weekly/i.test(f.source);
         const pillarId = f.topicId ? PILLAR_FOR_TOPIC[f.topicId] : undefined;
         const pillar = tx.db.settings.strategy.pillars.find((p) => p.id === pillarId);
         tx.put('ideas', id, {

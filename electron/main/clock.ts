@@ -18,7 +18,7 @@ export function localIsoDateTime(now: Date = new Date()): ISODateTime {
 }
 
 /**
- * Returns fixed MOCK_TODAY (2026-12-12) when Mira's demo seed data is loaded so seed dates
+ * Returns fixed MOCK_TODAY (2026-12-12) when the demo seed data is loaded so seed dates
  * line up, and the real Mac system date for the creator's own workspace.
  */
 export function serviceToday(store: Store, now: Date = new Date()): ISODate {

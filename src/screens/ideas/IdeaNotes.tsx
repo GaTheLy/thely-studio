@@ -8,7 +8,7 @@ export function IdeaNotes({ idea }: { idea: Idea }) {
   const update = useUpdateIdea();
   const [draft, setDraft] = useState(idea.notes);
   return (
-    <Field label="Notes" hint="Only you write here. They show on every piece made from this idea.">
+    <Field label="Notes" hint="They show on every piece made from this idea.">
       <Textarea
         rows={4}
         value={draft}

@@ -256,7 +256,7 @@ async function runCheck(
 
 /**
  * Runs one automatic morning research check per calendar day when CDE is open
- * on a real creator workspace (skipped when Mira's demo data is loaded).
+ * on a real creator workspace (skipped when the demo data is loaded).
  */
 export function startMorningResearchScheduler(store: Store): { close(): void } {
   const maybeRun = () => {

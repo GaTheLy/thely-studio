@@ -84,7 +84,7 @@ export function shotsFromNotes(blocks: ScriptBlock[], existing: Pick<Shot, 'scri
       const note = b.visual?.trim() ?? '';
       const framing = framingFromNote(note);
       const group = framing === 'screen' ? 'Screen recordings' : /b-roll/i.test(note) ? 'B-roll' : 'Camera';
-      // "Close-up, browser with three tabs" → the description is what follows the framing.
+      // "Close-up, a printed paper with notes" → the description is what follows the framing.
       const description = note.replace(/^(close-up|close|medium|wide|insert|screen recording|b-roll)\s*,?\s*/i, '') || note;
       return { line: b.audio, scriptBlockId: b.id, framing, group, description: description.charAt(0).toUpperCase() + description.slice(1) };
     });

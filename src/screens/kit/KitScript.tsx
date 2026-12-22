@@ -5,7 +5,7 @@ import { Button, CopyButton, DiffText, DragHandle, SelectionBar, StageSteps, Edi
 import { Demo } from './Demo';
 
 export function KitScript() {
-  const [note, setNote] = useState('Close-up, alarm going off');
+  const [note, setNote] = useState('Close-up, a page full of symbols');
   const [sent, setSent] = useState(false);
   const [framing, setFraming] = useState<Shot['framing']>('medium');
   const [moved, setMoved] = useState<string>();
@@ -14,8 +14,8 @@ export function KitScript() {
     <Section title="Script and shot list">
       <Demo label="EditableText change">
         <div className="flex w-100 flex-col gap-1">
-          <EditableText label="Removed line" change="delete" size="reading" value="I recorded about sixty meetings in total, give or take a few." onCommit={() => undefined} />
-          <EditableText label="Added line" change="insert" size="reading" value="That's 62 meetings, from stand-ups to workshops." onCommit={() => undefined} />
+          <EditableText label="Removed line" change="delete" size="reading" value="I worked through about sixty problems in total, give or take a few." onCommit={() => undefined} />
+          <EditableText label="Added line" change="insert" size="reading" value="That's 62 problems, from dot products to eigenvectors." onCommit={() => undefined} />
         </div>
       </Demo>
       <Demo label="DiffText (a pending rewrite as one sentence)">
@@ -43,7 +43,7 @@ export function KitScript() {
       </Demo>
       <Demo label="ScriptComment">
         <div className="w-100">
-          <ScriptComment text="Say how many meetings that was" sent={sent} onSend={() => setSent(true)} onResolve={() => setSent(false)} />
+          <ScriptComment text="Say how many problems that was" sent={sent} onSend={() => setSent(true)} onResolve={() => setSent(false)} />
         </div>
       </Demo>
       <Demo label="DragHandle and RowTools (hover the row)">
@@ -67,13 +67,13 @@ export function KitScript() {
       <Demo label="ThumbnailSketch">
         <div className="grid w-160 grid-cols-3 gap-3">
           <ThumbnailSketch text="12 MINUTES" />
-          <ThumbnailSketch text="1 YEAR / 1 ROUTINE" />
+          <ThumbnailSketch text="1 NEURON / 1 MISTAKE" />
           <ThumbnailSketch text="BEFORE / AFTER" />
         </div>
       </Demo>
       <Demo label="FeedPreview">
         <div className="w-100">
-          <FeedPreview name="Mira's studio" text="I tried every morning routine on the internet for a year. One stuck. The full video is out Friday at 19:00. Here is the part nobody tells you about routines" more cover="Cover image" />
+          <FeedPreview name="Abelito's studio" text="I tried every backprop explanation on the internet. One stuck. The full video is out Friday at 19:00. Here is the part nobody tells you about routines" more cover="Cover image" />
         </div>
       </Demo>
       <Demo label="FileDrop (drop a file from your desktop)">

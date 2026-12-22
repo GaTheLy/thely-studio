@@ -51,7 +51,7 @@ export type MoveIntent =
   | { ok: true; outputId: ID; to: ISODateTime }
   | { ok: false; reason: 'piece' | 'date' | 'unscheduled' };
 
-/** "Move the morning routine to Saturday" → which post, and when. `null` if it isn't a move. */
+/** "Move the backprop explanation to Saturday" → which post, and when. `null` if it isn't a move. */
 export function parseMove(text: string, db: Db, today: ISODate): MoveIntent | null {
   const m = /^\s*(?:please\s+)?(?:move|reschedule|push)\s+(.+?)\s+to\s+(.+?)\s*[.!?]?\s*$/i.exec(text);
   if (!m) return null;
@@ -122,7 +122,7 @@ export function parseAdd(text: string, today: ISODate): { title: string; format:
   return { title: title ? title.charAt(0).toUpperCase() + title.slice(1) : '', format, ...(day ? { day } : {}) };
 }
 
-/** 'Make "A desk under $300" a short for Thursday' → the idea's title, the format and the day. `null` if it isn't one. */
+/** 'Make "Eigenvectors, explained" a short for Thursday' → the idea's title, the format and the day. `null` if it isn't one. */
 export function parseMake(text: string, today: ISODate): { title: string; format: PlanIdea['format']; day?: ISODate } | null {
   const m = /^\s*(?:please\s+)?make\s+["“](.+?)["”]\s+(?:as\s+)?an?\s+(.+?)\s*[.!?]?\s*$/i.exec(text);
   if (!m?.[1]) return null;
@@ -131,5 +131,5 @@ export function parseMake(text: string, today: ISODate): { title: string; format
   return format ? { title: m[1], format, ...(day ? { day } : {}) } : null;
 }
 
-/** A find named in quotes: 'Tell me about "A desk under $300…"'. */
+/** A find named in quotes: 'Tell me about "Eigenvectors, explained…"'. */
 export const quotedTitle = (text: string) => /["“](.+?)["”]/.exec(text)?.[1];

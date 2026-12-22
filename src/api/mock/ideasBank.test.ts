@@ -19,13 +19,13 @@ test('asking for ideas makes a list from fresh finds, with a receipt', async () 
 
 test('an idea is researched in its own thread; the writing waits for the piece', async () => {
   const api = fast();
-  const t = 'idea:idea-calendar-article';
+  const t = 'idea:idea-small-models';
   await api.sendMessage(t, 'Research this');
   await settle();
   await api.sendMessage(t, 'Give me three hooks');
   await settle();
   const db = await api.getSnapshot();
-  const idea = db.ideas['idea-calendar-article'];
+  const idea = db.ideas['idea-small-models'];
   expect(idea?.brief.prep.map((p) => p.text.startsWith('Read '))).toEqual([true, true, true]);
   expect(idea?.brief.sources.length).toBeGreaterThanOrEqual(5);
   const thread = await api.getThread(t);
@@ -35,12 +35,12 @@ test('an idea is researched in its own thread; the writing waits for the piece',
 
 test('Make it turns one idea into two pieces with dated posts, work days and prep once; Undo removes them', async () => {
   const api = fast();
-  const ids = await api.makeIt({ ideaId: 'idea-desk-300', pieces: [
+  const ids = await api.makeIt({ ideaId: 'idea-eigenvectors', pieces: [
     { format: 'carousel', platforms: ['instagram', 'linkedin'], publishDate: '2026-12-13' },
     { format: 'short', platforms: ['tiktok', 'reels', 'shorts'], publishDate: '2026-12-26' },
   ] });
   let db = await api.getSnapshot();
-  expect(ids.map((id) => [db.pieces[id]?.format, db.pieces[id]?.stage, db.pieces[id]?.ideaId])).toEqual([['carousel', 'queued', 'idea-desk-300'], ['short', 'queued', 'idea-desk-300']]);
+  expect(ids.map((id) => [db.pieces[id]?.format, db.pieces[id]?.stage, db.pieces[id]?.ideaId])).toEqual([['carousel', 'queued', 'idea-eigenvectors'], ['short', 'queued', 'idea-eigenvectors']]);
   expect(Object.values(db.outputs).filter((o) => ids.includes(o.pieceId)).map((o) => o.scheduledAt)).toEqual(['2026-12-13T12:00', '2026-12-13T08:30', '2026-12-26T12:00', '2026-12-26T12:00', '2026-12-26T18:00']);
   expect(Object.values(db.blocks).filter((b) => b.pieceId === ids[1]).map((b) => `${b.kind} ${b.date}`)).toEqual(['shoot 2026-12-23', 'edit 2026-12-24']);
   expect(Object.values(db.tasks).filter((t) => ids.includes(t.pieceId)).map((t) => t.pieceId)).toEqual([ids[0], ids[0]]);
@@ -53,15 +53,15 @@ test('Make it turns one idea into two pieces with dated posts, work days and pre
 
 test('a piece with a post already out can\'t be removed', async () => {
   const api = fast();
-  await expect(api.removePieces(['piece-desk-tour'])).rejects.toThrow('already out');
+  await expect(api.removePieces(['piece-formula-wall'])).rejects.toThrow('already out');
 });
 
 test('an idea is removed only while nothing is made from it, and comes back with restore', async () => {
   const api = fast();
-  const rows = await api.removeIdea('idea-phone-room');
-  expect((await api.getSnapshot()).ideas['idea-phone-room']).toBeUndefined();
+  const rows = await api.removeIdea('idea-academy-prep');
+  expect((await api.getSnapshot()).ideas['idea-academy-prep']).toBeUndefined();
   await api.restoreRows(rows);
-  expect((await api.getSnapshot()).ideas['idea-phone-room']?.title).toBe('Phone in another room: what 30 days did to my focus');
+  expect((await api.getSnapshot()).ideas['idea-academy-prep']?.title).toBe("How I'd prepare for the Apple Developer Academy");
   const made = Object.values((await api.getSnapshot()).pieces)[0]?.ideaId ?? '';
   await expect(api.removeIdea(made)).rejects.toThrow('already made');
 });
@@ -89,15 +89,15 @@ test('a first draft on an empty piece is a starter script with a receipt; it nev
 
 test('Make it refuses a place the format can\'t go to', async () => {
   const api = fast();
-  await expect(api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'article', platforms: ['tiktok'], publishDate: '2026-12-26' }] })).rejects.toThrow("An article can't go to TikTok.");
-  await expect(api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'short', platforms: ['youtube'], publishDate: '2026-12-26' }] })).rejects.toThrow("A short can't go to YouTube.");
+  await expect(api.makeIt({ ideaId: 'idea-eigenvectors', pieces: [{ format: 'article', platforms: ['tiktok'], publishDate: '2026-12-26' }] })).rejects.toThrow("An article can't go to TikTok.");
+  await expect(api.makeIt({ ideaId: 'idea-eigenvectors', pieces: [{ format: 'short', platforms: ['youtube'], publishDate: '2026-12-26' }] })).rejects.toThrow("A short can't go to YouTube.");
 });
 
 test('an agent change can\'t be undone once something it changed has been removed', async () => {
   const api = fast();
-  await api.removePieces(['piece-morning-routine']);
+  await api.removePieces(['piece-backprop']);
   await expect(api.undoChange('ch-mr-reschedule')).rejects.toThrow("Something this changed has since been removed, so it can't be undone.");
-  expect((await api.getSnapshot()).pieces['piece-morning-routine']).toBeUndefined();
+  expect((await api.getSnapshot()).pieces['piece-backprop']).toBeUndefined();
 });
 
 test("an idea's receipt can't be undone once something was made from it", async () => {
@@ -142,7 +142,7 @@ test('Fill my week proposes ideas with nothing made yet and changes nothing', as
   await settle();
   const { choice } = await card(api);
   expect(choice.weekStart).toBe('2026-12-21');
-  expect(choice.rows.map((r) => [r.ideaId, r.format])).toEqual([['idea-four-day', 'short'], ['idea-calendar-article', 'article'], ['idea-desk-300', 'carousel'], ['idea-calendar-video', 'long-video']]);
+  expect(choice.rows.map((r) => [r.ideaId, r.format])).toEqual([['idea-engineer-week', 'short'], ['idea-small-models', 'article'], ['idea-eigenvectors', 'carousel'], ['idea-study-agent', 'long-video']]);
   expect(choice.rows.reduce((n, r) => n + r.platforms.length, 0)).toBe(7);
   const after = await api.getSnapshot();
   expect([Object.keys(after.pieces).length, Object.keys(after.changes).length]).toEqual([Object.keys(before.pieces).length, Object.keys(before.changes).length]);
@@ -156,7 +156,7 @@ test('Make 4: four pieces, seven posts, work days, nothing on 25 or 31 Dec; one 
   await api.chooseOption(id, 'make');
   await settle();
   let db = await api.getSnapshot();
-  const made = Object.values(db.pieces).filter((p) => ['idea-four-day', 'idea-calendar-article', 'idea-desk-300', 'idea-calendar-video'].includes(p.ideaId));
+  const made = Object.values(db.pieces).filter((p) => ['idea-engineer-week', 'idea-small-models', 'idea-eigenvectors', 'idea-study-agent'].includes(p.ideaId));
   expect(made).toHaveLength(4);
   expect(Object.values(db.outputs).filter((o) => made.some((p) => p.id === o.pieceId))).toHaveLength(7);
   const blocks = Object.values(db.blocks).filter((b) => made.some((p) => p.id === b.pieceId));
@@ -192,8 +192,8 @@ test('a row changed by hand keeps its date and redoes its work; unticked rows ar
   await api.chooseOption(id, 'make');
   await settle();
   const db = await api.getSnapshot();
-  expect(Object.values(db.pieces).some((p) => p.ideaId === 'idea-calendar-video')).toBe(false);
-  expect(Object.values(db.pieces).find((p) => p.ideaId === 'idea-four-day')?.targetDate).toBe('2026-12-27');
+  expect(Object.values(db.pieces).some((p) => p.ideaId === 'idea-study-agent')).toBe(false);
+  expect(Object.values(db.pieces).find((p) => p.ideaId === 'idea-engineer-week')?.targetDate).toBe('2026-12-27');
 });
 
 test('a row whose idea was made by hand meanwhile is skipped and said so', async () => {
@@ -201,11 +201,11 @@ test('a row whose idea was made by hand meanwhile is skipped and said so', async
   await api.sendMessage('ideas', 'Fill my week');
   await settle();
   const { id } = await card(api);
-  await api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'short', platforms: ['tiktok'], publishDate: '2026-12-26' }] });
+  await api.makeIt({ ideaId: 'idea-eigenvectors', pieces: [{ format: 'short', platforms: ['tiktok'], publishDate: '2026-12-26' }] });
   await api.chooseOption(id, 'make');
   await settle();
   const db = await api.getSnapshot();
-  expect(Object.values(db.pieces).filter((p) => p.ideaId === 'idea-desk-300')).toHaveLength(1);
+  expect(Object.values(db.pieces).filter((p) => p.ideaId === 'idea-eigenvectors')).toHaveLength(1);
   expect((await api.getThread('ideas')).at(-1)?.text).toContain('already made');
 });
 
@@ -274,7 +274,7 @@ test('a proposal row moved to a date too soon for its work is flagged', async ()
 });
 
 const overload = async (api: ReturnType<typeof fast>) => {
-  await api.sendMessage('ideas', 'Make "A desk under $300" a short for Thursday');
+  await api.sendMessage('ideas', 'Make "Eigenvectors, explained" a short for Thursday');
   await settle();
   const m = (await api.getThread('ideas')).at(-1);
   if (m?.choice?.kind !== 'overload') throw new Error('no overload');
@@ -284,13 +284,13 @@ const overload = async (api: ReturnType<typeof fast>) => {
 test('an overload whose idea was made by hand meanwhile makes nothing more, says so and closes', async () => {
   const api = fast();
   const id = await overload(api);
-  await api.makeIt({ ideaId: 'idea-desk-300', pieces: [{ format: 'carousel', platforms: ['instagram'], publishDate: '2026-12-26' }] });
+  await api.makeIt({ ideaId: 'idea-eigenvectors', pieces: [{ format: 'carousel', platforms: ['instagram'], publishDate: '2026-12-26' }] });
   await api.chooseOption(id, 'anyway');
   await settle();
   const db = await api.getSnapshot();
-  expect(Object.values(db.pieces).filter((p) => p.ideaId === 'idea-desk-300')).toHaveLength(1);
+  expect(Object.values(db.pieces).filter((p) => p.ideaId === 'idea-eigenvectors')).toHaveLength(1);
   const thread = await api.getThread('ideas');
-  expect(thread.at(-1)?.text).toContain(`"A desk under $300 that doesn't look cheap" was already made, so I left it.`);
+  expect(thread.at(-1)?.text).toContain(`"Eigenvectors, explained in six drawings" was already made, so I left it.`);
   // The card reads "Nothing was made.", not "You chose: Not now."
   expect(thread.find((m) => m.id === id)?.choice).toMatchObject({ resolved: 'dismissed', made: 0 });
 });
@@ -298,7 +298,7 @@ test('an overload whose idea was made by hand meanwhile makes nothing more, says
 test('an overload whose idea was removed meanwhile says so plainly and closes', async () => {
   const api = fast();
   const id = await overload(api);
-  await api.removeIdea('idea-desk-300');
+  await api.removeIdea('idea-eigenvectors');
   await api.chooseOption(id, 'anyway');
   await settle();
   const thread = await api.getThread('ideas');
@@ -308,7 +308,7 @@ test('an overload whose idea was removed meanwhile says so plainly and closes', 
 
 test('research the agent added can be edited, added to and removed by hand', async () => {
   const api = fast();
-  const idea = (await api.getSnapshot()).ideas['idea-desk-300'];
+  const idea = (await api.getSnapshot()).ideas['idea-eigenvectors'];
   if (!idea) throw new Error('idea');
   const first = idea.brief.prep[0];
   const source = idea.brief.sources[0];
@@ -319,7 +319,7 @@ test('research the agent added can be edited, added to and removed by hand', asy
     api.editResearch(idea.id, { list: 'prep', op: { kind: 'remove', id: first.id } }),
     api.editResearch(idea.id, { list: 'sources', op: { kind: 'edit', id: source.id, patch: { note: 'Mine now' } } }),
   ]);
-  const after = (await api.getSnapshot()).ideas['idea-desk-300']?.brief;
+  const after = (await api.getSnapshot()).ideas['idea-eigenvectors']?.brief;
   expect(after?.prep.map((p) => p.text)).toEqual([...idea.brief.prep.slice(1).map((p) => p.text), 'Borrow a tripod']);
   expect(after?.sources[0]?.note).toBe('Mine now');
 });
@@ -327,21 +327,21 @@ test('research the agent added can be edited, added to and removed by hand', asy
 test("lists: the user files ideas, makes lists and removes the agent's", async () => {
   const api = fast();
   const mine = await api.createList('Maybe in January');
-  await api.setIdeaLists('idea-phone-room', [mine]);
+  await api.setIdeaLists('idea-academy-prep', [mine]);
   const removed = await api.removeList('list-bangers');
   let db = await api.getSnapshot();
   expect(db.ideaLists['list-bangers']).toBeUndefined();
   expect(Object.values(db.ideas).some((i) => i.listIds.includes('list-bangers'))).toBe(false);
-  expect(db.ideas['idea-phone-room']?.listIds).toEqual([mine]);
+  expect(db.ideas['idea-academy-prep']?.listIds).toEqual([mine]);
   // An idea that was in the list is renamed, given notes and filed elsewhere before Undo.
-  await api.updateIdea('idea-desk-300', { title: 'Desk under $300, renamed', notes: 'My angle' });
-  await api.setIdeaLists('idea-desk-300', [mine]);
+  await api.updateIdea('idea-eigenvectors', { title: 'Eigenvectors, renamed', notes: 'My angle' });
+  await api.setIdeaLists('idea-eigenvectors', [mine]);
   await api.restoreList(removed);
   db = await api.getSnapshot();
   // Undo puts the list back on it and keeps everything done since.
   expect(db.ideaLists['list-bangers']?.name).toBeDefined();
-  expect(db.ideas['idea-desk-300']).toMatchObject({ title: 'Desk under $300, renamed', notes: 'My angle', listIds: [mine, 'list-bangers'] });
-  expect(db.ideas['idea-phone-room']?.listIds).toEqual([mine]);
+  expect(db.ideas['idea-eigenvectors']).toMatchObject({ title: 'Eigenvectors, renamed', notes: 'My angle', listIds: [mine, 'list-bangers'] });
+  expect(db.ideas['idea-academy-prep']?.listIds).toEqual([mine]);
 });
 
 test("undoing the agent's ideas never throws away what you've written on them since", async () => {
@@ -375,7 +375,7 @@ test("the agent's ideas can be undone while you haven't touched them", async () 
 test('saving a proof-backed pitch populates brief.sources and whyNow', async () => {
   const api = fast();
   const id = await api.createIdea({
-    title: 'My take on AI note-takers',
+    title: 'My take on AI ai-tutors',
     notes: 'Focus on Bahasa Indonesia meeting accuracy',
     suggestedFormat: 'long-video',
     referenceUrl: 'https://www.youtube.com/watch?v=abc12345678',

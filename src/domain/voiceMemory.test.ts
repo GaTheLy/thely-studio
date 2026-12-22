@@ -23,7 +23,7 @@ describe('voiceMemory (Sprint 4 Living Voice Corpus)', () => {
         {
           id: 'b1',
           audio: 'Aku bayar empat AI note-taker sebulan penuh — cuma satu yang beneran kepake.',
-          agentOriginal: 'Hey everyone, welcome back to the channel! Today we are testing four AI note-takers.',
+          agentOriginal: 'Hey everyone, welcome back to the channel! Today we are testing four AI ai-tutors.',
           author: 'user',
           userEdited: true,
         },

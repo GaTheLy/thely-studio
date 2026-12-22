@@ -10,7 +10,7 @@ const templates: Settings['templates'] = {
 };
 
 export const seedSettings: Settings = {
-  studioName: "Mira's studio",
+  studioName: "Abelito's studio",
   weeklyHours: 17,
   daysOff: ['2026-12-25', '2026-12-31', '2027-01-01'],
   readingWordsPerSecond: 2.6,
@@ -23,20 +23,20 @@ export const seedSettings: Settings = {
   },
   templates,
   advanced: { showTerminal: false, showToolCount: false },
-  phone: { paired: true, name: "Mira's iPhone", lastSync: '2026-12-12T08:12' },
+  phone: { paired: false },
   footageFolder: '~/Movies/CDE',
   strategy: seedStrategy,
   agent: { mode: 'plan', signedIn: true },
-  // Drafted by the agent from three of Mira's posts, so it carries the caret.
+  // Drafted by the agent from three of Abelito's posts, so it carries the caret.
   voice: {
-    audience: 'People who work from home and want calmer, more focused days, without buying a new system every month.',
+    audience: 'People learning AI who want the intuition before the equations, without another 40-hour course.',
     rules: [
-      'Say what I tried and what happened, then what I would do again.',
+      'Draw it first. The equation comes second.',
       'Short sentences. One idea per paragraph.',
       'Numbers I measured, never round guesses.',
-      'Warm, a little dry. No hype.',
+      'Friendly, a little nerdy. No hype.',
     ],
-    avoid: ['game-changer', 'hack', 'insane', 'level up', 'must-have'],
+    avoid: ['game-changer', 'revolutionary', 'insane', 'simply', 'AI guru'],
     author: 'agent',
     basedOn: 3,
   },

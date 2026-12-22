@@ -18,7 +18,7 @@ const failed = (err: unknown) => `That didn't work: ${(err instanceof Error ? er
 export const FALLBACK_REPLY = 'In the demo I can research, plan, rewrite, suggest and reschedule. Try "Research: …" or "Fill my week".';
 
 const MOVE_HELP: Record<'piece' | 'date' | 'unscheduled', string> = {
-  piece: 'I couldn\'t tell which piece you mean. Try "Move the morning routine to Sat 19".',
+  piece: 'I couldn\'t tell which piece you mean. Try "Move the backprop explanation to Sat 19".',
   date: 'I couldn\'t read the day. Try "Friday", "Sat 19" or "19 Dec at 10:00".',
   unscheduled: "That post has no date yet. Drag it from the unscheduled tray on the calendar, or tell me the day and I'll set it.",
 };

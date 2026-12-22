@@ -65,7 +65,7 @@ export function suggestSources(topic: string, language?: string): string[] {
   return [`r/${slug}`, `"${t}" on YouTube`, `Google News: ${t}`];
 }
 
-/** "Desks on a budget" → "Desks": the short name insights use ("Desk posts get 3x the saves"). */
+/** "Math for machine learning" → "Math": the short name insights use ("Math posts get 3x the saves"). */
 export const shortNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /**

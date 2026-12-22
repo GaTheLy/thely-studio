@@ -30,7 +30,7 @@ describe('videoRef (YouTube reference metadata & captions)', () => {
 
   it('fetches YouTube metadata and captions, and rejects private/local URLs (SSRF)', async () => {
     const html = `<html><script>var ytInitialPlayerResponse = {"videoDetails":{"videoId":"abc12345678","title":"AI Note Takers Tested","author":"Gadget Lab","lengthSeconds":"480","viewCount":"150000","shortDescription":"Tested 4 apps."},"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[{"baseUrl":"https://www.youtube.com/api/timedtext?v=abc12345678&lang=en","languageCode":"en"}]}}};</script></html>`;
-    const xml = `<transcript><text start="0">I paid for four AI note-takers.</text></transcript>`;
+    const xml = `<transcript><text start="0">I paid for four AI ai-tutors.</text></transcript>`;
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(html, { status: 200 }))
@@ -41,7 +41,7 @@ describe('videoRef (YouTube reference metadata & captions)', () => {
     expect(ref.author).toBe('Gadget Lab');
     expect(ref.viewCountLabel).toBe('150k views');
     expect(ref.transcriptStatus).toBe('ok');
-    expect(ref.transcript).toContain('I paid for four AI note-takers.');
+    expect(ref.transcript).toContain('I paid for four AI ai-tutors.');
 
     const tiktokMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
       new Response(

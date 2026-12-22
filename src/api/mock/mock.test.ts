@@ -22,7 +22,7 @@ describe('seed', () => {
     expect(Object.values(db.finds).filter((f) => f.kind === 'find')).toHaveLength(58);
     expect(Object.values(db.finds).filter((f) => f.savedAt.startsWith(MOCK_TODAY))).toHaveLength(21);
     expect(Object.values(db.changes).filter((c) => c.at.startsWith(MOCK_TODAY))).toHaveLength(3);
-    expect(Object.values(db.shots).filter((s) => s.pieceId === 'piece-shortcut')).toHaveLength(9);
+    expect(Object.values(db.shots).filter((s) => s.pieceId === 'piece-dot-product')).toHaveLength(9);
   });
 });
 
@@ -38,8 +38,8 @@ test('saved data from before ideas lost their formats is replaced by the seed', 
     const storage = memory();
     storage.setItem(key, JSON.stringify(data));
     const db = await createMockApi({ storage, latency: [0, 0], agentDelay: [0, 0] }).getSnapshot();
-    expect(db.ideas['idea-desk-300']?.notes).toBeTypeOf('string');
-    expect(db.ideas['idea-desk-300']?.brief.prep.length).toBeGreaterThan(0);
+    expect(db.ideas['idea-eigenvectors']?.notes).toBeTypeOf('string');
+    expect(db.ideas['idea-eigenvectors']?.brief.prep.length).toBeGreaterThan(0);
     expect('plans' in db).toBe(false);
   }
 });
@@ -48,12 +48,12 @@ describe('writes and undo', () => {
   test('user writes create no receipts', async () => {
     const api = fast();
     const before = Object.keys((await api.getSnapshot()).changes).length;
-    await api.updatePiece('piece-three-tab', { title: 'My three-tab rule' });
-    await api.updateScriptBlock('piece-note-takers', 'sb-nt-07', { audio: 'Edited by hand.' });
+    await api.updatePiece('piece-three-questions', { title: 'My three-questions rule' });
+    await api.updateScriptBlock('piece-ai-tutors', 'sb-nt-07', { audio: 'Edited by hand.' });
     const db = await api.getSnapshot();
     expect(Object.keys(db.changes)).toHaveLength(before);
-    expect(db.pieces['piece-three-tab']?.title).toBe('My three-tab rule');
-    expect(db.scripts['piece-note-takers']?.blocks.find((b) => b.id === 'sb-nt-07')).toMatchObject({ userEdited: true, author: 'user' });
+    expect(db.pieces['piece-three-questions']?.title).toBe('My three-questions rule');
+    expect(db.scripts['piece-ai-tutors']?.blocks.find((b) => b.id === 'sb-nt-07')).toMatchObject({ userEdited: true, author: 'user' });
   });
 
   test('undo restores the reschedule exactly', async () => {
@@ -61,7 +61,7 @@ describe('writes and undo', () => {
     await api.undoChange('ch-mr-reschedule');
     const db = await api.getSnapshot();
     expect(db.outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-17T19:00');
-    expect(db.pieces['piece-morning-routine']?.targetDate).toBe('2026-12-17');
+    expect(db.pieces['piece-backprop']?.targetDate).toBe('2026-12-17');
     expect(db.changes['ch-mr-reschedule']?.undone).toBe(true);
   });
 
@@ -79,23 +79,23 @@ describe('writes and undo', () => {
     const store = createStore();
     expect(() =>
       store.write((tx) => {
-        tx.update('pieces', 'piece-three-tab', { title: 'Half done' });
+        tx.update('pieces', 'piece-three-questions', { title: 'Half done' });
         tx.update('pieces', 'piece-missing', { title: 'x' });
       }),
     ).toThrow();
-    expect(store.read().pieces['piece-three-tab']?.title).toBe('My three-tab browser rule');
+    expect(store.read().pieces['piece-three-questions']?.title).toBe('My three-question rule for AI papers');
   });
 
   test('persists to storage and resets', async () => {
     const storage = memory();
     const a = createMockApi({ storage, latency: [0, 0] });
-    await a.moveStage('piece-three-tab', 'writing');
+    await a.moveStage('piece-three-questions', 'writing');
     const b = createMockApi({ storage, latency: [0, 0] });
-    expect((await b.getSnapshot()).pieces['piece-three-tab']?.stage).toBe('writing');
+    expect((await b.getSnapshot()).pieces['piece-three-questions']?.stage).toBe('writing');
     await b.resetDemo('empty');
     expect(Object.keys((await b.getSnapshot()).pieces)).toHaveLength(0);
     await b.resetDemo('seed');
-    expect((await b.getSnapshot()).pieces['piece-three-tab']?.stage).toBe('queued');
+    expect((await b.getSnapshot()).pieces['piece-three-questions']?.stage).toBe('queued');
   });
 
   test('every event reaches subscribers', async () => {
@@ -138,7 +138,7 @@ describe('agent tools', () => {
     expect(() => reschedule(store, { kind: 'output', id: 'out-nt-youtube', to: '2026-12-25T19:00' })).toThrow(DayOffError);
     const c = reschedule(store, { kind: 'output', id: 'out-nt-youtube', to: '2026-12-23T19:00' });
     expect(c.detail).toBe('Tue 22 → Wed 23 Dec, 19:00');
-    expect(store.read().pieces['piece-note-takers']?.targetDate).toBe('2026-12-23');
+    expect(store.read().pieces['piece-ai-tutors']?.targetDate).toBe('2026-12-23');
   });
 
   test('a slip changes nothing until an option is picked', () => {
@@ -211,11 +211,11 @@ test('agent actions wait for the Mac: while it sleeps they are refused with a wa
   await api.setMacAsleep(true);
   const asleep = 'Your Mac is asleep. Wake it to do this.';
   await expect(api.resolveSlip('task-mr-broll', 'move')).rejects.toThrow(asleep);
-  await expect(api.sendComment('piece-note-takers', 'sb-nt-04', 'cm-nt-1')).rejects.toThrow(asleep);
+  await expect(api.sendComment('piece-ai-tutors', 'sb-nt-04', 'cm-nt-1')).rejects.toThrow(asleep);
   await expect(api.chooseOption('any', 'make')).rejects.toThrow(asleep);
   const db = await api.getSnapshot();
   expect(db.outputs['out-mr-youtube']?.scheduledAt).toBe('2026-12-18T19:00');
-  expect(db.scripts['piece-note-takers']?.blocks.find((b) => b.id === 'sb-nt-04')?.comments?.[0]?.sentToAgent).toBe(false);
+  expect(db.scripts['piece-ai-tutors']?.blocks.find((b) => b.id === 'sb-nt-04')?.comments?.[0]?.sentToAgent).toBe(false);
   await api.setMacAsleep(false);
   await expect(api.resolveSlip('task-mr-broll', 'move')).resolves.toMatchObject({ tool: 'reschedule' });
 });
@@ -223,7 +223,7 @@ test('agent actions wait for the Mac: while it sleeps they are refused with a wa
 test('messages left waiting when the app last closed are answered at start-up if the Mac is awake', async () => {
   const storage = memory();
   const db = seedDb();
-  db.messages['m-wait'] = { id: 'm-wait', thread: 'board', role: 'user', text: 'Move the morning routine to Saturday', changeIds: [], at: '2026-12-12T09:00', waiting: true };
+  db.messages['m-wait'] = { id: 'm-wait', thread: 'board', role: 'user', text: 'Move the backprop explanation to Saturday', changeIds: [], at: '2026-12-12T09:00', waiting: true };
   storage.setItem('cde.db.v10', JSON.stringify(db));
   const api = createMockApi({ storage, latency: [0, 0], agentDelay: [0, 0] });
   await new Promise((r) => setTimeout(r, 20));

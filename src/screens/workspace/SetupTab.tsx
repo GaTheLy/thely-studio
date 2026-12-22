@@ -529,7 +529,7 @@ export function SetupTab({ settings }: { settings: Settings }) {
               </div>
             </ListGroup>
             <div className="flex flex-wrap gap-2">
-              <Button variant="destructive-ghost" loading={reset.isPending} onClick={() => reset.mutate('seed', { onSuccess: () => toast({ text: "Demo data is back to Mira's studio." }) })}>
+              <Button variant="destructive-ghost" loading={reset.isPending} onClick={() => reset.mutate('seed', { onSuccess: () => toast({ text: "Demo data is back to Abelito's studio." }) })}>
                 Reset demo data
               </Button>
               <Button variant="destructive-ghost" loading={reset.isPending} onClick={() => reset.mutate('empty', { onSuccess: () => navigate('/welcome') })}>

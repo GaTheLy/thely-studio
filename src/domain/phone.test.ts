@@ -13,11 +13,11 @@ const row = (): ProposalRow => ({
 
 test("a shoot's shots split into camera and screen recordings, in order; the next is the first with no takes", () => {
   const db = seedDb();
-  const { camera, screen } = shootGroups(db, 'piece-shortcut');
+  const { camera, screen } = shootGroups(db, 'piece-dot-product');
   expect(camera.length + screen.length).toBe(9);
   expect(screen.every((s) => s.framing === 'screen')).toBe(true);
   expect(camera.map((s) => s.order)).toEqual([...camera.map((s) => s.order)].sort((a, b) => a - b));
-  expect(nextShot(db, 'piece-shortcut')?.takes).toEqual([]);
+  expect(nextShot(db, 'piece-dot-product')?.takes).toEqual([]);
 });
 
 test('a take is named so Match by name finds its shot', () => {
@@ -36,7 +36,7 @@ test('the phone shows only posts with a reminder set, and counts the ones withou
 
 test('needs you: the seed has one slip; an open proposal comes first; a made one drops off', () => {
   const db = seedDb();
-  expect(needsYou(db, T).map((n) => [n.kind, n.title])).toEqual([['slip', 'The morning routine that finally stuck']]);
+  expect(needsYou(db, T).map((n) => [n.kind, n.title])).toEqual([['slip', 'The backprop explanation that finally stuck']]);
   // Only the ticked rows count: those are what Approve makes.
   const choice: ChatChoice = { kind: 'proposal', weekStart: '2026-12-14', notes: [], rows: [row(), row(), { ...row(), ticked: false }] };
   db.messages['m-p'] = { id: 'm-p', thread: 'board', role: 'agent', text: 'Here is a week', changeIds: [], at: '2026-12-12T09:40', choice };
@@ -49,12 +49,12 @@ test('needs you: the seed has one slip; an open proposal comes first; a made one
 
 test("the day's schedule: the shoot on Monday, reminder posts only, the day's tasks done or not", () => {
   const db = seedDb();
-  const task = { pieceId: 'piece-shortcut', title: 'T', due: '2026-12-14T09:00' };
+  const task = { pieceId: 'piece-dot-product', title: 'T', due: '2026-12-14T09:00' };
   db.tasks['t-open'] = { ...task, id: 't-open', done: false };
   db.tasks['t-done'] = { ...task, id: 't-done', done: true };
   db.tasks['t-other'] = { ...task, id: 't-other', done: false, due: '2026-12-15T09:00' };
   const s = daySchedule(db, '2026-12-14');
-  expect(s.items.some((i) => i.kind === 'work' && i.work === 'shoot' && i.pieceId === 'piece-shortcut')).toBe(true);
+  expect(s.items.some((i) => i.kind === 'work' && i.work === 'shoot' && i.pieceId === 'piece-dot-product')).toBe(true);
   expect(s.items.every((i) => i.kind === 'work' || i.status === 'reminder-set')).toBe(true);
   // A ticked task stays listed, ticked, so it can be unticked.
   expect(s.tasks.filter((t) => t.id.startsWith('t-')).map((t) => [t.id, t.done])).toEqual([['t-open', false], ['t-done', true]]);
@@ -63,8 +63,8 @@ test("the day's schedule: the shoot on Monday, reminder posts only, the day's ta
 
 test('New chat: ideas matching the search, newest first, and pieces by latest publish date', () => {
   const db = seedDb();
-  const base = db.ideas['idea-morning-routine'];
-  if (!base) throw new Error('idea-morning-routine');
+  const base = db.ideas['idea-backprop'];
+  if (!base) throw new Error('idea-backprop');
   db.ideas.x = { ...base, id: 'x', title: 'Desk lamps compared', createdAt: '2026-12-13T09:00' };
   db.ideas.y = { ...base, id: 'y', title: 'Another DESK idea', createdAt: '2026-12-13T10:00' };
   const all = chatTargets(db, '');
@@ -80,8 +80,8 @@ test('New chat: ideas matching the search, newest first, and pieces by latest pu
 test("a caret on the phone opens the receipt in the conversation it's in, or the piece's", () => {
   const db = seedDb();
   db.messages['m-r'] = { id: 'm-r', thread: 'board', role: 'agent', text: 'Moved it', changeIds: ['ch-x'], at: '2026-12-12T09:40' };
-  expect(caretPath(db, 'ch-x', 'piece-shortcut')).toBe('/m/agent/board?change=ch-x');
-  expect(caretPath(db, 'ch-none', 'piece-shortcut')).toBe('/m/agent/piece%3Apiece-shortcut?change=ch-none');
+  expect(caretPath(db, 'ch-x', 'piece-dot-product')).toBe('/m/agent/board?change=ch-x');
+  expect(caretPath(db, 'ch-none', 'piece-dot-product')).toBe('/m/agent/piece%3Apiece-dot-product?change=ch-none');
 });
 
 test("the phone's routes: what is on the phone, and where a Mac link goes there", () => {
@@ -96,7 +96,7 @@ test("the phone's routes: what is on the phone, and where a Mac link goes there"
 test('thread titles, including for something removed', () => {
   const db = seedDb();
   expect(threadTitle(db, 'board')).toBe('Your week');
-  expect(threadTitle(db, 'piece:piece-morning-routine')).toBe('The morning routine that finally stuck');
+  expect(threadTitle(db, 'piece:piece-backprop')).toBe('The backprop explanation that finally stuck');
   expect(threadTitle(db, 'idea:gone')).toBe('Removed idea');
   expect(threadTitle(db, 'piece:gone')).toBe('Removed piece');
 });
@@ -109,7 +109,7 @@ test('thread context is worded as on the Mac', () => {
   const db = seedDb();
   expect(threadContext(db, 'ideas')).toBe('your ideas and finds');
   expect(threadContext(db, 'board')).toBe('board');
-  expect(threadContext(db, 'piece:piece-morning-routine')).toBe('The morning routine that finally stuck');
+  expect(threadContext(db, 'piece:piece-backprop')).toBe('The backprop explanation that finally stuck');
   expect(threadContext(db, 'idea:gone')).toBe('this idea');
 });
 
@@ -139,16 +139,16 @@ test('recent captures: phone ideas only, newest first, up to the limit', () => {
 
 test("the Ideas tab: every idea in the list, newest first, with its lists' names and what it was made as", () => {
   const db = seedDb();
-  const base = db.ideas['idea-morning-routine'];
-  if (!base) throw new Error('idea-morning-routine');
+  const base = db.ideas['idea-backprop'];
+  if (!base) throw new Error('idea-backprop');
   db.ideaLists['list-b'] = { id: 'list-b', name: 'Later', createdBy: 'user', createdAt: '2026-12-13T09:00' };
   db.ideas.n = { ...base, id: 'n', createdAt: '2026-12-13T09:00', listIds: ['list-b', 'gone'], pillarId: undefined };
   const all = ideaRows(db, 'all');
   expect(all).toHaveLength(Object.keys(db.ideas).length);
   expect(all[0]).toEqual({ idea: db.ideas.n, lists: ['Later'], made: 0 });
-  expect(all.find((r) => r.idea.id === 'idea-morning-routine')?.made).toBe(1);
+  expect(all.find((r) => r.idea.id === 'idea-backprop')?.made).toBe(1);
   expect(ideaRows(db, 'list-b').map((r) => r.idea.id)).toEqual(['n']);
-  expect(filterIdeas(Object.values(db.ideas), 'list-b', 'pillar-habits')).toEqual([]);
+  expect(filterIdeas(Object.values(db.ideas), 'list-b', 'pillar-engineer')).toEqual([]);
 });
 
 test("a shot's number and kept take read as on the Mac", () => {

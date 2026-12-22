@@ -20,7 +20,7 @@ describe('planner', () => {
   const plan = proposePlan({ weekStart: '2026-12-21', ideas: WEEK_IDEAS }, db, TODAY);
   const long = plan.slots.find((s) => s.format === 'long-video');
 
-  test('uses 11 of the 12 h left after the note-takers video', () => {
+  test('uses 11 of the 12 h left after the AI tutors video', () => {
     expect(committedHours('2026-12-21', db)).toBe(5);
     expect(plan.available).toBe(12);
     expect(plan.planned).toBe(11);
@@ -75,7 +75,7 @@ test('slips: the B-roll missed on Fri 11, with three options', () => {
 test('insights need 5 outputs with numbers, and name their basis', () => {
   expect(insights(emptyDb(), TODAY)).toEqual([]);
   expect(insights(db, TODAY).map((i) => [i.title, i.basis])).toEqual([
-    ['Desk posts get 3x the saves', '5 desk posts, 9 others'],
+    ['Math posts get 3x the saves', '5 math posts, 9 others'],
     ['Reels get the saves, TikTok gets the views', '4 vertical videos'],
     ['LinkedIn before 9:00 gets twice the comments', '6 posts before 9:00, 5 after'],
   ]);
@@ -86,7 +86,7 @@ test('insights need 5 outputs with numbers, and name their basis', () => {
 
 test('calendar: one item per output, work blocks, days off', () => {
   const items = calendarItems({ from: '2026-12-14', to: '2026-12-20' }, db);
-  const mr = items.filter((i) => i.kind === 'post' && i.pieceId === 'piece-morning-routine');
+  const mr = items.filter((i) => i.kind === 'post' && i.pieceId === 'piece-backprop');
   expect(mr).toHaveLength(5);
   expect(items.some((i) => i.kind === 'work' && i.work === 'export-due' && i.date === '2026-12-17')).toBe(true);
   expect(calendarItems({ from: '2026-12-24', to: '2026-12-26' }, db).filter((i) => i.kind === 'day-off').map((i) => i.date)).toEqual(['2026-12-25']);
@@ -95,25 +95,25 @@ test('calendar: one item per output, work blocks, days off', () => {
 test('board: 11 pieces, older published ones drop off', () => {
   const cols = boardColumns(pieces, outputs, TODAY);
   expect(Object.values(cols).flat()).toHaveLength(11);
-  expect(cols.published.map((p) => p.id)).toEqual(['piece-desk-tour', 'piece-phone-grey']);
+  expect(cols.published.map((p) => p.id)).toEqual(['piece-formula-wall', 'piece-academy-day']);
 });
 
 test('labels and tabs', () => {
   const of = (id: string) => outputs.filter((o) => o.pieceId === id);
-  expect(outputsLabel(of('piece-morning-routine'))).toBe('YouTube, plus a vertical cut and a LinkedIn teaser');
-  expect(outputsLabel(of('piece-three-tab'))).toBe('TikTok, Reels and Shorts');
+  expect(outputsLabel(of('piece-backprop'))).toBe('YouTube, plus a vertical cut and a LinkedIn teaser');
+  expect(outputsLabel(of('piece-three-questions'))).toBe('TikTok, Reels and Shorts');
   expect(outputsLabel(of('piece-year-daily'))).toBe('LinkedIn, plus a Medium cross-post');
   const p = (id: string) => {
     const x = db.pieces[id];
     if (!x) throw new Error(id);
     return x;
   };
-  expect(pieceTabs(p('piece-morning-routine'))).toEqual(['research', 'script', 'shots', 'edit', 'publish', 'results']);
+  expect(pieceTabs(p('piece-backprop'))).toEqual(['research', 'script', 'shots', 'edit', 'publish', 'results']);
   expect(pieceTabs(p('piece-year-daily'))).toEqual(['research', 'draft', 'publish', 'results']);
-  expect(pieceTabs(p('piece-desk-tour'))).toEqual(['research', 'photos', 'publish', 'results']);
-  expect(defaultTab(p('piece-morning-routine'))).toBe('edit');
-  expect(defaultTab(p('piece-shortcut'))).toBe('shots');
-  expect(defaultTab(p('piece-three-tab'))).toBe('research');
+  expect(pieceTabs(p('piece-formula-wall'))).toEqual(['research', 'photos', 'publish', 'results']);
+  expect(defaultTab(p('piece-backprop'))).toBe('edit');
+  expect(defaultTab(p('piece-dot-product'))).toBe('shots');
+  expect(defaultTab(p('piece-three-questions'))).toBe('research');
 });
 
 test('stages flow like a waterfall, and tabs open as the piece moves on', () => {
@@ -122,14 +122,14 @@ test('stages flow like a waterfall, and tabs open as the piece moves on', () => 
     if (!x) throw new Error(id);
     return x;
   };
-  expect(stageFlow(p('piece-morning-routine'))).toEqual(['queued', 'writing', 'production', 'editing', 'scheduled', 'published']);
+  expect(stageFlow(p('piece-backprop'))).toEqual(['queued', 'writing', 'production', 'editing', 'scheduled', 'published']);
   expect(stageFlow(p('piece-year-daily'))).toEqual(['queued', 'writing', 'scheduled', 'published']);
   expect(stageFlow(p('piece-desk-setup'))).toEqual(['queued', 'production', 'scheduled', 'published']);
-  const queued = p('piece-three-tab');
+  const queued = p('piece-three-questions');
   expect(openTabs(queued)).toEqual(['research']);
   expect(canMoveStage(queued, 'writing')).toBe(true);
   expect(canMoveStage(queued, 'production')).toBe(false);
-  const editing = p('piece-morning-routine');
+  const editing = p('piece-backprop');
   expect(openTabs(editing)).toEqual(['research', 'script', 'shots', 'edit']);
   expect(canMoveStage(editing, 'queued')).toBe(true);
   expect(canMoveStage(editing, 'published')).toBe(false);
@@ -144,7 +144,7 @@ test('a rewrite reads as one sentence with struck and added words', async () => 
     { kind: 'same', text: 'disappointing.' },
   ]);
   expect(wordDiff('Here is what I found out about each one of them.', 'Only one of them is still on my laptop.').map((d) => d.kind)).toEqual(['del', 'same', 'ins']);
-  const rows = scriptRows(db.scripts['piece-note-takers']?.blocks ?? []);
+  const rows = scriptRows(db.scripts['piece-ai-tutors']?.blocks ?? []);
   expect(rows.filter((r) => r.kind === 'rewrite')).toHaveLength(4);
   expect(rows.filter((r) => r.kind === 'cut')).toHaveLength(2);
 });
@@ -156,22 +156,22 @@ test('card meta lines', async () => {
     if (!p) throw new Error(id);
     return cardMeta(p, db);
   };
-  expect(m('piece-morning-routine')).toBe('2 shots missing · export Thu 17');
-  expect(m('piece-note-takers')).toBe('Scripting · v3 · 6 edits to review');
+  expect(m('piece-backprop')).toBe('2 shots missing · export Thu 17');
+  expect(m('piece-ai-tutors')).toBe('Scripting · v3 · 6 edits to review');
   expect(m('piece-year-daily')).toBe('Drafting · 1,240 words');
-  expect(m('piece-notion-obsidian')).toBe('Outline · 4 sections');
-  expect(m('piece-shortcut')).toBe('Shoot Mon 14 · 2 of 9 shots filmed');
+  expect(m('piece-pytorch-mlx')).toBe('Outline · 4 sections');
+  expect(m('piece-dot-product')).toBe('Shoot Mon 14 · 2 of 9 shots filmed');
   expect(m('piece-desk-setup')).toBe('Shot list · 12 shots');
   expect(m('piece-subscriptions')).toBe('Tue 15 · 08:30 · reminder set');
-  expect(m('piece-batch-filming')).toBe('Target Wed 16');
+  expect(m('piece-friday-training')).toBe('Target Wed 16');
 });
 
 test('carets mark what the agent changed today, until undone', async () => {
   const { changedToday } = await import('./changes');
   const marks = changedToday(db, TODAY);
-  expect(marks.get('piece-morning-routine')).toBe('ch-mr-teaser-draft');
+  expect(marks.get('piece-backprop')).toBe('ch-mr-teaser-draft');
   expect(marks.get('out-mr-youtube')).toBe('ch-mr-reschedule');
-  expect(marks.has('piece-shortcut')).toBe(false);
+  expect(marks.has('piece-dot-product')).toBe(false);
 });
 
 test('moving the main post moves the target date too', async () => {
@@ -231,7 +231,7 @@ describe('ideas', () => {
   test('what is still open before you make it becomes prep tasks before the post; formats go only where they can', async () => {
     const { emptyBrief, prepTasks, FORMAT_PLATFORMS } = await import('./ideas');
     const brief = emptyBrief();
-    brief.prep = [{ id: 'p1', text: 'Shoot the desk at golden hour', done: false }, { id: 'p2', text: 'Read the Wirecutter guide', note: 'prices', done: true }];
+    brief.prep = [{ id: 'p1', text: 'Shoot the desk at golden hour', done: false }, { id: 'p2', text: 'Read the open textbook chapter', note: 'prices', done: true }];
     const idea = { id: 'i1', title: 'Desk', notes: '', listIds: [], findIds: [], brief, createdBy: 'agent' as const, createdAt: '2026-12-12T07:00' };
     expect(prepTasks(idea, '2026-12-24')).toEqual([{ title: 'Shoot the desk at golden hour', due: '2026-12-22T09:00' }]);
     expect(FORMAT_PLATFORMS.short).not.toContain('medium');
@@ -240,11 +240,11 @@ describe('ideas', () => {
 
   test('what an idea became comes from its pieces; the rest are still to make, newest reason first', async () => {
     const { defaultPlatforms, isMade, piecesOf, toMake } = await import('./ideas');
-    const made = db.ideas['idea-morning-routine'];
-    if (!made) throw new Error('idea-morning-routine');
-    expect(piecesOf(db, made).map((p) => p.id)).toEqual(['piece-morning-routine']);
+    const made = db.ideas['idea-backprop'];
+    if (!made) throw new Error('idea-backprop');
+    expect(piecesOf(db, made).map((p) => p.id)).toEqual(['piece-backprop']);
     expect(isMade(db, made)).toBe(true);
-    expect(toMake(db).map((i) => i.id)).toEqual(['idea-four-day', 'idea-calendar-article', 'idea-desk-300', 'idea-calendar-video', 'idea-monitor-arm', 'idea-phone-room']);
+    expect(toMake(db).map((i) => i.id)).toEqual(['idea-engineer-week', 'idea-small-models', 'idea-eigenvectors', 'idea-study-agent', 'idea-math-first', 'idea-academy-prep']);
     expect(defaultPlatforms(db, 'short')).toEqual(['tiktok', 'reels', 'shorts']);
     const odd = { ...db, settings: { ...db.settings, templates: { ...db.settings.templates, article: { ...db.settings.templates.article, platforms: ['youtube' as const] } } } };
     expect(defaultPlatforms(odd, 'article')).toEqual(['linkedin']);

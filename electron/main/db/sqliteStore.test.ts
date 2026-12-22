@@ -153,7 +153,7 @@ describe('P2.3 SQLite store and Drizzle migrations', () => {
     const beforeSnap = await api.getSnapshot();
     const beforeChanges = Object.keys(beforeSnap.changes).length;
 
-    await api.sendMessage('board', 'Move the morning routine video to Tuesday 7pm');
+    await api.sendMessage('board', 'Move the backprop explanation video to Tuesday 7pm');
     // Wait briefly for scripted agent async reply
     for (let i = 0; i < 20; i++) {
       if (Object.keys(store.read().changes).length > beforeChanges) break;

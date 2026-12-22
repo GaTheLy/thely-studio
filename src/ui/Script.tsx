@@ -5,7 +5,7 @@ import { Button } from './Button';
 import { EditableText } from './EditableText';
 import { startDrag } from './drag';
 
-/** A grey filming note under a line in the Doc style ("Close-up, alarm going off"). Editable. */
+/** A grey filming note under a line in the Doc style ("Close-up, a page full of symbols"). Editable. */
 export function FilmingNote({ value, onCommit, label }: { value: string; onCommit: (text: string) => void; label: string }) {
   return (
     <div className="inline-flex max-w-full items-baseline gap-1.5 rounded-tag bg-raised px-1.5">

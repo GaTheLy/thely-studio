@@ -47,10 +47,10 @@ export function afterPostingTasks(db: Db, pieceId: ID): Omit<Task, 'id'>[] {
 }
 
 const TAGS: Record<string, string[]> = {
-  'topic-focus': ['focus', 'productivity', 'habits'],
-  'topic-tools': ['productivity', 'apps', 'tools'],
-  'topic-desk': ['desksetup', 'workspace', 'homeoffice'],
-  'topic-remote': ['remotework', 'wfh', 'habits'],
+  'topic-academy': ['appledeveloperacademy', 'swift', 'learntocode'],
+  'topic-ai': ['ai', 'machinelearning', 'tech'],
+  'topic-math': ['math', 'machinelearning', 'linearalgebra'],
+  'topic-engineer': ['aiengineer', 'machinelearning', 'techcareer'],
 };
 
 /**

@@ -21,7 +21,7 @@ export function KitAgent() {
         <Demo label="Receipt">
           <div className="flex w-agent flex-col">
             <ReceiptList>
-              <Receipt title="The morning routine that finally stuck" tool="reschedule" detail="Thu 17 → Fri 18 Dec, 19:00" undone={undone} onUndo={() => setUndone(true)} />
+              <Receipt title="The backprop explanation that finally stuck" tool="reschedule" detail="Thu 17 → Fri 18 Dec, 19:00" undone={undone} onUndo={() => setUndone(true)} />
               <Receipt title="Added a LinkedIn teaser" tool="add_output" detail="Thu 17 Dec, 08:30" onOpen={() => undefined} onUndo={() => undefined} />
               <Receipt title="Teaser worded as out Friday" tool="save_draft" detail="LinkedIn teaser caption" undone />
             </ReceiptList>
@@ -31,7 +31,7 @@ export function KitAgent() {
         <Demo label="Suggestion">
           <div className="w-100">
             {suggestion === 'open' ? (
-              <Suggestion text="Here's the one routine that survived a whole year." onAccept={() => setSuggestion('accepted')} onDismiss={() => setSuggestion('dismissed')} />
+              <Suggestion text="Here's the one explanation that stuck." onAccept={() => setSuggestion('accepted')} onDismiss={() => setSuggestion('dismissed')} />
             ) : (
               <div className="flex items-center gap-2">
                 <Text variant="small" tone="muted">{suggestion === 'accepted' ? 'Accepted.' : 'Dismissed. Your text is unchanged.'}</Text>
@@ -43,7 +43,7 @@ export function KitAgent() {
         <Demo label="TrackedChange">
           <div className="max-w-doc">
             <Text variant="reading">
-              I tried every morning routine <TrackedChange kind="delete">on the whole internet for a year</TrackedChange>{' '}
+              I tried every backprop explanation <TrackedChange kind="delete">on the whole internet for a year</TrackedChange>{' '}
               <TrackedChange kind="insert">for twelve months</TrackedChange>. This is the one that stuck.
             </Text>
           </div>
@@ -65,7 +65,7 @@ export function KitAgent() {
 
       <Section title="Decisions and sheets">
         <div className="max-w-ideas">
-          <DecisionGroup legend="The B-roll for the morning routine is overdue. What should happen?">
+          <DecisionGroup legend="The B-roll for the backprop explanation is overdue. What should happen?">
             <DecisionCard name="kit-slip" value="film" checked={choice === 'film'} onChange={setChoice} title="Film Tue 15 at 07:00" consequence="Export still makes Thu 17." />
             <DecisionCard name="kit-slip" value="stock" checked={choice === 'stock'} onChange={setChoice} title="Use stock footage" consequence="Nothing moves. Two shots use stock clips." />
             <DecisionCard name="kit-slip" value="move" checked={choice === 'move'} onChange={setChoice} title="Move the video to Sun 20" consequence="Its other posts move with it." />
@@ -80,7 +80,7 @@ export function KitAgent() {
         </Demo>
         <Sheet open={sheet} onClose={() => setSheet(false)} title="Agent changes today">
           <ReceiptList>
-            <Receipt title="The morning routine that finally stuck" tool="reschedule" detail="Thu 17 → Fri 18 Dec, 19:00" onUndo={() => undefined} />
+            <Receipt title="The backprop explanation that finally stuck" tool="reschedule" detail="Thu 17 → Fri 18 Dec, 19:00" onUndo={() => undefined} />
             <Receipt title="Added a LinkedIn teaser" tool="add_output" detail="Thu 17 Dec, 08:30" onUndo={() => undefined} />
           </ReceiptList>
         </Sheet>

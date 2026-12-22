@@ -91,12 +91,12 @@ export function suggestEdits(store: Store, pieceId: ID, edits: { blockId: ID; te
   );
 }
 
-/** propose_variations for the hook: stores options on the script (works on empty drafts too). */
+/** propose_variations for the hook: up to 3 new options, beside the current hook if there is one. */
 export function proposeHooks(store: Store, pieceId: ID, options: string[]): AgentChange {
   const script = readScript(store, pieceId);
   const hook = hookBlock(script.blocks);
   const texts = hook
-    ? [hook.audio, ...options.filter((o) => o !== hook.audio)].slice(0, 3)
+    ? [hook.audio, ...options.filter((o) => o !== hook.audio).slice(0, 3)]
     : options.filter((o) => o.trim().length > 0).slice(0, 3);
   if (texts.length === 0) throw new Error('Provide at least one hook option.');
   return must(

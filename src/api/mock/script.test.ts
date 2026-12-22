@@ -3,7 +3,7 @@ import { afterChanges, promiseTask, reviewSummary, shotsFromNotes, tighten } fro
 import type { ScriptBlock } from '../../domain/types';
 import { createMockApi } from './index';
 import { createStore } from './store';
-import { rewriteScript } from './toolsScript';
+import { rewriteScript, proposeHooks } from './toolsScript';
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -130,6 +130,12 @@ test('a rewrite of a filmed line leaves a suggestion on its shot and never chang
   if (r.suggest) store.undo(r.suggest.id);
   store.undo(r.draft?.id ?? '');
   expect(store.read().shots['shot-sc-02']?.suggestion).toBeUndefined();
+});
+
+test('asking for 3 hooks gives 3 new ones beside the current hook', () => {
+  const store = createStore();
+  proposeHooks(store, 'piece-dot-product', ['One', 'Two', 'Three', 'Four']);
+  expect(store.read().scripts['piece-dot-product']?.hookOptions?.map((o) => o.text).slice(1)).toEqual(['One', 'Two', 'Three']);
 });
 
 test('picking a hook option writes it into the hook line as the user\'s own', async () => {

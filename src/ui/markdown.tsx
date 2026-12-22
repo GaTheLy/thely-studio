@@ -143,6 +143,7 @@ export type MdBlock =
   | { type: 'quote'; paragraphs: string[][] }
   | { type: 'ul'; items: string[] }
   | { type: 'ol'; items: string[] }
+  | { type: 'table'; head: string[]; rows: string[][] }
   | { type: 'p'; lines: string[] };
 
 const isBlank = (l: string) => l.trim().length === 0;
@@ -151,6 +152,9 @@ const isQuote = (l: string) => /^\s*>\s?/.test(l);
 const isUl = (l: string) => /^\s*[-*]\s+/.test(l);
 const isOl = (l: string) => /^\s*\d+\.\s+/.test(l);
 const isHr = (l: string) => /^\s*([-*_])\1{2,}\s*$/.test(l);
+const isRow = (l: string) => /^\s*\|.*\|\s*$/.test(l);
+const isTableRule = (l: string) => /^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(l);
+const cells = (l: string) => l.trim().slice(1, -1).split('|').map((c) => c.trim());
 const headingText = (l: string) => /^(#{1,4})\s+(.+)$/.exec(l)?.[2];
 
 /** Pure line-by-line Markdown block parser (zero external deps, XSS-safe). */
@@ -231,6 +235,19 @@ export function parseMarkdownBlocks(raw: string): MdBlock[] {
       continue;
     }
 
+    const isTable = (at: number) => isRow(lines[at] ?? '') && isTableRule(lines[at + 1] ?? '');
+    if (isTable(i)) {
+      const head = cells(line);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && isRow(lines[i] ?? '')) {
+        rows.push(cells(lines[i] ?? ''));
+        i++;
+      }
+      blocks.push({ type: 'table', head, rows });
+      continue;
+    }
+
     const pLines: string[] = [];
     while (
       i < lines.length &&
@@ -240,7 +257,8 @@ export function parseMarkdownBlocks(raw: string): MdBlock[] {
       !headingText(lines[i] ?? '') &&
       !isQuote(lines[i] ?? '') &&
       !isUl(lines[i] ?? '') &&
-      !isOl(lines[i] ?? '')
+      !isOl(lines[i] ?? '') &&
+      !isTable(i)
     ) {
       pLines.push(lines[i] ?? '');
       i++;
@@ -262,7 +280,7 @@ function renderLines(lines: string[]): ReactNode[] {
 
 /**
  * Lightweight, safe Markdown renderer shared across chat messages, research notes, and briefs.
- * Supports paragraphs, headings, blockquotes, lists, code blocks, horizontal rules, and inline formatting.
+ * Supports paragraphs, headings, blockquotes, lists, tables, code blocks, horizontal rules, and inline formatting.
  */
 export function Markdown({ text, className = 'text-body text-ink' }: { text: string; className?: string }) {
   const blocks = parseMarkdownBlocks(text);
@@ -299,6 +317,21 @@ export function Markdown({ text, className = 'text-body text-ink' }: { text: str
               <ol key={idx} className="flex list-decimal flex-col gap-1 pl-5">
                 {block.items.map((item, ii) => <li key={ii}>{renderInline(item)}</li>)}
               </ol>
+            );
+          case 'table':
+            return (
+              <div key={idx} className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-caption">
+                  <thead>
+                    <tr>{block.head.map((c, ci) => <th key={ci} scope="col" className="border-b border-line py-1.5 pr-3 font-medium text-ink-3">{renderInline(c)}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {block.rows.map((r, ri) => (
+                      <tr key={ri}>{r.map((c, ci) => <td key={ci} className="border-b border-line py-1.5 pr-3 align-top">{renderInline(c)}</td>)}</tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             );
           case 'p':
             return <p key={idx}>{renderLines(block.lines)}</p>;

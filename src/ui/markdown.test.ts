@@ -46,6 +46,14 @@ describe('Markdown block parser', () => {
     expect(blocks.map((b) => b.type)).toEqual(['heading', 'ul', 'ol', 'code', 'hr']);
   });
 
+  it('parses tables, and leaves a lone | line as text', () => {
+    expect(parseMarkdownBlocks('Your week:\n| Day | Piece |\n|---|:--|\n| Thu 17 | **Three questions** |\n\n| not a table |')).toEqual([
+      { type: 'p', lines: ['Your week:'] },
+      { type: 'table', head: ['Day', 'Piece'], rows: [['Thu 17', '**Three questions**']] },
+      { type: 'p', lines: ['| not a table |'] },
+    ]);
+  });
+
   it('formats common LaTeX math expressions into readable Unicode', () => {
     expect(formatMath('p \\approx n')).toBe('p ≈ n');
     expect(formatMath('p \\gg n')).toBe('p ≫ n');

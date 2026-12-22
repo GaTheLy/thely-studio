@@ -184,13 +184,13 @@ export function ThreadView({ thread, context, body, voice }: { thread: string; c
   const last = messages.data?.at(-1);
   const working = state.data === 'working';
 
-  // New or growing messages scroll into view, unless a caret asked for a specific receipt.
+  // New or growing messages and notes scroll into view, unless a caret asked for a specific receipt.
   useEffect(() => {
     if (!link.selected) {
       const id = requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'end' }));
       return () => cancelAnimationFrame(id);
     }
-  }, [last?.id, last?.text, progress.data?.pagesRead, working, activity.data?.label, link.selected]);
+  }, [last?.id, last?.text, progress.data?.pagesRead, working, activity.data?.label, link.selected, error]);
 
   // Notes like "Undo would lose your edits" are one-off: fade them out after a few seconds.
   useEffect(() => {

@@ -219,7 +219,7 @@ const TOOL_SPECS: Record<AgentToolName, Omit<McpToolDef, 'name'>> = {
     },
   },
   propose_variations: {
-    description: 'Propose hook options for a script or thumbnail concepts for a YouTube post.',
+    description: 'Propose hook options for a script (up to 3 new ones; the current hook is always kept as an extra choice, so leave it out) or thumbnail concepts for a YouTube post.',
     inputSchema: {
       type: 'object',
       properties: {
